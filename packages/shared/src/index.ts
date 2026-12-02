@@ -5,3 +5,14 @@ export const LevelSchema = z.enum(['entry', 'junior', 'mid', 'senior', 'lead'])
 
 export type Track = z.infer<typeof TrackSchema>
 export type Level = z.infer<typeof LevelSchema>
+
+/** The three kinds of people who start on the homepage. */
+export const PathSchema = z.enum(['hire', 'prepare', 'seen'])
+export type Path = z.infer<typeof PathSchema>
+
+/** Everything the onboarding collects: step id -> one answer or a list of answers. */
+export const OnboardingAnswersSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.array(z.string())]),
+)
+export type OnboardingAnswers = z.infer<typeof OnboardingAnswersSchema>
