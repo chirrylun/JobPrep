@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsup src/server.ts --format esm --target node22 --noExternal @jobprep/shared",
-    "start": "node dist/server.js"
-  },
+  "dev": "tsx watch src/server.ts",
+  "build": "tsup",
+  "start": "node dist/server.js"
+},
   "description": "",
   "main": "index.js",
   "keywords": [],
