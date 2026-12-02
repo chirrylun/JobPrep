@@ -1,0 +1,31 @@
+import 'dotenv/config'
+import Fastify from 'fastify'
+import cors from '@fastify/cors'
+import { createClient } from '@supabase/supabase-js'
+
+const app = Fastify({ logger: true })
+
+const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+await app.register(cors, { origin: allowedOrigins })
+
+const supabase = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+)
+
+// Every route except /health needs a valid Supabase access token
+app.addHook('preHandler', async (req, reply) => {
+  if (req.method === 'OPTIONS' || req.url === '/health') return
+  const token = req.headers.authorization?.replace('Bearer ', '')
+  if (!token) return reply.code(401).send({ error: 'Missing token' })
+  const { data, error } = await supabase.auth.getUser(token)
+  if (error || !data.user) return reply.code(401).send({ error: 'Invalid token' })
+  ;(req as any).user = data.user
+})
+
+app.get('/health', async () => ({ ok: true }))
+
+const port = Number(process.env.PORT ?? 3000)
+await app.listen({ port, host: '0.0.0.0' })
