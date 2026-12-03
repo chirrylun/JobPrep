@@ -27,13 +27,15 @@ export function weeklyGoal(a: Answers) {
 export type CheckItem = { label: string; done: boolean }
 
 /** What makes a profile stronger. The last one is true once they take a test. */
-export function profileChecklist(a: Answers): CheckItem[] {
+export function profileChecklist(a: Answers, extra: { hasCv?: boolean; projects?: number } = {}): CheckItem[] {
   return [
     { label: 'Add your name', done: Boolean(text(a, 'name')) },
     { label: 'Say which job you want', done: Boolean(text(a, 'role')) },
     { label: 'Pick the skills you are good at', done: picked(a, 'skills').length > 0 },
     { label: 'Say where you are based', done: Boolean(text(a, 'place')) },
     { label: 'Add a GitHub or LinkedIn link', done: Boolean(text(a, 'link')) },
+    { label: 'Add your CV', done: Boolean(extra.hasCv) },
+    { label: 'Add a project to your portfolio', done: (extra.projects ?? 0) > 0 },
     { label: 'Take your first test', done: false },
   ]
 }

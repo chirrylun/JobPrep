@@ -43,6 +43,13 @@ const sections: Section[] = [
     ],
   },
   {
+    h: 'Your CV and portfolio',
+    p: [
+      'We read your CV to fill in your profile and do not keep the file. Your device reads the text, and that text is sent to our service and to Google (Gemini) only to pull out your details. We do not save it. You check the details and approve them, and only those details are kept.',
+      'You can add projects with links to show your work. You can edit or remove your CV details and projects at any time from your profile. Recruiters on a free plan see a short preview. Only recruiters on a paid plan see your full CV details and portfolio, and only if you chose to be visible.',
+    ],
+  },
+  {
     h: 'How long we keep it',
     p: [
       'We keep your information while your account is open. If you delete your account, we delete your personal information, except what we must keep for legal reasons or to prevent abuse.',

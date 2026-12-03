@@ -9,6 +9,7 @@ import AppLayout from './app/AppLayout'
 import AppHome from './app/Home'
 import Placeholder from './app/Placeholder'
 import SwitchRole from './app/SwitchRole'
+import ProfilePage from './app/ProfilePage'
 
 export default function App() {
   return (
@@ -29,7 +30,7 @@ export default function App() {
         <Route path="progress" element={<Placeholder slug="progress" />} />
         <Route path="candidates" element={<Placeholder slug="candidates" />} />
         <Route path="discover" element={<Placeholder slug="discover" />} />
-        <Route path="profile" element={<Placeholder slug="profile" />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="inbox" element={<Placeholder slug="inbox" />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
