@@ -7,57 +7,57 @@ const AUDIENCES = [
   {
     to: '/start?path=hire',
     tag: "I'm hiring",
-    title: 'Find great people, fast',
-    text: 'Send a test to people who want the job. See who did best. Talk to the ones who stand out.',
+    title: 'Find great talent, fast',
+    text: 'Send a test to prospective candidates. See who did best. Talk to the ones who stand out.',
     cta: 'Start hiring',
   },
   {
     to: '/start?path=prepare',
     tag: "I'm getting ready",
-    title: 'Practise for your interview',
-    text: 'Try real interview questions and take tests. Learn what you missed. Get better each time.',
+    title: 'Practise for an interview',
+    text: 'Try real interview questions and take tests. Learn what you missed. Get better each time. Share your own interview questions',
     cta: 'Start practising',
   },
   {
     to: '/start?path=seen',
     tag: 'I want to be seen',
     title: 'Let your skills do the talking',
-    text: 'Do well on tests and recruiters can see your score. Good work gets you noticed.',
+    text: "Share your resume and get exposure to recruiters. Show what you've done to stand out.",
     cta: 'Get noticed',
   },
 ]
 
 const STEPS = [
   {
-    who: 'If you are hiring',
-    items: ['Pick or send a test for the job', 'People take it', 'See who scored best and reach out'],
+    who: 'If you are hiring for a role',
+    items: ['Pick or send a test for the job', 'People take it', 'Shortlist the best candidates'],
   },
   {
-    who: 'If you are getting ready',
+    who: 'If you are getting ready for a role',
     items: ['Tell us the job you want', 'Practise questions and take tests', 'See what to fix, then try again'],
   },
   {
-    who: 'If you want to be seen',
-    items: ['Take tests for your kind of work', 'Choose to share your score', 'Recruiters see you and get in touch'],
+    who: 'If you want to be seen for a role',
+    items: ['Take real tests for your role', 'Choose to share your score', 'Recruiters see you and get in touch'],
   },
 ]
 
 const FAQ = [
   {
     q: 'What is a test?',
-    a: 'A short set of real job questions. You answer them, and you get a score. Companies use the same kind of test to see who is a good fit.',
+    a: 'A set of real job questions. You answer them, and you get a score. Companies use the same kind of test to see who is a good fit.',
   },
   {
     q: 'Who can see my score?',
-    a: 'Only you, unless you choose to share it. You decide whether recruiters can find you, and you can change your mind.',
+    a: 'Only you, until you choose to share it. You decide whether recruiters can find you, and you can change it anytime.',
   },
   {
     q: 'What jobs can I practise for?',
-    a: 'We are starting with frontend and backend developer jobs, from first job to lead. More are on the way.',
+    a: 'We are starting with frontend and backend developer jobs for now, from entry level to lead roles. More roles are on the way.',
   },
   {
     q: 'Do I need an account to look around?',
-    a: 'No. You can answer a few questions first and see what you will get. You sign up at the end.',
+    a: 'No. You can answer a few questions first and see what you will get. You only sign up at the end.',
   },
 ]
 
@@ -124,7 +124,7 @@ function ExampleBoard() {
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-sm text-muted">Names and scores are made up, just to show you how it looks.</p>
+      <p className="mt-5 text-sm text-muted">Names and scores used here are not real.</p>
     </div>
   )
 }
@@ -137,13 +137,13 @@ export default function Home() {
         {/* Hero */}
         <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-20">
           <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
-            Practise. Prove it. Get hired.
+            Practise. Find talent. Get hired.
           </p>
           <h1 className="mt-6 max-w-4xl text-5xl sm:text-7xl">
             Get ready for the job. Or find the person for it.
           </h1>
           <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
-            JobPrep lets people practise real interviews and take real tests. Companies send those tests and see who did best.
+            JobPrep lets people practise real interviews and take real tests from real interviews. Companies see thier scores and shortlist the best.
           </p>
 
           <h2 className="mb-4 mt-14 text-base font-semibold tracking-normal text-muted" style={{ lineHeight: 1.2 }}>
@@ -171,9 +171,9 @@ export default function Home() {
         <section className="border-y border-line bg-chip/50">
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 lg:grid-cols-2">
             <div>
-              <h2 className="text-4xl sm:text-5xl">A test, and a score you can trust.</h2>
+              <h2 className="text-4xl sm:text-5xl">Real interviews, and a score you can trust.</h2>
               <p className="mt-6 text-lg leading-relaxed text-muted">
-                People answer real job questions. Each try gets a score. Companies see who did best, and people see exactly what to practise next.
+                People answer real intervi  questions and get a score. Recruiters see who did best, and people see exactly what to practise next.
               </p>
               <ul className="mt-6 space-y-3 text-lg">
                 {[
