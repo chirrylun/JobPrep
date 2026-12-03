@@ -67,7 +67,7 @@ const you = (a: Answers) => (firstName(a) ? `, ${firstName(a)}` : '')
 const PATHS: Option[] = [
   { value: 'prepare', label: "I'm getting ready for a job", hint: 'Practise interview questions and take tests' },
   { value: 'seen', label: 'I want companies to notice me', hint: 'Do well on tests so recruiters can find you' },
-  { value: 'hire', label: "I'm hiring", hint: 'Send tests and see who does best' },
+  { value: 'hire', label: "I'm hiring", hint: 'Send tests and shortlist the best' },
 ]
 
 const TRACKS: Option[] = [
@@ -180,7 +180,7 @@ export const STEPS: Step[] = [
       ({
         prepare: "Okay, let's get you practising real questions.",
         seen: "Got it. Let's get your work in front of recruiters.",
-        hire: "Okay, let's get you set up to find good people.",
+        hire: "Okay, let's get you set up to find great talent.",
       })[one(v)] ?? null,
   },
   {
