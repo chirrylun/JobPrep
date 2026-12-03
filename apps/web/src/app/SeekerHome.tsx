@@ -1,14 +1,11 @@
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { ButtonLink } from '../components/Button'
-import { useCv, useProjects } from '../lib/profile'
-import { setVisibility } from '../lib/account'
 import type { Account, RoleRow } from '../lib/account'
-import { ACCOUNT_KEY } from '../lib/useAccount'
 import { firstName } from '../onboarding/steps'
 import { Card, Kicker } from './Card'
-import { picked, profileChecklist, text, weeklyGoal, words } from './facts'
+import { picked, text, weeklyGoal, words } from './facts'
+import StrengthCard from './StrengthCard'
+import VisibilitySwitch from './VisibilitySwitch'
+import { ButtonLink as GoLink } from '../components/Button'
 
 function NextStep({ answers }: { answers: RoleRow }) {
   const a = answers.answers
@@ -76,105 +73,6 @@ function Skills({ answers }: { answers: RoleRow }) {
   )
 }
 
-function VisibilitySwitch({ visible }: { visible: boolean }) {
-  const queryClient = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function toggle() {
-    setBusy(true)
-    setError('')
-    const err = await setVisibility(!visible)
-    if (err) setError('Could not save that. Try again.')
-    else await queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
-    setBusy(false)
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between gap-5">
-        <div>
-          <p className="text-lg font-semibold leading-snug">Let recruiters find you</p>
-          <p className="text-sm text-muted">
-            {visible ? 'On. Recruiters can see how well you did.' : 'Off. Nobody can see your scores.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={visible}
-          aria-label="Let recruiters find you"
-          disabled={busy}
-          onClick={() => void toggle()}
-          className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${visible ? 'bg-leaf' : 'bg-muted/40'}`}
-        >
-          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${visible ? 'left-7' : 'left-1'}`} />
-        </button>
-      </div>
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-accent">{error}</p>}
-    </div>
-  )
-}
-
-function Strength({ answers, userId }: { answers: RoleRow; userId: string }) {
-  const cv = useCv(userId).data
-  const projects = useProjects(userId).data
-  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0 })
-  const done = items.filter((i) => i.done).length
-  return (
-    <Card title="Profile strength">
-      <p className="text-2xl font-extrabold leading-tight tracking-tight">{done} of {items.length}</p>
-      <ul className="mt-4 space-y-2.5">
-        {items.map((i) => (
-          <li key={i.label} className={`flex items-center gap-3 ${i.done ? 'text-muted' : ''}`}>
-            <span
-              className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${i.done ? 'bg-leaf text-white' : 'border border-muted/50'}`}
-              aria-hidden="true"
-            >
-              {i.done ? '✓' : ''}
-            </span>
-            {!i.done && /CV|portfolio/.test(i.label) ? <Link to="/app/profile" className="font-semibold underline">{i.label}</Link> : <span className={i.done ? 'line-through' : ''}>{i.label}</span>}
-            <span className="sr-only">{i.done ? '(done)' : '(to do)'}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-function Preview({ answers, userId }: { answers: RoleRow; userId: string }) {
-  const a = answers.answers
-  const cv = useCv(userId).data
-  const projects = useProjects(userId).data ?? []
-  const level = words(a, 'level')
-  const track = words(a, 'track')
-  const place = text(a, 'place')
-  const role = text(a, 'role')
-  const skills = picked(a, 'skills')
-  const link = text(a, 'link')
-  return (
-    <Card title="What recruiters see">
-      <p className="mb-3 text-sm text-muted">Recruiters on a free plan see a short preview like this. The full CV and portfolio need a paid recruiter plan. <Link to="/app/profile" className="font-semibold underline">Edit your profile</Link></p>
-      <div className="rounded-2xl bg-paper p-5">
-        <p className="text-xl font-extrabold leading-tight tracking-tight">{firstName(a) || 'You'}</p>
-        <p className="mt-1 text-muted">{[role || (track && `${track} developer`), level, place].filter(Boolean).join(' · ')}</p>
-        {skills.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-1.5">
-            {skills.slice(0, 5).map((s) => (
-              <li key={s} className="rounded-full bg-chip px-3 py-1 text-xs font-semibold">{s}</li>
-            ))}
-          </ul>
-        )}
-        {cv?.headline && <p className="mt-3 font-semibold">{cv.headline}</p>}
-        {cv?.summary && <p className="mt-1 text-sm text-muted">{cv.summary.length > 140 ? `${cv.summary.slice(0, 140)}…` : cv.summary}</p>}
-        {projects.length > 0 && <p className="mt-2 text-sm text-muted">{projects.length} {projects.length === 1 ? 'project' : 'projects'} in the portfolio</p>}
-        <p className="mt-3 text-sm text-muted">Test score: none yet</p>
-        {link && <p className="mt-1 truncate text-sm font-semibold">{link}</p>}
-      </div>
-    </Card>
-  )
-}
-
 export default function SeekerHome({ account }: { account: Account }) {
   const row = account.roles.seeker
   if (!row) return null
@@ -200,8 +98,11 @@ export default function SeekerHome({ account }: { account: Account }) {
         <>
           <Card><VisibilitySwitch visible={row.visible} /></Card>
           <div className="grid gap-5 md:grid-cols-2">
-            <Strength answers={row} userId={account.userId} />
-            <Preview answers={row} userId={account.userId} />
+            <StrengthCard answers={row} userId={account.userId} />
+            <Card title="Your public profile">
+              <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and projects.</p>
+              <GoLink to="/app/profile" className="mt-5">Open your profile</GoLink>
+            </Card>
           </div>
         </>
       ) : (

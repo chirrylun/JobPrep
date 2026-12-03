@@ -45,7 +45,7 @@ const sections: Section[] = [
   {
     h: 'Your CV and portfolio',
     p: [
-      'We read your CV to fill in your profile and do not keep the file. Your device reads the text, and that text is sent to our service and to Google (Gemini) only to pull out your details. We do not save it. You check the details and approve them, and only those details are kept.',
+      'We read your CV to fill in your profile and do not keep the file. Your device reads the text (for a scan or a photo, it reads the picture with a tool that runs in your browser, so the picture never leaves your device), and that text is sent to our service and to Google (Gemini) only to pull out your details. We do not save it. You check the details and approve them, and only those details are kept.',
       'You can add projects with links to show your work. You can edit or remove your CV details and projects at any time from your profile. Recruiters on a free plan see a short preview. Only recruiters on a paid plan see your full CV details and portfolio, and only if you chose to be visible.',
     ],
   },
