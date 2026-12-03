@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import SiteHeader from '../components/SiteHeader'
 import Logo from '../components/Logo'
+import Reveal from '../components/Reveal'
 import { ButtonLink } from '../components/Button'
 
 const AUDIENCES = [
@@ -136,25 +137,33 @@ export default function Home() {
       <main>
         {/* Hero */}
         <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-20">
-          <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
-            Practise. Find talent. Get hired.
-          </p>
-          <h1 className="mt-6 max-w-4xl text-5xl sm:text-7xl">
-            Get ready for the job. Or find the person for it.
-          </h1>
+          <Reveal>
+            <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
+              Practise. Find talent. Get hired.
+            </p>
+          </Reveal>
+          <Reveal delay={0.12}>
+            <h1 className="mt-6 max-w-4xl text-5xl sm:text-7xl">
+              Get ready for the job. Or find the person for it.
+            </h1>
+          </Reveal>
+          <Reveal delay={0.26}>
           <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
             JobPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
           </p>
+          </Reveal>
 
-          <h2 className="mb-4 mt-14 text-base font-semibold tracking-normal text-muted" style={{ lineHeight: 1.2 }}>
-            Which one sounds like you?
-          </h2>
+          <Reveal delay={0.4}>
+            <h2 className="mb-4 mt-14 text-base font-semibold tracking-normal text-muted" style={{ lineHeight: 1.2 }}>
+              Which one sounds like you?
+            </h2>
+          </Reveal>
           <div className="grid gap-4 md:grid-cols-3">
-            {AUDIENCES.map((a) => (
+            {AUDIENCES.map((a, i) => (
+              <Reveal key={a.to} delay={0.5 + i * 0.12} className="h-full">
               <Link
-                key={a.to}
                 to={a.to}
-                className="group flex flex-col rounded-3xl border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:border-ink hover:shadow-md"
+                className="group flex h-full flex-col rounded-3xl border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:border-ink hover:shadow-md"
               >
                 <span className="w-fit rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">{a.tag}</span>
                 <h3 className="mt-4 text-2xl font-extrabold">{a.title}</h3>
@@ -163,6 +172,7 @@ export default function Home() {
                   {a.cta} <span className="inline-block transition group-hover:translate-x-1">→</span>
                 </span>
               </Link>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -170,6 +180,7 @@ export default function Home() {
         {/* See it */}
         <section className="border-y border-line bg-chip/50">
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 lg:grid-cols-2">
+            <Reveal>
             <div>
               <h2 className="text-4xl sm:text-5xl">Real interviews, and a score you can trust.</h2>
               <p className="mt-6 text-lg leading-relaxed text-muted">
@@ -188,20 +199,24 @@ export default function Home() {
                 ))}
               </ul>
             </div>
+            </Reveal>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              <ExampleCard />
-              <ExampleBoard />
+              <Reveal delay={0.15}><ExampleCard /></Reveal>
+              <Reveal delay={0.3}><ExampleBoard /></Reveal>
             </div>
           </div>
         </section>
 
         {/* How it works */}
         <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-20">
-          <h2 className="text-4xl sm:text-5xl">How it works</h2>
-          <p className="mt-4 text-lg text-muted">Three easy steps, whichever one you are.</p>
+          <Reveal>
+            <h2 className="text-4xl sm:text-5xl">How it works</h2>
+            <p className="mt-4 text-lg text-muted">Three easy steps, whichever one you are.</p>
+          </Reveal>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <div key={s.who} className="rounded-3xl border border-line bg-white p-6">
+            {STEPS.map((s, n) => (
+              <Reveal key={s.who} delay={n * 0.14} className="h-full">
+              <div className="h-full rounded-3xl border border-line bg-white p-6">
                 <h3 className="text-xl font-extrabold">{s.who}</h3>
                 <ol className="mt-5 space-y-4">
                   {s.items.map((t, i) => (
@@ -212,13 +227,17 @@ export default function Home() {
                   ))}
                 </ol>
               </div>
+              </Reveal>
             ))}
           </div>
         </section>
 
         {/* FAQ */}
         <section id="faq" className="mx-auto max-w-3xl scroll-mt-16 px-5 pb-20">
-          <h2 className="text-4xl sm:text-5xl">Questions people ask</h2>
+          <Reveal>
+            <h2 className="text-4xl sm:text-5xl">Questions people ask</h2>
+          </Reveal>
+          <Reveal delay={0.12}>
           <div className="mt-8 divide-y divide-line border-y border-line">
             {FAQ.map((f) => (
               <details key={f.q} className="group py-5">
@@ -230,10 +249,12 @@ export default function Home() {
               </details>
             ))}
           </div>
+          </Reveal>
         </section>
 
         {/* Final call */}
         <section className="mx-auto max-w-6xl px-5 pb-20">
+          <Reveal>
           <div className="rounded-[2rem] bg-ink px-6 py-14 text-center text-paper sm:px-12">
             <h2 className="mx-auto max-w-2xl text-4xl sm:text-5xl">Ready? It takes about two minutes.</h2>
             <p className="mx-auto mt-5 max-w-xl text-lg text-paper/70">
@@ -243,6 +264,7 @@ export default function Home() {
               <ButtonLink to="/start" className="!bg-paper !text-ink hover:!bg-white">Get started</ButtonLink>
             </div>
           </div>
+          </Reveal>
         </section>
       </main>
 
