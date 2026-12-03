@@ -25,7 +25,29 @@ export type TextStep = Base & {
   placeholder: string
   maxLength: number
 }
-export type Step = ChoiceStep | TextStep
+export type SalaryStep = Base & { kind: 'salary' }
+export type Step = ChoiceStep | TextStep | SalaryStep
+
+/** Salary answers are stored as [period, min, max] (US dollars). */
+export type Period = 'hourly' | 'monthly' | 'annually'
+export const PERIODS: { value: Period; label: string; per: string }[] = [
+  { value: 'hourly', label: 'Per hour', per: 'an hour' },
+  { value: 'monthly', label: 'Per month', per: 'a month' },
+  { value: 'annually', label: 'Per year', per: 'a year' },
+]
+export const parseSalary = (v: Value | undefined) => {
+  const a = Array.isArray(v) ? v : []
+  const period = (PERIODS.some((p) => p.value === a[0]) ? a[0] : 'annually') as Period
+  return { period, min: a[1] ?? '', max: a[2] ?? '' }
+}
+const usd = (n: string) => `$${Number(n).toLocaleString('en-US')}`
+const salaryText = (v: Value | undefined) => {
+  const { period, min, max } = parseSalary(v)
+  const per = PERIODS.find((p) => p.value === period)!.per
+  if (min && max) return `${usd(min)} to ${usd(max)} ${per}`
+  if (min) return `${usd(min)}+ ${per}`
+  return `Up to ${usd(max)} ${per}`
+}
 
 const ALL: Path[] = ['hire', 'prepare', 'seen']
 const SEEKERS: Path[] = ['prepare', 'seen']
@@ -152,13 +174,13 @@ export const STEPS: Step[] = [
     paths: ALL,
     short: 'I am',
     question: () => 'Hi! What brings you to JobPrep?',
-    help: 'Pick the one that fits best. You can do more later.',
+    help: 'Pick the closest one. You can change it later.',
     options: () => PATHS,
     reply: (v) =>
       ({
-        prepare: "Great. We'll help you practise until the real thing feels easy.",
-        seen: 'Nice. Do well on a test and companies can see it. Good work gets noticed.',
-        hire: "Welcome. We'll help you find people who can really do the job.",
+        prepare: "Okay, let's get you practising real questions.",
+        seen: "Got it. Let's get your work in front of recruiters.",
+        hire: "Okay, let's get you set up to find good people.",
       })[one(v)] ?? null,
   },
   {
@@ -169,7 +191,7 @@ export const STEPS: Step[] = [
     question: () => 'What should we call you?',
     placeholder: 'Your first name',
     maxLength: 60,
-    reply: (v) => (one(v).trim() ? `Nice to meet you, ${one(v).trim().split(/\s+/)[0]}!` : null),
+    reply: (v) => (one(v).trim() ? `Good to meet you, ${one(v).trim().split(/\s+/)[0]}.` : null),
   },
 
   // ----- job seekers -----
@@ -178,28 +200,28 @@ export const STEPS: Step[] = [
     kind: 'single',
     paths: SEEKERS,
     short: 'Track',
-    question: (a) => `Which kind of work are you aiming for${you(a)}?`,
-    help: "Don't worry, you can try the other one later.",
+    question: (a) => `What kind of work do you want to do${you(a)}?`,
+    help: 'You can try the other one later.',
     options: () => TRACKS,
     reply: (v) =>
       one(v) === 'frontend'
-        ? "Frontend. That's where things look good and feel good to use."
-        : "Backend. That's the engine that keeps everything running.",
+        ? 'Frontend, so everything people see and click.'
+        : 'Backend, so the part that runs behind the scenes.',
   },
   {
     id: 'level',
     kind: 'single',
     paths: SEEKERS,
     short: 'Level',
-    question: () => 'How would you describe where you are now?',
+    question: () => 'How experienced are you?',
     options: () => LEVELS,
     reply: (v) =>
       ({
-        entry: "Everyone starts somewhere. We'll begin with the basics and build up.",
-        junior: "Good. You've got a start. Let's make it stronger.",
-        mid: "Solid. We'll focus on the harder questions.",
-        senior: "Great. We'll aim at the deeper questions people ask senior folks.",
-        lead: 'Got it. Expect questions about guiding a team, too.',
+        entry: "Everyone starts somewhere. We'll begin with the basics.",
+        junior: "Okay, so you've already done some real work. We'll build on that.",
+        mid: "Okay, we'll skip the beginner stuff.",
+        senior: 'Then expect harder questions, the kind that ask why you chose something, not just how.',
+        lead: "Expect a few questions about running a team too.",
       })[one(v)] ?? null,
   },
   {
@@ -207,15 +229,15 @@ export const STEPS: Step[] = [
     kind: 'single',
     paths: SEEKERS,
     short: 'Right now',
-    question: () => 'And what are you doing right now?',
+    question: () => "What's your situation right now?",
     options: () => STATUS,
     reply: (v) =>
       ({
-        student: 'Studying and getting ready at the same time. Smart.',
-        'self-taught': 'Teaching yourself takes real effort. Tests are a great way to show it.',
-        switching: 'Switching careers is brave. Your past work still counts.',
-        employed: "Looking while you work is sensible. We'll fit around your day.",
-        between: "Okay. Let's use this time well.",
+        student: "Okay, starting to prepare early helps.",
+        'self-taught': "A good test score is a fair way to show what you've taught yourself.",
+        switching: 'Plenty of people move into this from other work. What you did before still counts.',
+        employed: "Okay. We'll keep practice short enough to fit around work.",
+        between: "Okay, so you've got time to put in. Let's use it.",
       })[one(v)] ?? null,
   },
   {
@@ -225,13 +247,13 @@ export const STEPS: Step[] = [
     short: 'Skills',
     optional: true,
     question: () => 'What are you already good at?',
-    help: 'Pick as many as you like. It is fine to pick none.',
+    help: 'Pick whatever applies. Skipping is fine.',
     options: (a) => (SKILLS[one(a.track ?? 'frontend')] ?? SKILLS.frontend).map((s) => ({ value: s, label: s })),
     reply: (v) => {
       const n = many(v).length
-      if (n === 0) return "No problem. We'll find out together."
-      if (n < 4) return `Good start. We'll build on ${many(v)[0]}.`
-      return `That's a lot of skills. We'll make sure your tests show them off.`
+      if (n === 0) return "No problem. The tests will show where you stand."
+      if (n < 4) return `Okay, we'll start from ${many(v)[0]}.`
+      return "That's a solid list."
     },
   },
   {
@@ -243,25 +265,25 @@ export const STEPS: Step[] = [
     question: () => 'What job title are you going for?',
     placeholder: 'For example: Frontend Developer',
     maxLength: 80,
-    reply: (v) => (one(v).trim() ? `${one(v).trim()}. We'll aim your practice right at it.` : null),
+    reply: (v) => (one(v).trim() ? `${one(v).trim()}, noted. We'll aim your practice at that.` : null),
   },
   {
     id: 'goal',
     kind: 'single',
     paths: SEEKERS,
     short: 'Main goal',
-    question: () => 'What is the biggest thing you want right now?',
+    question: () => "What's the main thing you want out of this?",
     options: () => GOALS,
     reply: (v, a) => {
       const base =
         {
-          'first-job': "A first job is a big step. Let's get you ready for it.",
-          interview: "An interview is coming. Let's get you ready.",
-          'better-job': 'A better job is worth working for.',
-          'step-up': "Moving up means showing you're ready. Tests can show that.",
-          sharp: 'Staying sharp is a great habit.',
+          'first-job': "The first one is the hardest to land, so let's get you ready.",
+          interview: "Okay, an interview's coming up. Let's use the time you have.",
+          'better-job': "Fair enough. Let's get you ready to move.",
+          'step-up': "Moving up usually means proving you can handle harder work. Tests are one way to do that.",
+          sharp: "Good habit. Skills fade if you don't use them.",
         }[one(v)] ?? ''
-      return a.path === 'seen' && base ? `${base} A good score helps companies see you.` : base
+      return a.path === 'seen' && base ? `${base} A good score also helps recruiters notice you.` : base
     },
   },
   {
@@ -274,11 +296,21 @@ export const STEPS: Step[] = [
     reply: (v, a) => {
       if (one(v) === 'asap')
         return one(a.goal ?? '') === 'interview'
-          ? "Then let's move fast. Short, focused practice works best."
+          ? 'Then keep practice short and focused.'
           : "Okay, let's move quickly."
-      if (one(v) === 'exploring') return "That's fine. No rush at all."
-      return "That's enough time to improve a lot."
+      if (one(v) === 'exploring') return "That's fine, no pressure."
+      return "That's enough time to get a lot better."
     },
+  },
+  {
+    id: 'salary',
+    kind: 'salary',
+    paths: SEEKERS,
+    short: 'Pay you want',
+    optional: true,
+    question: () => 'What pay are you hoping for in this role?',
+    help: 'In US dollars. Give a range if you can. Skip it if you are not sure yet.',
+    reply: () => "Okay, noted. You can change it later.",
   },
   {
     id: 'work',
@@ -286,9 +318,9 @@ export const STEPS: Step[] = [
     paths: SEEKERS,
     short: 'Where',
     question: () => 'Where would you like to work?',
-    help: 'Pick all that you would be happy with.',
+    help: "Pick any you'd be fine with.",
     options: () => WORK,
-    reply: (v) => (many(v).length > 1 ? 'Being open to more than one way will help you.' : 'Noted.'),
+    reply: (v) => (many(v).length > 1 ? "Being flexible helps." : 'Okay, noted.'),
   },
   {
     id: 'place',
@@ -299,7 +331,7 @@ export const STEPS: Step[] = [
     question: () => 'Which city or country are you in?',
     placeholder: 'For example: Lagos, Nigeria',
     maxLength: 80,
-    reply: (v) => (one(v).trim() ? `${one(v).trim()}. Thanks!` : null),
+    reply: (v) => (one(v).trim() ? `${one(v).trim()}, got it.` : null),
   },
   {
     id: 'time',
@@ -307,14 +339,14 @@ export const STEPS: Step[] = [
     paths: SEEKERS,
     short: 'Practice time',
     question: () => 'How much time can you practise each week?',
-    help: 'Be honest. A small plan you keep is better than a big one you drop.',
+    help: 'Be honest. A small plan you stick to beats a big one you drop.',
     options: () => TIME,
     reply: (v) =>
       ({
-        lt1: 'A little each week adds up. We will keep it light.',
-        '1-3': 'That is a good rhythm for steady progress.',
-        '3-6': "That's a lot of practice. You will see the difference.",
-        '6+': "Wow. We'll make sure you always have something to try.",
+        lt1: "Even a little each week adds up.",
+        '1-3': "That's a steady pace.",
+        '3-6': "That's a solid amount of practice.",
+        '6+': "That's a lot. We'll make sure you don't run out of things to try.",
       })[one(v)] ?? null,
   },
   {
@@ -323,13 +355,13 @@ export const STEPS: Step[] = [
     paths: ['seen'],
     short: 'Recruiters',
     question: () => 'When you do well, should recruiters be able to see it?',
-    help: 'You are always in charge of this.',
+    help: 'You can change this any time.',
     options: () => VISIBLE,
     reply: (v) =>
       ({
-        yes: "Great. Strong scores help you stand out, so let's earn some.",
-        ask: "Perfect. Nothing is shown unless you say so.",
-        later: 'No problem. You can change this whenever you like.',
+        yes: "Then it's worth earning a good score.",
+        ask: "Fine. Nothing is shown unless you say so.",
+        later: "That's fine. You can decide later.",
       })[one(v)] ?? null,
   },
   {
@@ -339,10 +371,10 @@ export const STEPS: Step[] = [
     short: 'Link',
     optional: true,
     question: () => 'Do you have a GitHub or LinkedIn link?',
-    help: 'It helps recruiters know more about you. Skip it if you like.',
+    help: "Gives recruiters more to look at. Skip it if you'd rather not.",
     placeholder: 'Paste a link',
     maxLength: 200,
-    reply: (v) => (one(v).trim() ? 'Thanks. That helps people trust your work.' : null),
+    reply: (v) => (one(v).trim() ? 'Thanks, that gives recruiters more to go on.' : null),
   },
 
   // ----- recruiters -----
@@ -354,7 +386,7 @@ export const STEPS: Step[] = [
     question: (a) => `What's your company called${you(a)}?`,
     placeholder: 'Company name',
     maxLength: 80,
-    reply: (v) => (one(v).trim() ? `${one(v).trim()}. Nice.` : null),
+    reply: (v) => (one(v).trim() ? `${one(v).trim()}, got it.` : null),
   },
   {
     id: 'companyType',
@@ -365,11 +397,11 @@ export const STEPS: Step[] = [
     options: () => COMPANY,
     reply: (v) =>
       ({
-        startup: 'Startups need great people fast. We get that.',
-        company: 'Good. Lots of applications come in, so we help you sort them.',
-        agency: "Got it. You'll want people who are quick and reliable.",
-        recruiter: "Great. You can send the same test to many people.",
-        solo: 'Hiring alone is a lot. Tests save you time.',
+        startup: 'Startups usually have to hire fast, so tests can save you time.',
+        company: 'With lots of applications coming in, tests help you sort them.',
+        agency: "Okay. Then you'll want people who can deliver quickly.",
+        recruiter: 'Then you can send the same test to lots of candidates at once.',
+        solo: 'Hiring on your own is a lot. Tests do some of the screening for you.',
       })[one(v)] ?? null,
   },
   {
@@ -382,8 +414,8 @@ export const STEPS: Step[] = [
     options: () => HIRE_FOR,
     reply: (v) =>
       many(v).includes('other')
-        ? "We start with frontend and backend. Tell us more later and we'll keep it in mind."
-        : "Good. Those are the kinds of tests you can send.",
+        ? "We only have frontend and backend for now, but tell us what else you need."
+        : 'Okay, we have tests for those.',
   },
   {
     id: 'hireLevel',
@@ -392,7 +424,17 @@ export const STEPS: Step[] = [
     short: 'Levels',
     question: () => 'How experienced should they be?',
     options: () => LEVELS.map((l) => ({ value: l.value, label: l.label })),
-    reply: () => 'Got it. Tests can fit each level.',
+    reply: () => "Okay, we'll keep that in mind.",
+  },
+  {
+    id: 'budget',
+    kind: 'salary',
+    paths: HIRE,
+    short: 'Pay for the role',
+    optional: true,
+    question: () => 'What are you planning to pay for the role?',
+    help: 'In US dollars. A range is fine. Skip it if it is not set yet.',
+    reply: () => "Okay, noted. You can change it later.",
   },
   {
     id: 'hireCount',
@@ -403,8 +445,8 @@ export const STEPS: Step[] = [
     options: () => HOW_MANY,
     reply: (v) =>
       one(v) === '1'
-        ? 'One great hire can change a team.'
-        : 'More than one is where tests help most. You send one test to everyone.',
+        ? "Okay, just one. Let's make it a good one."
+        : 'For more than one, sending everyone the same test saves a lot of time.',
   },
   {
     id: 'hireWhen',
@@ -413,7 +455,7 @@ export const STEPS: Step[] = [
     short: 'Hire by',
     question: () => 'How soon do you need them?',
     options: () => WHEN.map((w) => (w.value === 'exploring' ? { value: 'exploring', label: 'No rush. Just looking' } : w)),
-    reply: (v) => (one(v) === 'asap' ? "Then speed matters. You'll see top scorers right away." : 'Good. Plenty of time to find the right person.'),
+    reply: (v) => (one(v) === 'asap' ? "Then speed matters. You'll see scores as soon as people finish." : 'Okay, so there is time to find the right person.'),
   },
   {
     id: 'pain',
@@ -425,10 +467,10 @@ export const STEPS: Step[] = [
     options: () => PAIN,
     reply: (v) =>
       ({
-        'too-many': 'A test turns a pile of applications into a short list of the best.',
-        'cant-tell': "That's exactly what tests are for. A score shows what a CV can't.",
-        slow: 'Tests do the first round for you. You only talk to the people who stand out.',
-        find: "Good people who do well on tests can be found here. You won't have to search alone.",
+        'too-many': 'A test cuts a big pile of applications down to the ones worth reading.',
+        'cant-tell': "That's what a score is for. A CV can't show you that.",
+        slow: 'Tests handle the first round, so you only talk to people who did well.',
+        find: "People who score well can show up in your list, so you don't have to hunt for them.",
       })[many(v)[0] ?? ''] ?? null,
   },
   {
@@ -440,10 +482,10 @@ export const STEPS: Step[] = [
     options: () => TEST_INTEREST,
     reply: (v) =>
       ({
-        send: 'You send a test, people take it, and you see the best scores.',
-        browse: "You'll see who is doing best. Then you can reach out.",
-        both: 'Perfect. Send tests, and also look at the top scorers.',
-        unsure: "That's okay. You can look around first.",
+        send: 'You send a test, people take it, and you see how they scored.',
+        browse: "You'll see who's scoring well and can reach out to them.",
+        both: 'Okay, both then.',
+        unsure: "That's fine. You can look around first.",
       })[one(v)] ?? null,
   },
 ]
@@ -458,6 +500,10 @@ export function activeSteps(a: Answers): Step[] {
 
 export function isAnswered(s: Step, a: Answers) {
   const v = a[s.id]
+  if (s.kind === 'salary') {
+    const { min, max } = parseSalary(v)
+    return Boolean(min || max)
+  }
   return Array.isArray(v) ? v.length > 0 : Boolean(v && v.trim())
 }
 
@@ -466,6 +512,7 @@ export function readable(s: Step, a: Answers): string {
   const v = a[s.id]
   if (v === undefined) return ''
   if (s.kind === 'text') return one(v)
+  if (s.kind === 'salary') return salaryText(v)
   const opts = s.options(a)
   return many(v)
     .map((x) => label(opts, x))
@@ -476,12 +523,12 @@ export const BENEFITS: Record<Path, string[]> = {
   prepare: [
     'Practice questions for the job you want',
     'Tests that score you, so you know where you stand',
-    'Tips after every try, so you get better each time',
+    'Tips after each attempt on what to fix',
   ],
   seen: [
-    'Tests that show what you can really do',
+    'Tests based on real interviews',
     'A score recruiters can see when you say yes',
-    'A way to stand out, even without a long CV',
+    'A way to stand out without a long CV',
   ],
   hire: [
     'Send one test to many people',
@@ -502,19 +549,19 @@ export function summaryItems(a: Answers): string[] {
     const hireFor = get('hireFor')
     if (hireFor) out.push(`Tests for ${hireFor.toLowerCase()}`)
     const n = get('hireCount')
-    if (n) out.push(`A ranked list of top scorers, ready for your ${n.toLowerCase()} ${n === 'Just 1' ? 'hire' : 'hires'}`)
-    out.push('Less reading of applications, more talking to people who are good')
+    if (n) out.push('A ranked list of who scored best, for your hires')
+    out.push('Less time reading applications, more time talking to people who did well')
     return out
   }
   const track = get('track')
   const level = get('level')
   if (track) out.push(`A ${track.toLowerCase()} practice plan`)
-  if (level) out.push(`Questions that fit where you are: ${level.toLowerCase()}`)
+  if (level) out.push(`Questions pitched at the ${level.toLowerCase()} level`)
   const time = get('time')
-  if (time) out.push(`A plan that fits ${time.toLowerCase()} a week`)
+  if (time) out.push(`A practice plan for ${time.toLowerCase()} a week`)
   const role = get('role')
-  if (role) out.push(`Practice aimed at ${role}`)
-  if (p === 'seen') out.push('A score recruiters can see, when you allow it')
-  else out.push('Tests that tell you how ready you are')
+  if (role) out.push(`Practice for ${role} interviews`)
+  if (p === 'seen') out.push('A score recruiters can see once you say yes')
+  else out.push('Tests that show where you stand')
   return out
 }

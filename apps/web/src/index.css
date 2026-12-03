@@ -33,9 +33,11 @@ h3 { line-height: 1.15; letter-spacing: -0.02em; }
 
 html { scroll-behavior: smooth; }
 
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 3px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
 }
 
 @keyframes fade-up {

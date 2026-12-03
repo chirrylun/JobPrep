@@ -9,13 +9,15 @@ import { loadDraft, saveToServer, storeDraft } from '../lib/onboardingApi'
 import type { Draft } from '../lib/onboardingApi'
 import {
   BENEFITS,
+  PERIODS,
   activeSteps,
   firstName,
   isAnswered,
+  parseSalary,
   readable,
   summaryItems,
 } from '../onboarding/steps'
-import type { Answers, ChoiceStep, Step } from '../onboarding/steps'
+import type { Answers, ChoiceStep, Period, Step } from '../onboarding/steps'
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
 
@@ -146,7 +148,7 @@ export default function Start() {
     const upcoming = nextSteps[at + 1]
     // Text answers get their reply on the next screen, like a chat.
     const v = nextAnswers[step.id]
-    setCarry(!skip && step.kind === 'text' && v ? step.reply(v, nextAnswers) : null)
+    setCarry(!skip && (step.kind === 'text' || step.kind === 'salary') && v ? step.reply(v, nextAnswers) : null)
     setTyping(false)
     if (upcoming) {
       update({ ...draft, answers: nextAnswers, stepId: upcoming.id }, true)
@@ -168,8 +170,12 @@ export default function Start() {
 
   const value = answers[step.id]
   const answered = isAnswered(step, answers)
-  const canContinue = answered || Boolean(step.optional)
-  const reply = step.kind !== 'text' && answered && !typing ? step.reply(value, answers) : null
+  const rangeBad = step.kind === 'salary' && (() => {
+    const { min, max } = parseSalary(value)
+    return Boolean(min && max && Number(min) > Number(max))
+  })()
+  const canContinue = (answered || Boolean(step.optional)) && !rangeBad
+  const reply = (step.kind === 'single' || step.kind === 'multi') && answered && !typing ? step.reply(value, answers) : null
 
   return (
     <div className="min-h-screen">
@@ -215,6 +221,8 @@ export default function Start() {
                     onChange={(e) => setAnswer(e.target.value)}
                     className="w-full rounded-2xl border border-line bg-white px-5 py-4 text-xl outline-none focus:border-ink"
                   />
+                ) : step.kind === 'salary' ? (
+                  <SalaryInput value={value} onChange={setAnswer} invalid={rangeBad} />
                 ) : step.kind === 'multi' ? (
                   <MultiChoice step={step} answers={answers} onPick={pick} />
                 ) : (
@@ -249,6 +257,65 @@ export default function Start() {
           <Preview answers={answers} steps={steps} />
         </div>
       </div>
+    </div>
+  )
+}
+
+function SalaryInput({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: string | string[] | undefined
+  onChange: (v: string[]) => void
+  invalid: boolean
+}) {
+  const { period, min, max } = parseSalary(value)
+  const digits = (s: string) => s.replace(/\D/g, '').slice(0, 9)
+  const field = (id: string, label: string, v: string, set: (x: string) => void) => (
+    <div className="flex-1">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
+      <div className="flex items-center rounded-2xl border border-line bg-white px-4 focus-within:border-ink">
+        <span className="text-xl text-muted" aria-hidden="true">$</span>
+        <input
+          id={id}
+          inputMode="numeric"
+          autoComplete="off"
+          value={v ? Number(v).toLocaleString('en-US') : ''}
+          onChange={(e) => set(digits(e.target.value))}
+          placeholder="0"
+          className="w-full bg-transparent px-2 py-4 text-xl outline-none"
+        />
+      </div>
+    </div>
+  )
+  return (
+    <div>
+      <div role="radiogroup" aria-label="How often you are paid" className="mb-5 inline-flex rounded-full bg-chip p-1">
+        {PERIODS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            role="radio"
+            aria-checked={period === p.value}
+            onClick={() => onChange([p.value as Period, min, max])}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              period === p.value ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-3">
+        {field('salary-min', 'From', min, (x) => onChange([period, x, max]))}
+        {field('salary-max', 'To', max, (x) => onChange([period, min, x]))}
+      </div>
+      {invalid && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-accent">
+          The first number should be lower than the second.
+        </p>
+      )}
     </div>
   )
 }
@@ -327,8 +394,8 @@ function Summary({ draft, onBack }: { draft: Draft; onBack: () => void }) {
       </ul>
 
       <div className="mt-10 rounded-3xl border border-line bg-white p-6">
-        <h2 className="text-2xl leading-tight">Save it with an account</h2>
-        <p className="mb-6 mt-2 text-muted">So your answers are kept and you can start right away.</p>
+        <h2 className="text-2xl leading-tight">Make an account to save this</h2>
+        <p className="mb-6 mt-2 text-muted">It keeps your answers and gets you started right away.</p>
         <AuthForm emailLabel="Email me a sign-up link" />
       </div>
 
