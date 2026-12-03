@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { ButtonLink } from '../components/Button'
+import { useCv, useProjects } from '../lib/profile'
 import { setVisibility } from '../lib/account'
 import type { Account, RoleRow } from '../lib/account'
 import { ACCOUNT_KEY } from '../lib/useAccount'
@@ -114,8 +116,10 @@ function VisibilitySwitch({ visible }: { visible: boolean }) {
   )
 }
 
-function Strength({ answers }: { answers: RoleRow }) {
-  const items = profileChecklist(answers.answers)
+function Strength({ answers, userId }: { answers: RoleRow; userId: string }) {
+  const cv = useCv(userId).data
+  const projects = useProjects(userId).data
+  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0 })
   const done = items.filter((i) => i.done).length
   return (
     <Card title="Profile strength">
@@ -129,7 +133,7 @@ function Strength({ answers }: { answers: RoleRow }) {
             >
               {i.done ? '✓' : ''}
             </span>
-            <span className={i.done ? 'line-through' : ''}>{i.label}</span>
+            {!i.done && /CV|portfolio/.test(i.label) ? <Link to="/app/profile" className="font-semibold underline">{i.label}</Link> : <span className={i.done ? 'line-through' : ''}>{i.label}</span>}
             <span className="sr-only">{i.done ? '(done)' : '(to do)'}</span>
           </li>
         ))}
@@ -138,8 +142,10 @@ function Strength({ answers }: { answers: RoleRow }) {
   )
 }
 
-function Preview({ answers }: { answers: RoleRow }) {
+function Preview({ answers, userId }: { answers: RoleRow; userId: string }) {
   const a = answers.answers
+  const cv = useCv(userId).data
+  const projects = useProjects(userId).data ?? []
   const level = words(a, 'level')
   const track = words(a, 'track')
   const place = text(a, 'place')
@@ -148,6 +154,7 @@ function Preview({ answers }: { answers: RoleRow }) {
   const link = text(a, 'link')
   return (
     <Card title="What recruiters see">
+      <p className="mb-3 text-sm text-muted">Recruiters on a free plan see a short preview like this. The full CV and portfolio need a paid recruiter plan. <Link to="/app/profile" className="font-semibold underline">Edit your profile</Link></p>
       <div className="rounded-2xl bg-paper p-5">
         <p className="text-xl font-extrabold leading-tight tracking-tight">{firstName(a) || 'You'}</p>
         <p className="mt-1 text-muted">{[role || (track && `${track} developer`), level, place].filter(Boolean).join(' · ')}</p>
@@ -158,6 +165,9 @@ function Preview({ answers }: { answers: RoleRow }) {
             ))}
           </ul>
         )}
+        {cv?.headline && <p className="mt-3 font-semibold">{cv.headline}</p>}
+        {cv?.summary && <p className="mt-1 text-sm text-muted">{cv.summary.length > 140 ? `${cv.summary.slice(0, 140)}…` : cv.summary}</p>}
+        {projects.length > 0 && <p className="mt-2 text-sm text-muted">{projects.length} {projects.length === 1 ? 'project' : 'projects'} in the portfolio</p>}
         <p className="mt-3 text-sm text-muted">Test score: none yet</p>
         {link && <p className="mt-1 truncate text-sm font-semibold">{link}</p>}
       </div>
@@ -190,8 +200,8 @@ export default function SeekerHome({ account }: { account: Account }) {
         <>
           <Card><VisibilitySwitch visible={row.visible} /></Card>
           <div className="grid gap-5 md:grid-cols-2">
-            <Strength answers={row} />
-            <Preview answers={row} />
+            <Strength answers={row} userId={account.userId} />
+            <Preview answers={row} userId={account.userId} />
           </div>
         </>
       ) : (

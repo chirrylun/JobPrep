@@ -2,6 +2,7 @@ import 'dotenv/config'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import { createClient } from '@supabase/supabase-js'
+import { registerCvRoutes } from './cv'
 
 const app = Fastify({ logger: true })
 
@@ -24,6 +25,8 @@ app.addHook('preHandler', async (req, reply) => {
   if (error || !data.user) return reply.code(401).send({ error: 'Invalid token' })
   ;(req as any).user = data.user
 })
+
+registerCvRoutes(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 
