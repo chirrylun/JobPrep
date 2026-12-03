@@ -1,0 +1,39 @@
+import { STEPS, isAnswered, readable } from '../onboarding/steps'
+import type { Answers } from '../onboarding/steps'
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
+
+/** A text answer, trimmed. Empty string if they skipped it. */
+export const text = (a: Answers, id: string) => one(a[id]).trim()
+
+/** The list of picked values, e.g. the skills. */
+export const picked = (a: Answers, id: string) => {
+  const v = a[id]
+  return Array.isArray(v) ? v : v ? [v] : []
+}
+
+/** The words shown for an answer ("junior" becomes "Junior"). Empty if skipped. */
+export function words(a: Answers, id: string) {
+  const s = STEPS.find((x) => x.id === id)
+  return s && isAnswered(s, a) ? readable(s, a) : ''
+}
+
+/** How many practice sessions to aim for, from the hours they said they can give. */
+export function weeklyGoal(a: Answers) {
+  const sessions = ({ lt1: 1, '1-3': 2, '3-6': 4, '6+': 6 } as Record<string, number>)[one(a.time)] ?? 2
+  return { sessions, basis: words(a, 'time').toLowerCase() }
+}
+
+export type CheckItem = { label: string; done: boolean }
+
+/** What makes a profile stronger. The last one is true once they take a test. */
+export function profileChecklist(a: Answers): CheckItem[] {
+  return [
+    { label: 'Add your name', done: Boolean(text(a, 'name')) },
+    { label: 'Say which job you want', done: Boolean(text(a, 'role')) },
+    { label: 'Pick the skills you are good at', done: picked(a, 'skills').length > 0 },
+    { label: 'Say where you are based', done: Boolean(text(a, 'place')) },
+    { label: 'Add a GitHub or LinkedIn link', done: Boolean(text(a, 'link')) },
+    { label: 'Take your first test', done: false },
+  ]
+}

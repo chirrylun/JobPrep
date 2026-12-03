@@ -16,3 +16,7 @@ export const OnboardingAnswersSchema = z.record(
   z.union([z.string(), z.array(z.string())]),
 )
 export type OnboardingAnswers = z.infer<typeof OnboardingAnswersSchema>
+
+/** One account can hold both roles. Each role has its own onboarding answers. */
+export const RoleSchema = z.enum(['seeker', 'recruiter'])
+export type Role = z.infer<typeof RoleSchema>
