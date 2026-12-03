@@ -19,3 +19,4 @@ export type Role = z.infer<typeof RoleSchema>
 
 export * from './cv'
 export * from './tests'
+export * from './billing'

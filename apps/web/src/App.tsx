@@ -11,6 +11,7 @@ import Placeholder from './app/Placeholder'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import AdminPage from './admin/AdminPage'
+import BillingPage from './app/BillingPage'
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="profile" element={<ProfilePage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="inbox" element={<Placeholder slug="inbox" />} />
+        <Route path="billing" element={<BillingPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
 

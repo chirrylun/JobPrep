@@ -125,6 +125,9 @@ export default function AccountMenu({ account }: { account: Account }) {
               <Link role="menuitem" to="/app/admin" onClick={() => setOpen(false)} className={item}>Admin</Link>
             </div>
           )}
+          <div className="border-t border-line py-2">
+            <Link role="menuitem" to="/app/billing" onClick={() => setOpen(false)} className={item}>Plans &amp; billing</Link>
+          </div>
 
           <div className="border-t border-line pt-2">
             <p className="truncate px-3 pb-1 text-sm text-muted">{account.email}</p>
