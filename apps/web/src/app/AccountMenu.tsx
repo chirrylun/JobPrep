@@ -106,14 +106,14 @@ export default function AccountMenu({ account }: { account: Account }) {
           </div>
           {!hasOther && (
             <p className="px-3 pb-2 text-sm text-muted">
-              {ROLE_ACTION[other]}? Tap {ROLE_NAME[other]}. We'll ask a few quick questions first.
+              {ROLE_ACTION[other]}? Tap {ROLE_NAME[other]}. We'll ask a few quick questions to get you started.
             </p>
           )}
           {error && <p role="alert" className="px-3 pb-2 text-sm font-semibold text-accent">{error}</p>}
 
           {showVisibleLinks && (
             <div className="border-t border-line py-2">
-              <Link role="menuitem" to="/app/profile" onClick={() => setOpen(false)} className={item}>Your public profile</Link>
+              <Link role="menuitem" to="/app/profile" onClick={() => setOpen(false)} className={item}>My profile</Link>
               <Link role="menuitem" to="/app/inbox" onClick={() => setOpen(false)} className={item}>Inbox</Link>
             </div>
           )}
