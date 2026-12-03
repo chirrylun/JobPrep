@@ -32,7 +32,7 @@ export default function RecruiterView({ account }: { account: Account }) {
 
   return (
     <Card title="What recruiters see">
-      <p className="mb-4 text-sm text-muted">This is the preview recruiters see first.</p>
+      <p className="mb-4 text-sm text-muted">A preview of what recruiters see first.</p>
       {!row.visible && <p className="mb-4 rounded-2xl bg-accent-soft p-3 text-sm font-semibold">Nobody sees this yet. Turn on "Let recruiters find you" to show it.</p>}
 
       <div className="space-y-3 rounded-2xl bg-paper p-5">

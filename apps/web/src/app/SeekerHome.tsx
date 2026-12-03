@@ -15,10 +15,10 @@ function NextStep({ answers }: { answers: RoleRow }) {
     <section className="rounded-3xl bg-ink p-7 text-paper sm:p-9">
       <p className="text-xs font-bold uppercase tracking-wide text-paper/60">Your next step</p>
       <h2 className="mt-3 text-3xl leading-[1.05] sm:text-4xl">
-        Take your starting {track} test
+        Take your first practise {track} test
       </h2>
       <p className="mt-3 max-w-md text-lg text-paper/75">
-        Take a quick test{level ? ` at the ${level} level` : ''}. It helps give you a real score to build from. You can always get better so no pressure.
+        Take a quick practise test{level ? ` at the ${level} level` : ''}. It helps give you a real score to build from. You can always get better so no pressure.
       </p>
       <ButtonLink to="/app/tests" className="mt-6 !bg-paper !text-ink hover:!bg-chip">Start the test</ButtonLink>
     </section>
@@ -100,7 +100,7 @@ export default function SeekerHome({ account }: { account: Account }) {
           <div className="grid gap-5 md:grid-cols-2">
             <StrengthCard answers={row} userId={account.userId} />
             <Card title="Your public profile">
-              <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and projects.</p>
+              <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and any projects you've built or worked on.</p>
               <GoLink to="/app/profile" className="mt-5">Open your profile</GoLink>
             </Card>
           </div>

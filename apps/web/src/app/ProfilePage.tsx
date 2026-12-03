@@ -38,7 +38,7 @@ export default function ProfilePage() {
       <div>
         <Kicker>Profile</Kicker>
         <h1 className="mt-2 text-4xl sm:text-5xl">Your profile</h1>
-        <p className="mt-2 max-w-xl text-lg text-muted">Everything recruiters can learn about you, and the controls for it. What you add here fills in your progress on the home page.</p>
+        <p className="mt-2 max-w-xl text-lg text-muted">Everything recruiters can learn about you. Make sure to keep it up to date to improve your chances of being discovered.</p>
       </div>
 
       <Card><VisibilitySwitch visible={row.visible} /></Card>
@@ -51,7 +51,7 @@ export default function ProfilePage() {
         </div>
         <div className="space-y-5 lg:sticky lg:top-24">
           <StrengthCard answers={row} userId={account.userId} showEditLink />
-          <Card title="From your sign-up answers">
+          <Card title="From your answers when you signed up">
             <dl className="space-y-3">
               <Detail label="Name" value={firstName(a)} />
               <Detail label="Job you want" value={text(a, 'role') || words(a, 'track')} />
