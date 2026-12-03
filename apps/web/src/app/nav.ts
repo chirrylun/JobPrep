@@ -5,7 +5,7 @@ export type NavItem = { to: string; label: string; icon: IconName; end?: boolean
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
 
-/** Four items at most. Anything else lives in the account menu. */
+/** Five items at most. Anything else lives in the account menu. */
 export function navFor(account: Account): NavItem[] {
   if (account.active === 'seeker') {
     return [
@@ -13,6 +13,7 @@ export function navFor(account: Account): NavItem[] {
       { to: '/app/practise', label: 'Practise', icon: 'practise' },
       { to: '/app/tests', label: 'Tests', icon: 'tests' },
       { to: '/app/progress', label: 'Progress', icon: 'progress' },
+      { to: '/app/profile', label: 'Profile', icon: 'profile' },
     ]
   }
   const interest = one(account.roles.recruiter?.answers.testInterest)

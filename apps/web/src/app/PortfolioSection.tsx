@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { cleanUrl } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
+import { useToast } from '../components/toastContext'
 import { MAX_PROJECTS, PROJECTS_KEY, removeProject, saveProject, useProjects } from '../lib/profile'
 import type { Project } from '../lib/profile'
 import { Card } from './Card'
@@ -35,25 +36,24 @@ export default function PortfolioSection({ userId }: { userId: string }) {
   const queryClient = useQueryClient()
   const { data: projects = [] } = useProjects(userId)
   const [editing, setEditing] = useState<Draft | null>(null)
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: [...PROJECTS_KEY, userId] })
   const edit = (p: Project) => setEditing({ id: p.id, title: p.title, description: p.description, url: p.url, repo_url: p.repo_url, tags: p.tags.join(', ') })
 
   async function save(d: Draft) {
     setBusy(true)
-    setError('')
     const err = await saveProject(userId, { title: d.title, description: d.description, url: d.url, repo_url: d.repo_url, tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 10) }, d.id)
-    if (err) setError(err)
-    else { await refresh(); setEditing(null) }
+    if (err) toast.error(err)
+    else { await refresh(); toast.success(d.id ? 'Project updated' : 'Project added', 'Recruiters on a paid plan can open it.'); setEditing(null) }
     setBusy(false)
   }
   async function remove(id: string) {
     setBusy(true)
     const err = await removeProject(userId, id)
-    if (err) setError(err)
-    else await refresh()
+    if (err) toast.error(err)
+    else { await refresh(); toast.info('Project removed') }
     setBusy(false)
   }
 
@@ -82,7 +82,6 @@ export default function PortfolioSection({ userId }: { userId: string }) {
       ) : (
         <p className="mt-4 text-sm text-muted">You have added the most you can ({MAX_PROJECTS}). Remove one to add another.</p>
       )}
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-accent">{error}</p>}
     </Card>
   )
 }

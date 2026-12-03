@@ -1,4 +1,4 @@
-export type IconName = 'home' | 'practise' | 'tests' | 'progress' | 'candidates' | 'discover'
+export type IconName = 'home' | 'practise' | 'tests' | 'progress' | 'candidates' | 'discover' | 'profile'
 
 const PATHS: Record<IconName, string> = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -6,6 +6,7 @@ const PATHS: Record<IconName, string> = {
   tests: 'M9 5H6a1 1 0 00-1 1v14a1 1 0 001 1h12a1 1 0 001-1V6a1 1 0 00-1-1h-3M9 3h6v4H9zM9 12h6M9 16h4',
   progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   candidates: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
+  profile: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
   discover: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3',
 }
 
