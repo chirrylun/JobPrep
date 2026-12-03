@@ -22,6 +22,7 @@ export default function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/welcome" element={<Welcome />} />
 
+      <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
       <Route path="/app/switch/:role" element={<SwitchRole />} />
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<AppHome />} />
