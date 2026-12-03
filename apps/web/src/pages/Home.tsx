@@ -143,7 +143,7 @@ export default function Home() {
             Get ready for the job. Or find the person for it.
           </h1>
           <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
-            JobPrep lets people practise real interviews and take real tests from real interviews. Companies see thier scores and shortlist the best.
+            JobPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
           </p>
 
           <h2 className="mb-4 mt-14 text-base font-semibold tracking-normal text-muted" style={{ lineHeight: 1.2 }}>
