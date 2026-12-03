@@ -46,7 +46,7 @@ export default function PortfolioSection({ userId }: { userId: string }) {
     setBusy(true)
     const err = await saveProject(userId, { title: d.title, description: d.description, url: d.url, repo_url: d.repo_url, tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 10) }, d.id)
     if (err) toast.error(err)
-    else { await refresh(); toast.success(d.id ? 'Project updated' : 'Project added', 'Recruiters on a paid plan can open it.'); setEditing(null) }
+    else { await refresh(); toast.success(d.id ? 'Project updated' : 'Project added', 'It now shows on your profile.'); setEditing(null) }
     setBusy(false)
   }
   async function remove(id: string) {
