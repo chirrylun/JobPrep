@@ -25,6 +25,9 @@ Naira (one-off, not recurring): `SEEKER_NGN_1`, `_3`, `_12` and `RECRUITER_NGN_1
 
 Example variable: `BACHS_PRODUCT_SEEKER_NGN_3=prod_...`.
 
+## Ask Bachs support first
+Subscriptions and trials are Limited Access. Without them, card checkouts fail with `SUBSCRIPTIONS_NOT_ENABLED` and the seeker products fail with `TRIALS_NOT_ENABLED`. Email support@bachs.io to switch both on. Recurring products must be priced in USD (`NGN_SUBSCRIPTIONS_NOT_AVAILABLE`) and your account must hold USD (`BASE_CURRENCY_NOT_HELD_BY_ORG`). `APP_URL` must be public https, so localhost will not work for success and cancel redirects.
+
 ## Webhook
 
 Add `https://<your-api>/billing/webhook` in Bachs and tick `checkout.completed`, `collection.succeeded`, `customer.subscription.created`, `invoice.paid`. The endpoint never trusts the body. It picks out the checkout or subscription id and asks Bachs for the real state.

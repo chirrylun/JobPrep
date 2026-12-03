@@ -71,6 +71,13 @@ export default function BillingPage() {
     return () => { stop = true }
   }, [checkoutId, queryClient, setParams])
 
+  // Opening the page refreshes a card plan from Bachs, in case a renewal webhook was missed.
+  const hasCardPlan = row?.source === 'card'
+  useEffect(() => {
+    if (!hasCardPlan || checkoutId) return
+    void confirmPayment().then(() => queryClient.invalidateQueries({ queryKey: BILLING_KEY }))
+  }, [hasCardPlan, checkoutId, queryClient])
+
   async function pay() {
     setBusy(true); setMessage('')
     const r = await startCheckout(way === 'card' ? { method: 'card', role, interval } : { method: 'naira', role, months })

@@ -81,7 +81,8 @@ async function settleCheckout(supabase: SupabaseClient, checkoutId: string): Pro
   }
 
   // Naira, paid once. Only a settled payment counts.
-  const ok = chk.payment_status === 'succeeded' && ['succeeded', 'accepted', 'overpaid'].includes(chk.charge?.status)
+  // status 'completed' already means paid; the charge must also be settled (not under-paid, refunded or failed).
+  const ok = ['succeeded', 'accepted', 'overpaid'].includes(chk.charge?.status)
   if (!ok) return { state: 'pending', user }
   const months = Number(String(chk.metadata?.plan ?? '').split(':')[1])
   const { error } = await supabase.rpc('grant_prepaid', {
@@ -131,13 +132,20 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
     }
     if (!product) return reply.code(503).send({ error: 'That plan is not set up yet.' })
 
+    // Reuse their Bachs customer if we have one, so repeat buyers are not created twice.
+    const { data: known } = await supabase
+      .from('subscriptions').select('bachs_customer_id').eq('user_id', user.id).not('bachs_customer_id', 'is', null).limit(1)
+    const customerId = known?.[0]?.bachs_customer_id as string | undefined
+
     const app_url = env('APP_URL').replace(/\/$/, '')
     const res = await fetch(`${baseUrl()}/v1/checkout-sessions`, {
       method: 'POST',
       headers: { authorization: `Bearer ${env('BACHS_SECRET_KEY')}`, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         product_cart: [{ product_id: product, quantity: 1 }],
-        customer: { email: user.email },
+        customer: customerId ? { customer_id: customerId } : { email: user.email },
+        // Cards only can renew (USD). Naira is one-off by card or bank transfer.
+        payment_method_types: body.data.method === 'card' ? ['USD_CARD'] : ['NGN_CARD', 'NGN_BANK_TRANSFER'],
         // Bachs adds ?checkout_id=... itself, so keep this URL free of a query string.
         success_url: `${app_url}/app/billing`,
         cancel_url: `${app_url}/app/billing?checkout=cancelled`,
@@ -185,7 +193,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
     const ids = new Set<string>()
     const walk = (v: unknown, depth = 0) => {
       if (depth > 6 || v == null) return
-      if (typeof v === 'string') { if (/^(chk|sub)_[A-Za-z0-9]+$/.test(v)) ids.add(v); return }
+      if (typeof v === 'string') { if (/^(chk|sub)_[A-Za-z0-9_-]+$/.test(v)) ids.add(v); return }
       if (typeof v === 'object') for (const x of Object.values(v as object)) walk(x, depth + 1)
     }
     walk(req.body)
