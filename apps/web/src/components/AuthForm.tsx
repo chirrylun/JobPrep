@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from './Button'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { sendEmailLink, signInWithProvider } from '../lib/auth'
@@ -84,6 +85,10 @@ export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBef
           {state === 'busy' ? 'Sending...' : emailLabel}
         </Button>
       </form>
+      <p className="text-xs text-muted">
+        By continuing, you agree to our <Link to="/terms" className="underline">Terms</Link> and{' '}
+        <Link to="/privacy" className="underline">Privacy Policy</Link>.
+      </p>
       {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
     </div>
   )

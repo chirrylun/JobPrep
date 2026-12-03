@@ -249,7 +249,10 @@ export default function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-8 text-sm text-muted">
           <Logo />
-          <span>Practise. Prove it. Get hired.</span>
+          <nav className="flex gap-5" aria-label="Legal">
+            <Link to="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link to="/terms" className="hover:text-ink">Terms</Link>
+          </nav>
         </div>
       </footer>
     </>
