@@ -18,7 +18,7 @@ function NextStep({ answers }: { answers: RoleRow }) {
         Take your starting {track} test
       </h2>
       <p className="mt-3 max-w-md text-lg text-paper/75">
-        A short test{level ? ` at the ${level} level` : ''}. It gives you a real score to work from.
+        Take a quick test{level ? ` at the ${level} level` : ''}. It helps give you a real score to build from. You can always get better so no pressure.
       </p>
       <ButtonLink to="/app/tests" className="mt-6 !bg-paper !text-ink hover:!bg-chip">Start the test</ButtonLink>
     </section>
