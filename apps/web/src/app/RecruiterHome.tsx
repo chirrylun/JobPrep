@@ -6,8 +6,8 @@ import { picked, words } from './facts'
 
 const STEPS = [
   { title: 'Pick a role', text: 'Say who you are hiring for.' },
-  { title: 'Pick a test', text: 'Choose one made for that role and level.' },
-  { title: 'Share a link', text: 'Send it to candidates. They can start right away.' },
+  { title: 'Pick a test', text: 'Choose one or multiple tests made for your target role and level.' },
+  { title: 'Share a link', text: 'Post it or share it to candidates. They can start right away without signing up.' },
 ]
 
 export default function RecruiterHome({ account }: { account: Account }) {

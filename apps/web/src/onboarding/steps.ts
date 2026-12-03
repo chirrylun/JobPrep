@@ -159,8 +159,8 @@ const PAIN: Option[] = [
 ]
 
 const TEST_INTEREST: Option[] = [
-  { value: 'send', label: 'Yes, I want to send tests' },
-  { value: 'browse', label: 'I mostly want to see top scorers' },
+  { value: 'send', label: 'I want to send tests to hire talent' },
+  { value: 'browse', label: 'I want to see top scorers' },
   { value: 'both', label: 'Both' },
   { value: 'unsure', label: "I'm not sure yet" },
 ]

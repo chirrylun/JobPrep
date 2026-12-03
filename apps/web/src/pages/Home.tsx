@@ -184,13 +184,13 @@ export default function Home() {
             <div>
               <h2 className="text-4xl sm:text-5xl">Real interviews, and a score you can trust.</h2>
               <p className="mt-6 text-lg leading-relaxed text-muted">
-                People answer real intervi  questions and get a score. Recruiters see who did best, and people see exactly what to practise next.
+                Youanswer real interview  questions and get a score. Recruiters see who did best, and you know exactly what to practise next.
               </p>
               <ul className="mt-6 space-y-3 text-lg">
                 {[
-                  'Real questions, like the ones in real interviews',
+                  'Real questions, from real interviews',
                   'A score at the end of every test',
-                  'Tips on what to fix, so you improve',
+                  'Tips on what to expect, what to fix, and what to avoid',
                 ].map((t) => (
                   <li key={t} className="flex gap-3">
                     <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />
@@ -258,7 +258,7 @@ export default function Home() {
           <div className="rounded-[2rem] bg-ink px-6 py-14 text-center text-paper sm:px-12">
             <h2 className="mx-auto max-w-2xl text-4xl sm:text-5xl">Ready? It takes about two minutes.</h2>
             <p className="mx-auto mt-5 max-w-xl text-lg text-paper/70">
-              Answer a few easy questions and see what JobPrep will do for you. You sign up at the end.
+              Answer a few easy questions and see what JobPrep can do for you. No card required.
             </p>
             <div className="mt-8">
               <ButtonLink to="/start" className="!bg-paper !text-ink hover:!bg-white">Get started</ButtonLink>
