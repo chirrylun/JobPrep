@@ -11,10 +11,10 @@ export async function sendEmailLink(email: string) {
   return error ? error.message : null
 }
 
-export async function signInWithGoogle() {
+export async function signInWithProvider(provider: 'google' | 'github') {
   if (!supabase) return 'Sign-up is not switched on yet.'
   const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
+    provider,
     options: { redirectTo: back() },
   })
   return error ? error.message : null
