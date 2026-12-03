@@ -5,6 +5,7 @@ import { setActiveRole, signOut } from '../lib/account'
 import type { Account, Role } from '../lib/account'
 import { ACCOUNT_KEY } from '../lib/useAccount'
 import { firstName } from '../onboarding/steps'
+import { useIsAdmin } from '../lib/admin'
 
 const ROLE_NAME: Record<Role, string> = { seeker: 'Job seeker', recruiter: 'Recruiter' }
 const ROLE_ACTION: Record<Role, string> = {
@@ -19,6 +20,7 @@ export default function AccountMenu({ account }: { account: Account }) {
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const isAdmin = useIsAdmin().data === true
 
   const row = account.roles[account.active]
   const name = row ? firstName(row.answers) : ''
@@ -115,6 +117,12 @@ export default function AccountMenu({ account }: { account: Account }) {
             <div className="border-t border-line py-2">
               <Link role="menuitem" to="/app/profile" onClick={() => setOpen(false)} className={item}>My profile</Link>
               <Link role="menuitem" to="/app/inbox" onClick={() => setOpen(false)} className={item}>Inbox</Link>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="border-t border-line py-2">
+              <Link role="menuitem" to="/app/admin" onClick={() => setOpen(false)} className={item}>Admin</Link>
             </div>
           )}
 
