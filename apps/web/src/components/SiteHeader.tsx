@@ -16,8 +16,8 @@ export default function SiteHeader() {
           <Link to="/start?path=hire" className={pill}>I'm hiring</Link>
         </nav>
         <div className="flex items-center gap-3 sm:gap-5">
-          <Link to="/login" className="text-base font-medium hover:underline">Log in</Link>
-          <ButtonLink to="/start" className="!px-6 !py-3">Get started</ButtonLink>
+          <Link to="/login" className="whitespace-nowrap text-base font-medium hover:underline">Log in</Link>
+          <ButtonLink to="/start" className="whitespace-nowrap !px-4 !py-2.5 sm:!px-6 sm:!py-3">Get started</ButtonLink>
         </div>
       </div>
     </header>
