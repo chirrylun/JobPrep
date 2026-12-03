@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { PathSchema } from '../../../../packages/shared/src/index'
 import type { Path } from '../../../../packages/shared/src/index'
 import Logo from '../components/Logo'
 import AuthForm from '../components/AuthForm'
 import { Button } from '../components/Button'
-import { loadDraft, saveToServer, storeDraft } from '../lib/onboardingApi'
+import { claimOnServer, clearDraft, loadDraft, saveToServer, storeDraft } from '../lib/onboardingApi'
+import { supabase } from '../lib/supabase'
+import { ACCOUNT_KEY } from '../lib/useAccount'
 import type { Draft } from '../lib/onboardingApi'
 import { MultiChoice, SalaryInput, SingleChoice } from '../components/StepInputs'
 import {
@@ -98,6 +101,14 @@ export default function Start() {
   const [typing, setTyping] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   const heading = useRef<HTMLHeadingElement>(null)
+
+  const [signedIn, setSignedIn] = useState(false)
+  useEffect(() => {
+    if (!supabase) return
+    void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)))
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)))
+    return () => data.subscription.unsubscribe()
+  }, [])
 
   const { answers, stepId, done } = draft
   const steps = useMemo(() => activeSteps(answers), [answers])
@@ -192,7 +203,7 @@ export default function Start() {
       <div className="mx-auto grid max-w-5xl gap-12 px-5 py-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:py-14">
         <main className="max-w-xl" key={done ? 'done' : step.id}>
           {done ? (
-            <Summary draft={draft} onBack={goBack} />
+            <Summary draft={draft} onBack={goBack} signedIn={signedIn} />
           ) : (
             <form
               onSubmit={(e) => {
@@ -261,7 +272,28 @@ export default function Start() {
   )
 }
 
-function Summary({ draft, onBack }: { draft: Draft; onBack: () => void }) {
+function Summary({ draft, onBack, signedIn }: { draft: Draft; onBack: () => void; signedIn: boolean }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  /** Already signed in (Google, GitHub or email): attach the answers to this account. No second sign-up. */
+  async function finish() {
+    setBusy(true)
+    setError('')
+    await saveToServer({ ...draft, done: true })
+    const ok = await claimOnServer(draft.sessionId)
+    if (!ok) {
+      setBusy(false)
+      setError('We could not save your answers. Check your connection and try again.')
+      return
+    }
+    clearDraft()
+    await queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
+    navigate('/app', { replace: true })
+  }
+
   const name = firstName(draft.answers)
   const items = summaryItems(draft.answers)
   return (
@@ -277,11 +309,20 @@ function Summary({ draft, onBack }: { draft: Draft; onBack: () => void }) {
         ))}
       </ul>
 
-      <div className="mt-10 rounded-3xl border border-line bg-white p-6">
-        <h2 className="text-2xl leading-tight">Make an account to save this</h2>
-        <p className="mb-6 mt-2 text-muted">It keeps your answers and gets you started right away.</p>
-        <AuthForm emailLabel="Email me a sign-up link" />
-      </div>
+      {signedIn ? (
+        <div className="mt-10">
+          <Button onClick={() => void finish()} disabled={busy} className="min-w-52">
+            {busy ? 'Setting up...' : 'Go to my dashboard'}
+          </Button>
+          {error && <p role="alert" className="mt-3 text-sm font-semibold text-accent">{error}</p>}
+        </div>
+      ) : (
+        <div className="mt-10 rounded-3xl border border-line bg-white p-6">
+          <h2 className="text-2xl leading-tight">Make an account to save this</h2>
+          <p className="mb-6 mt-2 text-muted">It keeps your answers and gets you started right away.</p>
+          <AuthForm emailLabel="Email me a sign-up link" />
+        </div>
+      )}
 
       <button type="button" onClick={onBack} className="mt-6 font-medium text-muted hover:text-ink">
         ← Change an answer
