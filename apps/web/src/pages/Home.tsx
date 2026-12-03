@@ -23,7 +23,7 @@ const AUDIENCES = [
     to: '/start?path=seen',
     tag: 'I want to be seen',
     title: 'Let your skills do the talking',
-    text: "Share your resume and get exposure to recruiters. Show what you've done to stand out.",
+    text: "Take tests from real recruiters. Score high and stand out.",
     cta: 'Get noticed',
   },
 ]
