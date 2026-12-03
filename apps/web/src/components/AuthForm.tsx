@@ -77,7 +77,6 @@ export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBef
         <Button type="submit" className="w-full" disabled={state === 'busy' || !email.includes('@')}>
           {state === 'busy' ? 'Sending...' : emailLabel}
         </Button>
-        <p className="text-sm text-muted">No password to remember. We email you a link, you tap it, you're in.</p>
       </form>
       {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
     </div>
