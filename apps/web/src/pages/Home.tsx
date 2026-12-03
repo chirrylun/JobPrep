@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import SiteHeader from '../components/SiteHeader'
-import Logo from '../components/Logo'
+import SiteFooter from '../components/SiteFooter'
 import Reveal from '../components/Reveal'
 import { ButtonLink } from '../components/Button'
 
@@ -268,15 +268,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-8 text-sm text-muted">
-          <Logo />
-          <nav className="flex gap-5" aria-label="Legal">
-            <Link to="/privacy" className="hover:text-ink">Privacy</Link>
-            <Link to="/terms" className="hover:text-ink">Terms</Link>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   )
 }

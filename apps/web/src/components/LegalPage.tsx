@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import SiteHeader from './SiteHeader'
-import Logo from './Logo'
+import SiteFooter from './SiteFooter'
 import { LEGAL_UPDATED } from '../lib/site'
 
 export type Section = { h: string; p?: string[]; ul?: string[]; after?: string[] }
@@ -35,12 +35,7 @@ export default function LegalPage({ title, intro, sections }: { title: string; i
           <Link to="/privacy" className="underline">Privacy Policy</Link> · <Link to="/terms" className="underline">Terms of Service</Link>
         </p>
       </main>
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-8 text-sm text-muted">
-          <Logo />
-          <Link to="/" className="hover:text-ink">Back to home</Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   )
 }
