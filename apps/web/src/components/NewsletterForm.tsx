@@ -66,7 +66,7 @@ export default function NewsletterForm() {
       </div>
       {error && <p role="alert" className="mt-3 text-sm font-semibold text-accent-soft">{error}</p>}
       <p className="mt-3 text-sm text-paper/60">
-        One email every now and then. Unsubscribe any time. See our{' '}
+        Unsubscribe any time. See our{' '}
         <a href="/privacy" className="underline">Privacy Policy</a>.
       </p>
     </form>

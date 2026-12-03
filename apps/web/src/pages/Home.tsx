@@ -252,20 +252,7 @@ export default function Home() {
           </Reveal>
         </section>
 
-        {/* Final call */}
-        <section className="mx-auto max-w-6xl px-5 pb-20">
-          <Reveal>
-          <div className="rounded-[2rem] bg-ink px-6 py-14 text-center text-paper sm:px-12">
-            <h2 className="mx-auto max-w-2xl text-4xl sm:text-5xl">Ready? It takes about two minutes.</h2>
-            <p className="mx-auto mt-5 max-w-xl text-lg text-paper/70">
-              Answer a few easy questions and see what JobPrep can do for you. No card required.
-            </p>
-            <div className="mt-8">
-              <ButtonLink to="/start" className="!bg-paper !text-ink hover:!bg-white">Get started</ButtonLink>
-            </div>
-          </div>
-          </Reveal>
-        </section>
+       
       </main>
 
       <SiteFooter />

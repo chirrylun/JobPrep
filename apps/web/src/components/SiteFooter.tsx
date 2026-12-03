@@ -37,7 +37,7 @@ export default function SiteFooter() {
         <div className="grid gap-12 lg:grid-cols-[1.1fr_1fr]">
           <div>
             <p className="max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-              Job hunting and hiring, with a bit less guesswork.
+              Job hunting and hiring, without the guesswork.
             </p>
             <div className="relative mt-10 max-w-md">
               <NewsletterForm />
