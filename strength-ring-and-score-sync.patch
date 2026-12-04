@@ -1,0 +1,179 @@
+diff --git a/apps/web/src/app/SeekerHome.tsx b/apps/web/src/app/SeekerHome.tsx
+index 48ac049..6f777c6 100644
+--- a/apps/web/src/app/SeekerHome.tsx
++++ b/apps/web/src/app/SeekerHome.tsx
+@@ -148,7 +148,7 @@ export default function SeekerHome({ account }: { account: Account }) {
+         <>
+           <Card><VisibilitySwitch visible={row.visible} /></Card>
+           <div className="grid gap-5 md:grid-cols-2">
+-            <StrengthCard answers={row} userId={account.userId} />
++            <StrengthCard answers={row} userId={account.userId} compact />
+             <Card title="Your public profile">
+               <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and any projects you've built or worked on.</p>
+               <GoLink to="/app/profile" className="mt-5">Open your profile</GoLink>
+diff --git a/apps/web/src/app/StrengthCard.tsx b/apps/web/src/app/StrengthCard.tsx
+index 5bd975b..b2d8064 100644
+--- a/apps/web/src/app/StrengthCard.tsx
++++ b/apps/web/src/app/StrengthCard.tsx
+@@ -7,17 +7,54 @@ import { profileChecklist } from './facts'
+ 
+ /** The checklist behind "profile strength". The home page and the profile page both read it, so they always agree. */
+ function useStrength(answers: RoleRow, userId: string) {
+-  const cv = useCv(userId).data
+-  const projects = useProjects(userId).data
+-  const testsTaken = finished(useMyAttempts().data ?? []).length
++  const cvQuery = useCv(userId)
++  const projectsQuery = useProjects(userId)
++  const attemptsQuery = useMyAttempts()
++  const cv = cvQuery.data
++  const projects = projectsQuery.data
++  const testsTaken = finished(attemptsQuery.data ?? []).length
++  const ready = !cvQuery.isLoading && !projectsQuery.isLoading && !attemptsQuery.isLoading
+   const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0, cvLinks: cv?.links.map((l) => l.url), testsTaken })
+-  return { items, done: items.filter((i) => i.done).length, total: items.length }
++  return { items, done: items.filter((i) => i.done).length, total: items.length, ready }
+ }
+ 
+ const TARGET: Record<string, string> = { 'Add your CV': '/app/profile#cv', 'Add a project to your portfolio': '/app/profile#portfolio', 'Take your first test': '/app/practise' }
+ 
+-export default function StrengthCard({ answers, userId, showEditLink }: { answers: RoleRow; userId: string; showEditLink?: boolean }) {
+-  const { items, done, total } = useStrength(answers, userId)
++/** A full ring with a tick-worthy 100%, shown instead of the checklist once everything is done. */
++function CompleteRing() {
++  const r = 34
++  const c = 2 * Math.PI * r
++  return (
++    <div className="relative grid h-24 w-24 shrink-0 place-items-center" role="img" aria-label="Profile strength 100 percent">
++      <svg viewBox="0 0 88 88" className="absolute inset-0 -rotate-90" aria-hidden="true">
++        <circle cx="44" cy="44" r={r} fill="none" strokeWidth="8" className="stroke-chip" />
++        <circle cx="44" cy="44" r={r} fill="none" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={0} className="stroke-leaf" />
++      </svg>
++      <span className="text-xl font-extrabold tracking-tight">100%</span>
++    </div>
++  )
++}
++
++export default function StrengthCard({ answers, userId, showEditLink, compact }: { answers: RoleRow; userId: string; showEditLink?: boolean; compact?: boolean }) {
++  const { items, done, total, ready } = useStrength(answers, userId)
++
++  // On the home page a finished profile does not need the checklist any more.
++  if (compact && !ready) return <Card title="Profile strength"><p className="text-muted">Checking your profile…</p></Card>
++  if (compact && done === total) {
++    return (
++      <Card title="Profile strength">
++        <div className="flex items-center gap-5">
++          <CompleteRing />
++          <div>
++            <p className="text-xl font-extrabold leading-tight tracking-tight">Profile complete</p>
++            <p className="mt-1 text-muted">Recruiters see everything you have added.</p>
++            <Link to="/app/profile" className="mt-2 inline-block text-sm font-semibold underline">View your profile</Link>
++          </div>
++        </div>
++      </Card>
++    )
++  }
++
+   return (
+     <Card title="Profile strength">
+       <p className="text-2xl font-extrabold leading-tight tracking-tight">{done} of {total}</p>
+diff --git a/apps/web/src/app/Take.tsx b/apps/web/src/app/Take.tsx
+index 738dbd0..57e1857 100644
+--- a/apps/web/src/app/Take.tsx
++++ b/apps/web/src/app/Take.tsx
+@@ -6,7 +6,7 @@ import { Card, Kicker } from './Card'
+ import AuthForm from '../components/AuthForm'
+ import PublicTestCard from '../components/PublicTestCard'
+ import { prepareGuestClaim, useSessionKind } from '../lib/guest'
+-import { ATTEMPTS_KEY, logIntegrity, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
++import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
+ import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
+ 
+ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+@@ -71,7 +71,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
+     try {
+       const r = await submitAttempt(id)
+       setResult(r)
+-      await queryClient.invalidateQueries({ queryKey: ATTEMPTS_KEY })
++      await refreshTestData(queryClient)
+     } catch (e) {
+       submitted.current = false
+       setError(e instanceof TestError ? e.message : 'Could not submit. Please try again.')
+diff --git a/apps/web/src/lib/candidates.ts b/apps/web/src/lib/candidates.ts
+index 592371c..5075f99 100644
+--- a/apps/web/src/lib/candidates.ts
++++ b/apps/web/src/lib/candidates.ts
+@@ -49,6 +49,6 @@ export type Activity = {
+   days: { d: string; n: number }[]; total: number; active_days: number; real_total?: number
+   tests: { title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; at: string; recruiter: boolean }[]
+ }
+-export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity') })
++export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity'), refetchOnMount: 'always' })
+ export const useCandidateActivity = (id: string) =>
+   useQuery({ queryKey: ['activity', id], queryFn: () => rpc<Activity | null>('candidate_activity', { p_candidate: id }) })
+diff --git a/apps/web/src/lib/tests.ts b/apps/web/src/lib/tests.ts
+index 834807d..5528077 100644
+--- a/apps/web/src/lib/tests.ts
++++ b/apps/web/src/lib/tests.ts
+@@ -1,4 +1,5 @@
+ import { useQuery } from '@tanstack/react-query'
++import type { QueryClient } from '@tanstack/react-query'
+ import { supabase } from './supabase'
+ 
+ export type AvailableTest = {
+@@ -71,7 +72,11 @@ export const ATTEMPTS_KEY = ['tests', 'attempts'] as const
+ export const LAUNCHED_KEY = ['tests', 'launched'] as const
+ 
+ export const useAvailableTests = () => useQuery({ queryKey: AVAILABLE_KEY, queryFn: () => rpc<AvailableTest[]>('available_tests') })
+-export const useMyAttempts = () => useQuery({ queryKey: ATTEMPTS_KEY, queryFn: () => rpc<AttemptRow[]>('my_attempts') })
++export const useMyAttempts = () => useQuery({ queryKey: ATTEMPTS_KEY, queryFn: () => rpc<AttemptRow[]>('my_attempts'), refetchOnMount: 'always' })
++
++/** Everything that shows a score or a test status. Called when an attempt finishes so no screen keeps an old number. */
++export const refreshTestData = (qc: QueryClient) =>
++  Promise.all(['tests', 'activity', 'candidates', 'candidate', 'discover'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+ export const useLaunchedTests = () => useQuery({ queryKey: LAUNCHED_KEY, queryFn: () => rpc<LaunchedTest[]>('my_launched_tests') })
+ 
+ export const startPractice = (template: string) => rpc<string>('start_attempt', { p_template: template })
+diff --git a/supabase/migrations/20261205010000_settle_expired_attempts.sql b/supabase/migrations/20261205010000_settle_expired_attempts.sql
+new file mode 100644
+index 0000000..d106c5d
+--- /dev/null
++++ b/supabase/migrations/20261205010000_settle_expired_attempts.sql
+@@ -0,0 +1,38 @@
++-- A timed test that ran out of time was only scored when the person opened it again, so scores,
++-- the calendar and the stats could lag behind. Listing attempts or activity now settles them first.
++create or replace function public._settle_expired(p_user uuid) returns void
++language plpgsql security definer set search_path = '' as $$
++declare r record;
++begin
++  for r in select id from public.test_attempts
++            where user_id = p_user and status = 'in_progress' and expires_at is not null and expires_at + interval '15 seconds' <= now()
++  loop
++    perform public._finish_attempt(r.id);
++  end loop;
++end; $$;
++revoke all on function public._settle_expired(uuid) from public, anon, authenticated;
++
++create or replace function public.my_attempts() returns jsonb
++language plpgsql volatile security definer set search_path = '' as $$
++declare uid uuid := (select auth.uid()); out jsonb;
++begin
++  if uid is null then return '[]'::jsonb; end if;
++  perform public._settle_expired(uid);
++  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'title', a.title, 'mode', a.mode, 'status', a.status, 'percent', a.percent,
++    'passed', a.passed, 'started_at', a.started_at, 'submitted_at', a.submitted_at,
++    'template_id', a.template_id, 'test_id', a.test_id, 'track', a.track, 'level', a.level) order by a.started_at desc), '[]'::jsonb)
++    into out from public.test_attempts a where a.user_id = uid;
++  return out;
++end; $$;
++revoke all on function public.my_attempts() from public, anon;
++grant execute on function public.my_attempts() to authenticated;
++
++create or replace function public.my_activity() returns jsonb
++language plpgsql volatile security definer set search_path = '' as $$
++begin
++  if (select auth.uid()) is null then raise exception 'not signed in'; end if;
++  perform public._settle_expired((select auth.uid()));
++  return public._activity((select auth.uid()));
++end; $$;
++revoke all on function public.my_activity() from public, anon;
++grant execute on function public.my_activity() to authenticated;

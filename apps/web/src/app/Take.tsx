@@ -6,7 +6,7 @@ import { Card, Kicker } from './Card'
 import AuthForm from '../components/AuthForm'
 import PublicTestCard from '../components/PublicTestCard'
 import { prepareGuestClaim, useSessionKind } from '../lib/guest'
-import { ATTEMPTS_KEY, logIntegrity, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
+import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -71,7 +71,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
     try {
       const r = await submitAttempt(id)
       setResult(r)
-      await queryClient.invalidateQueries({ queryKey: ATTEMPTS_KEY })
+      await refreshTestData(queryClient)
     } catch (e) {
       submitted.current = false
       setError(e instanceof TestError ? e.message : 'Could not submit. Please try again.')
