@@ -14,6 +14,7 @@ export const useCandidates = (f: CandidateFilters) =>
     queryKey: ['candidates', f],
     queryFn: () => rpc<Candidates>('my_candidates', { p_test: f.test || null, p_result: f.result, p_min: f.min, p_sort: f.sort }),
     placeholderData: keepPreviousData,
+    enabled: f.test !== '',
   })
 
 export type DiscoverRow = {
@@ -43,3 +44,11 @@ export const usePreview = (id: string, enabled: boolean) =>
 
 export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend' }
+
+export type Activity = {
+  days: { d: string; n: number }[]; total: number; active_days: number
+  tests: { title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; at: string; recruiter: boolean }[]
+}
+export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity') })
+export const useCandidateActivity = (id: string) =>
+  useQuery({ queryKey: ['activity', id], queryFn: () => rpc<Activity | null>('candidate_activity', { p_candidate: id }) })

@@ -1,15 +1,17 @@
 import { Link } from 'react-router-dom'
-import { usePreview } from '../lib/candidates'
+import { useCandidateActivity, usePreview } from '../lib/candidates'
+import ActivityPanel from './ActivityPanel'
 
 /** The profile a recruiter can open under a candidate. Free plans see a short version. */
 export default function CandidateProfile({ id }: { id: string }) {
   const { data, isLoading } = usePreview(id, true)
+  const activity = useCandidateActivity(id).data
   if (isLoading) return <p className="text-sm text-muted">Loading…</p>
   if (!data) return <p className="text-sm text-muted">This person has hidden their profile.</p>
   const hidden = data.hidden
   const more = hidden ? hidden.experience + hidden.education + hidden.projects + hidden.skills : 0
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-4 text-sm">
       {data.headline && <p className="font-semibold">{data.headline}</p>}
       {data.summary && <p className="text-muted">{data.summary}</p>}
       {data.skills && data.skills.length > 0 && (
@@ -23,6 +25,7 @@ export default function CandidateProfile({ id }: { id: string }) {
           {more} more detail{more === 1 ? '' : 's'} (experience, projects, all skills) on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link>
         </p>
       )}
+      {activity && <div className="border-t border-line pt-4"><ActivityPanel data={activity} who="This person" /></div>}
     </div>
   )
 }
