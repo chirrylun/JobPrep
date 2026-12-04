@@ -81,12 +81,12 @@ export default function TestLanding() {
         ) : (
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
             <section className="fade-up">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">{t.company ? `Technical test from ${t.company}` : 'Technical test'}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">{t.company ? `Interview test from ${t.company}` : 'Interview test'}</p>
               <h1 className="mt-3 text-4xl leading-[1.05] sm:text-5xl">{t.title}</h1>
               <div className="mt-4 flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
 
               <ul className="mt-8 space-y-3 text-lg">
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions, mostly real-life situations</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />One attempt. Pass mark {t.pass_mark}%</li>
               </ul>
