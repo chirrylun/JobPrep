@@ -6,6 +6,7 @@ import { adminSignOut, useAdminGate } from '../lib/adminAuth'
 const NAV = [
   { to: '/admin', label: 'Overview', end: true },
   { to: '/admin/users', label: 'Users' },
+  { to: '/admin/guests', label: 'Guests' },
   { to: '/admin/questions', label: 'Questions' },
   { to: '/admin/templates', label: 'Templates' },
   { to: '/admin/tests', label: 'Tests' },
