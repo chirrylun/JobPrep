@@ -88,7 +88,7 @@ export default function TestLanding() {
               <ul className="mt-8 space-y-3 text-lg">
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />One attempt. Pass mark {t.pass_mark}%</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />You have attempt. Pass mark {t.pass_mark}%</li>
               </ul>
               <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
                 Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score.
