@@ -1,0 +1,45 @@
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { rpc } from './tests'
+
+export type CandidateRow = {
+  attempt: string; test_id: string; test: string; percent: number | null; passed: boolean | null; needs_review: boolean
+  submitted_at: string; guest: boolean; name: string; email: string; profile: string | null
+  track: string | null; level: string | null; place: string | null
+}
+export type Candidates = { total: number; locked: number; rows: CandidateRow[] }
+export type CandidateFilters = { test: string; result: 'all' | 'passed' | 'review'; min: number; sort: 'score' | 'recent' }
+
+export const useCandidates = (f: CandidateFilters) =>
+  useQuery({
+    queryKey: ['candidates', f],
+    queryFn: () => rpc<Candidates>('my_candidates', { p_test: f.test || null, p_result: f.result, p_min: f.min, p_sort: f.sort }),
+    placeholderData: keepPreviousData,
+  })
+
+export type DiscoverRow = {
+  id: string; name: string; track: string | null; level: string | null; place: string | null; role: string | null
+  skills: string[]; more: number; hits: number; best: number | null; tests: number
+}
+export type DiscoverFilters = { track: string; level: string; skills: string[]; min: number; page: number }
+
+export const useDiscover = (f: DiscoverFilters) =>
+  useQuery({
+    queryKey: ['discover', f],
+    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_candidates', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_min: f.min, p_page: f.page }),
+    placeholderData: keepPreviousData,
+  })
+
+export const useFacets = (track: string) =>
+  useQuery({ queryKey: ['discover', 'facets', track], queryFn: () => rpc<{ skills: { name: string; n: number }[] }>('discover_facets', { p_track: track }), placeholderData: keepPreviousData })
+
+export type Preview = {
+  full: boolean; headline: string | null; summary: string | null; skills: string[] | null
+  experience?: { title?: string; company?: string; period?: string }[] | null; education?: unknown[] | null
+  links?: string[] | null; projects?: { title: string; description: string | null; url: string | null }[]
+  hidden?: { skills: number; experience: number; education: number; projects: number }
+}
+export const usePreview = (id: string, enabled: boolean) =>
+  useQuery({ queryKey: ['candidate', id], queryFn: () => rpc<Preview | null>('candidate_preview', { p_candidate: id }), enabled })
+
+export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend' }
