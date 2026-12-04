@@ -98,7 +98,7 @@ export default function BuildTest() {
     {
       key: 'start',
       title: 'How do you want to start?',
-      help: 'Either way you get a link to send candidates. They don\'t need an account.',
+      help: 'You get a link to send to candidates. They don\'t need an account to take it.',
       canContinue: start === 'build',
       body: (
         <div className="grid gap-3">
