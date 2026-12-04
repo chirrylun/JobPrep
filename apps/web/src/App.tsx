@@ -11,6 +11,8 @@ import Placeholder from './app/Placeholder'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
+import { MyTestsPage, NewTestPage, PractisePage, ProgressPage, TestResultsPage } from './app/Tests'
+import { TakeLink, TestRunner } from './app/Take'
 import AdminLayout from './admin/AdminLayout'
 import AdminLogin from './admin/AdminLogin'
 import SetPassword from './admin/SetPassword'
@@ -33,10 +35,13 @@ export default function App() {
       <Route path="/app/switch/:role" element={<SwitchRole />} />
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<AppHome />} />
-        <Route path="practise" element={<Placeholder slug="practise" />} />
-        <Route path="tests" element={<Placeholder slug="tests" />} />
-        <Route path="tests/new" element={<Placeholder slug="new-test" />} />
-        <Route path="progress" element={<Placeholder slug="progress" />} />
+        <Route path="practise" element={<PractisePage />} />
+        <Route path="tests" element={<MyTestsPage />} />
+        <Route path="tests/new" element={<NewTestPage />} />
+        <Route path="tests/:id" element={<TestResultsPage />} />
+        <Route path="t/:slug" element={<TakeLink />} />
+        <Route path="take/:id" element={<TestRunner />} />
+        <Route path="progress" element={<ProgressPage />} />
         <Route path="candidates" element={<Placeholder slug="candidates" />} />
         <Route path="discover" element={<Placeholder slug="discover" />} />
         <Route path="profile" element={<ProfilePage />} />

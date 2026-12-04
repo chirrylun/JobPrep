@@ -29,6 +29,8 @@ export function describeEvent(kind: string, meta: Record<string, unknown>): stri
     case 'test_published': return `Published a test ${title}`.trim()
     case 'test_draft': return `Moved a test back to draft ${title}`.trim()
     case 'test_archived': return `Archived a test ${title}`.trim()
+    case 'attempt_started': return `Started a test ${title}`.trim()
+    case 'attempt_submitted': return `Finished a test ${title}${typeof meta.percent === 'number' ? ` (${meta.percent}%)` : ''}`.trim()
     default: return kind.replace(/_/g, ' ')
   }
 }

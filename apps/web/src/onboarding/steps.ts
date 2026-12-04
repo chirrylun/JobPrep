@@ -92,8 +92,18 @@ const STATUS: Option[] = [
 ]
 
 const SKILLS: Record<string, string[]> = {
-  frontend: ['HTML & CSS', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'Accessibility', 'Testing', 'Speed & performance', 'Design systems'],
-  backend: ['Node.js', 'Python', 'Java', 'Go', 'SQL & databases', 'REST APIs', 'Docker', 'Cloud (AWS, GCP...)', 'System design', 'Testing'],
+  frontend: [
+    'HTML & CSS', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'Svelte', 'Angular', 'Tailwind CSS',
+    'State management (Redux, Zustand)', 'React Native', 'Responsive design', 'Accessibility', 'Testing',
+    'Speed & performance', 'Design systems', 'Vite & build tools', 'Git & GitHub', 'REST & GraphQL APIs',
+    'Supabase', 'Firebase', 'MongoDB', 'AI coding tools (Cursor, Copilot, Claude Code)', 'Prompting AI to build features',
+  ],
+  backend: [
+    'Node.js', 'Express or Fastify', 'NestJS', 'Python', 'Django or FastAPI', 'Java', 'Spring Boot', 'Go', 'PHP & Laravel', 'C# & .NET',
+    'SQL & databases', 'PostgreSQL', 'MongoDB', 'Supabase', 'Firebase', 'Redis & caching', 'REST APIs', 'GraphQL',
+    'Authentication & security', 'Docker', 'Cloud (AWS, GCP...)', 'CI/CD', 'System design', 'Testing', 'Message queues',
+    'Git & GitHub', 'AI coding tools (Cursor, Copilot, Claude Code)', 'Working with AI (LLM) APIs',
+  ],
 }
 
 const GOALS: Option[] = [

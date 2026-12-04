@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useAccount } from '../lib/useAccount'
 import { Card, Kicker } from './Card'
 import CvSection from './CvSection'
+import GithubImport from './GithubImport'
 import PortfolioSection from './PortfolioSection'
 import RecruiterView from './RecruiterView'
 import StrengthCard from './StrengthCard'
@@ -47,6 +48,7 @@ export default function ProfilePage() {
         <div className="space-y-5">
           <RecruiterView account={account} />
           <div id="cv" className="scroll-mt-24"><CvSection userId={account.userId} /></div>
+          <GithubImport userId={account.userId} answersLink={text(a, 'link')} />
           <div id="portfolio" className="scroll-mt-24"><PortfolioSection userId={account.userId} /></div>
         </div>
         <div className="space-y-5 lg:sticky lg:top-24">

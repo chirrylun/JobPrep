@@ -8,7 +8,7 @@ import { profileChecklist } from './facts'
 function useStrength(answers: RoleRow, userId: string) {
   const cv = useCv(userId).data
   const projects = useProjects(userId).data
-  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0 })
+  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0, cvLinks: cv?.links.map((l) => l.url) })
   return { items, done: items.filter((i) => i.done).length, total: items.length }
 }
 
