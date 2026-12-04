@@ -23,10 +23,16 @@ export type ReviewItem = {
   key_points: { point: string }[] | null
 }
 export type Result = { status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null }
-export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; taken: number; average: number | null }
-export type ResultRow = { attempt: string; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; blur: number; paste: number }
+export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; listed: boolean; taken: number; average: number | null }
+export type ResultRow = { attempt: string; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number }
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
-export type SlugInfo = { title: string; duration_minutes: number | null; track: string; level: string; questions: number; own: boolean; attempt: { id: string; status: string } | null } | null
+export type TestPreview = {
+  title: string; duration_minutes: number | null; track: string; level: string; pass_mark: number; company: string | null
+  questions: number; own: boolean; attempt: { id: string; status: string } | null
+} | null
+export type PublicTest = { slug: string; title: string; track: string; level: string; duration_minutes: number | null; created_at: string; company: string | null; questions: number }
+/** A question a recruiter wrote themselves. */
+export type CustomQuestion = { scenario: string; prompt: string; options: { text: string; correct: boolean }[] }
 
 /** Plain words for the errors our functions raise. */
 const MESSAGES: Record<string, string> = {
@@ -38,6 +44,10 @@ const MESSAGES: Record<string, string> = {
   'test not found': 'We could not find that test.',
   'time is up': 'Time is up.',
   upgrade: 'UPGRADE',
+  'name needed': 'Please enter your name to start.',
+  'sign up first': 'Create a free account to take practise tests.',
+  'bad question': 'One of your questions is incomplete. Each needs a question, at least two answers and one marked correct.',
+  'bad count': 'A test can have between 1 and 40 questions.',
 }
 export class TestError extends Error {}
 
@@ -57,7 +67,14 @@ export const useMyAttempts = () => useQuery({ queryKey: ATTEMPTS_KEY, queryFn: (
 export const useLaunchedTests = () => useQuery({ queryKey: LAUNCHED_KEY, queryFn: () => rpc<LaunchedTest[]>('my_launched_tests') })
 
 export const startPractice = (template: string) => rpc<string>('start_attempt', { p_template: template })
-export const startFromLink = (slug: string) => rpc<string>('start_attempt', { p_slug: slug })
+export const startFromLink = (slug: string, guest?: { name: string; email: string }) =>
+  rpc<string>('start_attempt', { p_slug: slug, ...(guest ? { p_name: guest.name, p_email: guest.email || null } : {}) })
+export const setTestListed = (test: string, listed: boolean) => rpc<void>('set_test_listed', { p_test: test, p_listed: listed })
+
+export const useTestPreview = (slug: string) => useQuery({ queryKey: ['tests', 'preview', slug], queryFn: () => rpc<TestPreview>('test_preview', { p_slug: slug }) })
+/** Tests recruiters chose to list for everyone. Works without signing in. */
+export const usePublicTests = (track: string | null = null, limit = 12) =>
+  useQuery({ queryKey: ['tests', 'public', track ?? 'all', limit], queryFn: () => rpc<PublicTest[]>('public_tests', { p_track: track, p_limit: limit }), staleTime: 60_000 })
 export const saveAnswer = (attempt: string, position: number, answer: unknown) => rpc<void>('save_answer', { p_attempt: attempt, p_position: position, p_answer: answer })
 export const submitAttempt = (attempt: string) => rpc<Result>('submit_attempt', { p_attempt: attempt })
 export const logIntegrity = (attempt: string, kind: 'blur' | 'paste' | 'copy') => void rpc('log_integrity', { p_attempt: attempt, p_kind: kind }).catch(() => undefined)
@@ -97,9 +114,10 @@ export const useBankCount = (track: string | null, level: string | null, topics:
     enabled: Boolean(track && level),
   })
 
-export const createRecruiterTest = (t: { title: string; track: string; level: string; duration: number | null; passMark: number; slots: BuilderSlot[] }) =>
+export const createRecruiterTest = (t: { title: string; track: string; level: string; duration: number | null; passMark: number; slots: BuilderSlot[]; custom: CustomQuestion[]; listed: boolean }) =>
   rpc<{ id: string; slug: string }>('create_recruiter_test', {
     p_title: t.title, p_track: t.track, p_level: t.level, p_duration: t.duration, p_pass_mark: t.passMark, p_slots: t.slots,
+    p_custom: t.custom, p_listed: t.listed,
   })
 
 /** Finished attempts only, newest first. */

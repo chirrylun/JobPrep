@@ -1,5 +1,5 @@
 import BuildTest from './app/BuildTest'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Start from './pages/Start'
 import Welcome from './pages/Welcome'
@@ -13,7 +13,9 @@ import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
 import { MyTestsPage, NewTestPage, PractisePage, ProgressPage, TestResultsPage } from './app/Tests'
-import { TakeLink, TestRunner } from './app/Take'
+import { TestRunner } from './app/Take'
+import TestLanding from './pages/TestLanding'
+import TakeShell from './pages/TakeShell'
 import AdminLayout from './admin/AdminLayout'
 import AdminLogin from './admin/AdminLogin'
 import SetPassword from './admin/SetPassword'
@@ -22,6 +24,12 @@ import UsersPage from './admin/UsersPage'
 import UserDetail from './admin/UserDetail'
 import ImportPage from './admin/ImportPage'
 import { QuestionsPage, TemplatesPage, TestsPage } from './admin/QuestionsPage'
+
+/** Old links pointed inside the app. Test links are public now. */
+function OldTestLink() {
+  const { slug = '' } = useParams()
+  return <Navigate to={`/t/${slug}`} replace />
+}
 
 export default function App() {
   return (
@@ -32,6 +40,8 @@ export default function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/welcome" element={<Welcome />} />
+      <Route path="/t/:slug" element={<TestLanding />} />
+      <Route path="/take/:id" element={<TakeShell />} />
 
       <Route path="/app/switch/:role" element={<SwitchRole />} />
       <Route path="/app" element={<AppLayout />}>
@@ -41,7 +51,7 @@ export default function App() {
         <Route path="tests/new" element={<BuildTest />} />
         <Route path="tests/pick" element={<NewTestPage />} />
         <Route path="tests/:id" element={<TestResultsPage />} />
-        <Route path="t/:slug" element={<TakeLink />} />
+        <Route path="t/:slug" element={<OldTestLink />} />
         <Route path="take/:id" element={<TestRunner />} />
         <Route path="progress" element={<ProgressPage />} />
         <Route path="candidates" element={<Placeholder slug="candidates" />} />

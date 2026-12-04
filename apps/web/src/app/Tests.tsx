@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card, Kicker } from './Card'
+import PublicTestCard from '../components/PublicTestCard'
 import {
-  finished, LAUNCHED_KEY, launchTest, rpc, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts,
+  finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 
@@ -217,17 +218,56 @@ function SeekerTests() {
   return (
     <div className="space-y-6 fade-up">
       <Head kicker="Tests" title="Tests" text="Got a test link from a recruiter? Paste it here." />
-      <form className="flex gap-3" onSubmit={(e) => { e.preventDefault(); if (link.trim()) navigate(`/app/t/${slugFrom(link)}`) }}>
+      <form className="flex gap-3" onSubmit={(e) => { e.preventDefault(); if (link.trim()) navigate(`/t/${slugFrom(link)}`) }}>
         <input aria-label="Test link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a test link"
           className="min-w-0 flex-1 rounded-2xl border border-line bg-white px-4 py-3 outline-none focus:border-ink" />
         <Button type="submit" disabled={!link.trim()}>Open</Button>
       </form>
+      <CompanyTests />
       <AttemptHistory mode="real" empty={<p className="text-lg text-muted">Tests recruiters send you show up here. Looking to practise? <Link to="/app/practise" className="font-semibold text-ink underline">Open practise tests</Link></p>} />
     </div>
   )
 }
 
-const linkFor = (slug: string) => `${window.location.origin}/app/t/${slug}`
+/** Tests companies have listed for every job seeker. Your role comes first. */
+function CompanyTests() {
+  const account = useAccount()
+  const { data } = usePublicTests(null, 24)
+  const mine = account?.roles.seeker?.answers.track
+  const track = (Array.isArray(mine) ? mine[0] : mine) ?? ''
+  const list = [...(data ?? [])].sort((a, b) => Number(b.track === track) - Number(a.track === track))
+  if (list.length === 0) return null
+  return (
+    <section aria-label="Tests from companies" className="space-y-3">
+      <h2 className="text-2xl">Tests from companies</h2>
+      <p className="text-muted">Real tests companies have shared. Each can be taken once.</p>
+      <ul className="grid gap-4 md:grid-cols-2">{list.map((t) => <PublicTestCard key={t.slug} t={t} />)}</ul>
+    </section>
+  )
+}
+
+const linkFor = (slug: string) => `${window.location.origin}/t/${slug}`
+
+/** Switch a test on or off the public list that all job seekers can see. */
+function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function flip() {
+    setBusy(true); setError('')
+    try { await setTestListed(id, !listed); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }) } catch { setError('Could not change that. Try again.') }
+    setBusy(false)
+  }
+  return (
+    <div>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" role="switch" checked={listed} disabled={busy} onChange={() => void flip()} className="mt-1 h-5 w-5 accent-black" />
+        <span><span className="font-semibold">Show to all job seekers</span><span className="block text-sm text-muted">{listed ? 'Listed on the Tests page, with your company name.' : 'Private. Only people with the link can take it.'}</span></span>
+      </label>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-accent">{error}</p>}
+    </div>
+  )
+}
 
 function RecruiterTests() {
   const { data, isLoading } = useLaunchedTests()
@@ -252,7 +292,7 @@ function RecruiterTests() {
           <li key={t.id} className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-white p-5">
             <Link to={`/app/tests/${t.id}`} className="min-w-0 flex-1">
               <p className="truncate text-lg font-extrabold">{t.title}</p>
-              <p className="text-sm text-muted">{t.taken} taken{t.average !== null ? ` · average ${t.average}%` : ''} · {when(t.created_at)}</p>
+              <p className="text-sm text-muted">{t.taken} taken{t.average !== null ? ` · average ${t.average}%` : ''} · {when(t.created_at)}{t.listed ? ' · listed publicly' : ''}</p>
             </Link>
             <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
           </li>
@@ -325,6 +365,7 @@ export function TestResultsPage() {
           </div>
         </Card>
       )}
+      {test && <Card title="Who can find it"><ListSwitch id={test.id} listed={test.listed} /></Card>}
       {results.isLoading && <p className="text-muted">Loading…</p>}
       {r && r.total === 0 && <Card><p className="text-lg text-muted">No one has finished this test yet.</p></Card>}
       {r && r.rows.length > 0 && (
@@ -334,7 +375,8 @@ export function TestResultsPage() {
               <span className="w-6 text-lg font-bold text-muted">{i + 1}</span>
               <div className="min-w-0 flex-1">
                 <p className="font-extrabold">{x.name}</p>
-                <a href={`mailto:${x.email}`} className="text-sm text-muted underline">{x.email}</a>
+                {x.email ? <a href={`mailto:${x.email}`} className="text-sm text-muted underline">{x.email}</a> : <p className="text-sm text-muted">No email given</p>}
+                {x.guest && <p className="text-xs text-muted">Took it without an account</p>}
                 <p className="mt-1 text-xs text-muted">
                   {x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}{x.needs_review ? ' · has written answers to read' : ''}
                 </p>
