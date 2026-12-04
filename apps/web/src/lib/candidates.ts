@@ -19,14 +19,14 @@ export const useCandidates = (f: CandidateFilters) =>
 
 export type DiscoverRow = {
   id: string; name: string; track: string | null; level: string | null; place: string | null; role: string | null
-  skills: string[]; more: number; hits: number; best: number | null; tests: number
+  skills: string[]; more: number; hits: number; best: number | null; tests: number; touched: string[]
 }
-export type DiscoverFilters = { track: string; level: string; skills: string[]; min: number; page: number }
+export type DiscoverFilters = { track: string; level: string; skills: string[]; min: number; page: number; mine: boolean }
 
 export const useDiscover = (f: DiscoverFilters) =>
   useQuery({
     queryKey: ['discover', f],
-    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_candidates', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_min: f.min, p_page: f.page }),
+    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_candidates', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_min: f.min, p_page: f.page, p_mine: f.mine }),
     placeholderData: keepPreviousData,
   })
 
