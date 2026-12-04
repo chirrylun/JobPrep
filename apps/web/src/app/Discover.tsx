@@ -59,9 +59,9 @@ export default function Discover() {
       {data && <p className="text-sm font-semibold text-muted">{data.total} {data.total === 1 ? 'person' : 'people'}{f.skills.length > 1 ? ' matching at least one skill' : ''}</p>}
       {data && data.rows.length === 0 && <Card><p className="text-lg text-muted">{filtered ? 'No one matches that yet. Try fewer filters.' : f.mine ? 'No visible job seeker has taken one of your tests yet.' : 'No one has chosen to be visible yet.'}</p></Card>}
 
-      <ul className={`grid gap-3 sm:grid-cols-2 ${isFetching ? 'opacity-60' : ''}`}>
+      <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${isFetching ? 'opacity-60' : ''}`}>
         {data?.rows.map((c) => (
-          <li key={c.id} className="rounded-3xl border border-line bg-white p-5">
+          <li key={c.id} className={`min-w-0 rounded-3xl border bg-white p-5 ${open === c.id ? 'border-ink sm:col-span-2' : 'border-line'}`}>
             {c.touched.length > 0 && (
               <p className="mb-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold text-leaf">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
@@ -82,11 +82,13 @@ export default function Discover() {
                 {c.more > 0 && <span className="px-1 text-xs text-muted">+{c.more}</span>}
               </p>
             )}
-            <button type="button" aria-expanded={open === c.id} className="mt-3 text-sm font-semibold underline" onClick={() => setOpen(open === c.id ? null : c.id)}>
-              {open === c.id ? 'Hide profile' : 'View profile'}
-            </button>
-            {open === c.id && c.touched.length > 1 && <p className="mt-3 text-sm text-muted">Took: {c.touched.join(', ')}</p>}
-            {open === c.id && <div className="mt-3 border-t border-line pt-3"><CandidateProfile id={c.id} /></div>}
+            <div className="mt-3 border-t border-line pt-3">
+              <button type="button" aria-expanded={open === c.id} className="text-sm font-semibold underline" onClick={() => setOpen(open === c.id ? null : c.id)}>
+                {open === c.id ? 'Hide profile' : 'View profile'}
+              </button>
+              {open === c.id && c.touched.length > 1 && <p className="mt-3 text-sm text-muted">Took: {c.touched.join(', ')}</p>}
+              {open === c.id && <div className="mt-3"><CandidateProfile id={c.id} /></div>}
+            </div>
           </li>
         ))}
       </ul>

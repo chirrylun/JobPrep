@@ -4,11 +4,9 @@ import type { Account, RoleRow } from '../lib/account'
 import { firstName } from '../onboarding/steps'
 import { Card, Kicker } from './Card'
 import { picked, text, weeklyGoal, words } from './facts'
-import StrengthCard from './StrengthCard'
-import VisibilitySwitch from './VisibilitySwitch'
+import { ProfileCard } from './StrengthCard'
 import { finished, startPractice, takenByTemplate, TestError, useAvailableTests, useMyAttempts } from '../lib/tests'
 import type { AvailableTest } from '../lib/tests'
-import { ButtonLink as GoLink } from '../components/Button'
 
 function NextStep({ answers }: { answers: RoleRow }) {
   const a = answers.answers
@@ -186,20 +184,7 @@ export default function SeekerHome({ account }: { account: Account }) {
         <Skills answers={row} />
       </div>
 
-      {wantsToBeSeen ? (
-        <>
-          <Card><VisibilitySwitch visible={row.visible} /></Card>
-          <div className="grid gap-5 md:grid-cols-2">
-            <StrengthCard answers={row} userId={account.userId} compact />
-            <Card title="Your public profile">
-              <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and any projects you've built or worked on.</p>
-              <GoLink to="/app/profile" className="mt-5">Open your profile</GoLink>
-            </Card>
-          </div>
-        </>
-      ) : (
-        <Card><VisibilitySwitch visible={row.visible} /></Card>
-      )}
+      <ProfileCard answers={row} userId={account.userId} visible={row.visible} showStrength={wantsToBeSeen} />
     </div>
   )
 }
