@@ -74,7 +74,7 @@ function Preview({ answers, steps }: { answers: Answers; steps: Step[] }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-4 leading-snug text-muted">Answer a few easy questions. We'll show you what JobPrep will do for you.</p>
+        <p className="mt-4 leading-snug text-muted">Answer a few easy questions. We'll show you what JobsPrep will do for you.</p>
       )}
       {filled.length > 0 && (
         <>

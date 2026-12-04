@@ -8,8 +8,8 @@ import { firstName } from '../onboarding/steps'
 
 const ROLE_NAME: Record<Role, string> = { seeker: 'Job seeker', recruiter: 'Recruiter' }
 const ROLE_ACTION: Record<Role, string> = {
-  seeker: 'Use JobPrep to find a job',
-  recruiter: 'Use JobPrep to hire',
+  seeker: 'Use JobsPrep to find a job',
+  recruiter: 'Use JobsPrep to hire',
 }
 const ROLES: Role[] = ['seeker', 'recruiter']
 
@@ -88,7 +88,7 @@ export default function AccountMenu({ account }: { account: Account }) {
 
       {open && (
         <div role="menu" className="fade-up absolute right-0 mt-2 w-72 rounded-3xl border border-line bg-white p-3 shadow-lg">
-          <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Using JobPrep as</p>
+          <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Using JobsPrep as</p>
           <div role="group" aria-label="Switch role" className="mb-2 flex rounded-full bg-chip p-1">
             {ROLES.map((r) => (
               <button

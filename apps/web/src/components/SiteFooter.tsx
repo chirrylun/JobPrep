@@ -6,7 +6,7 @@ const chip =
 
 const GROUPS: { title: string; links: { label: string; to: string; hash?: boolean }[] }[] = [
   {
-    title: 'JobPrep',
+    title: 'JobsPrep',
     links: [
       { label: 'How it works', to: '/#how', hash: true },
       { label: 'Questions', to: '/#faq', hash: true },
@@ -65,7 +65,7 @@ export default function SiteFooter() {
         </div>
 
         <div className="mt-14 flex items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm text-paper/60">
-          <span>© {new Date().getFullYear()} JobPrep</span>
+          <span>© {new Date().getFullYear()} JobsPrep</span>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}

@@ -55,7 +55,7 @@ export default function AdminLogin() {
         <>
           <h1 className="mt-2 text-4xl">{mode === 'login' ? 'Admin log in' : 'Set your password'}</h1>
           <p className="mb-8 mt-3 text-lg text-muted">
-            {mode === 'login' ? 'For the JobPrep team only.' : 'We will email you a link to choose a password.'}
+            {mode === 'login' ? 'For the JobsPrep team only.' : 'We will email you a link to choose a password.'}
           </p>
           <form onSubmit={(e) => void submit(e)} className="space-y-4">
             <Field label="Email">

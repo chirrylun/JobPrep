@@ -13,7 +13,7 @@ type Base = {
   question: (a: Answers) => string
   help?: string
   optional?: boolean
-  /** What JobPrep says back after an answer. Return null for no reply. */
+  /** What JobsPrep says back after an answer. Return null for no reply. */
   reply: (v: Value, a: Answers) => string | null
 }
 export type ChoiceStep = Base & {
@@ -183,7 +183,7 @@ export const STEPS: Step[] = [
     kind: 'single',
     paths: ALL,
     short: 'I am',
-    question: () => 'Hi! What brings you to JobPrep?',
+    question: () => 'Hi! What brings you to JobsPrep?',
     help: 'Pick the closest one. You can change it later.',
     options: () => PATHS,
     reply: (v) =>
@@ -488,7 +488,7 @@ export const STEPS: Step[] = [
     kind: 'single',
     paths: HIRE,
     short: 'Tests',
-    question: () => 'How would you like to use JobPrep?',
+    question: () => 'How would you like to use JobsPrep?',
     options: () => TEST_INTEREST,
     reply: (v) =>
       ({

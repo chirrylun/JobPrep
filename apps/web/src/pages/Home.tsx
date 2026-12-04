@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import Reveal from '../components/Reveal'
+import HeroTestCard from '../components/HeroTestCard'
 
 const AUDIENCES = [
   {
@@ -135,28 +136,40 @@ export default function Home() {
       <SiteHeader />
       <main>
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-20">
-          <Reveal>
-            <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
-              Practise. Find talent. Get hired.
-            </p>
-          </Reveal>
-          <Reveal delay={0.12}>
-            <h1 className="mt-6 max-w-4xl text-5xl sm:text-7xl">
-              Get ready for the job. Or hire the person for it.
-            </h1>
-          </Reveal>
-          <Reveal delay={0.26}>
-          <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
-            JobPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
-          </p>
-          </Reveal>
+<section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-20">
+  <div className="grid items-center gap-12 lg:grid-cols-2">
+    {/* Left text */}
+    <div>
+      <Reveal>
+        <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
+          Find talent. Practise. Get hired.
+        </p>
+      </Reveal>
+      <Reveal delay={0.12}>
+        <h1 className="mt-6 text-5xl sm:text-6xl lg:text-7xl">
+          Get ready for the job. Or hire the person for it.
+        </h1>
+      </Reveal>
+      <Reveal delay={0.26}>
+        <p className="mt-7 max-w-xl text-xl leading-relaxed text-muted">
+          JobsPrep lets you practise real interviews and take tests from recruiters.
+          Companies see your scores and shortlist the best candidates.
+        </p>
+      </Reveal>
+    </div>
 
-          <Reveal delay={0.4}>
-            <h2 className="mb-4 mt-14 text-base font-semibold tracking-normal text-muted" style={{ lineHeight: 1.2 }}>
-              Which one sounds like you?
-            </h2>
-          </Reveal>
+    {/* Right animated card */}
+    <Reveal delay={0.35} className="flex justify-center lg:justify-end">
+      <HeroTestCard />
+    </Reveal>
+  </div>
+
+  {/* Keep the three audience cards below */}
+  <Reveal delay={0.5}>
+    <h2 className="mb-4 mt-16 text-base font-semibold tracking-normal text-muted">
+      Which one sounds like you?
+    </h2>
+  </Reveal>
           <div className="grid gap-4 md:grid-cols-3">
             {AUDIENCES.map((a, i) => (
               <Reveal key={a.to} delay={0.5 + i * 0.12} className="h-full">
