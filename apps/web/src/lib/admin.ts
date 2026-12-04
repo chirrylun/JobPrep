@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { BlueprintSchema, QuestionInputSchema, ShortfallSchema } from '../../../../packages/shared/src/index'
 import type {
@@ -16,20 +15,6 @@ import type {
 function db() {
   if (!supabase) throw new Error('Supabase is not configured')
   return supabase
-}
-
-/* ---- Am I an admin? ---- */
-
-export function useIsAdmin() {
-  return useQuery({
-    queryKey: ['is-admin'],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      if (!supabase) return false
-      const { data, error } = await supabase.from('app_admins').select('user_id').limit(1)
-      return !error && (data?.length ?? 0) > 0
-    },
-  })
 }
 
 /* ---- Questions ---- */
@@ -124,7 +109,7 @@ export function blueprintOf(r: TemplateRow): Blueprint {
   return p.success ? p.data : { sections: [] }
 }
 
-export async function saveTemplate(id: string | null, t: TemplateInput): Promise<string | null> {
+export async function saveTemplate(id: string | null, t: TemplateInput): Promise<{ id?: string; error?: string }> {
   const row = {
     name: t.name,
     description: t.description,
@@ -137,10 +122,10 @@ export async function saveTemplate(id: string | null, t: TemplateInput): Promise
     status: t.status,
     updated_at: new Date().toISOString(),
   }
-  const { error } = id
-    ? await db().from('test_templates').update(row).eq('id', id)
-    : await db().from('test_templates').insert(row)
-  return error ? error.message : null
+  const res = id
+    ? await db().from('test_templates').update(row).eq('id', id).select('id').single()
+    : await db().from('test_templates').insert(row).select('id').single()
+  return res.error ? { error: res.error.message } : { id: res.data.id as string }
 }
 
 export async function deleteTemplate(id: string): Promise<string | null> {
@@ -216,5 +201,63 @@ export async function listItems(testId: string): Promise<ItemRow[]> {
 
 export async function setTestStatus(id: string, status: Status): Promise<string | null> {
   const { error } = await db().from('tests').update({ status, updated_at: new Date().toISOString() }).eq('id', id)
+  return error ? error.message : null
+}
+
+/* ---- Users and activity ---- */
+
+export type AdminOverview = {
+  users: number; new_7d: number; active_7d: number
+  seekers: number; recruiters: number; both: number; visible: number
+  cvs: number; portfolio_items: number; tests_created: number; questions: number
+  recent: ActivityRow[]
+}
+export type ActivityRow = {
+  id: number; user_id: string; email?: string; role: string | null; kind: string
+  meta: Record<string, unknown>; created_at: string
+}
+export type AdminUserRow = {
+  id: string; email: string | null; created_at: string; last_sign_in_at: string | null
+  providers: string[]; roles: string[]; active_role: string | null
+  visible: boolean; has_cv: boolean; portfolio: number; tests: number
+}
+export type AdminUserDetail = {
+  id: string; email: string | null; created_at: string; last_sign_in_at: string | null
+  providers: string[]; active_role: string | null; plan: string | null
+  roles: { role: string; answers: Record<string, unknown>; visible: boolean; created_at: string }[]
+  cv: { headline: string | null; skills: string[] | null; experience: number; education: number; approved_at: string | null } | null
+  portfolio: { title: string; url: string | null; repo_url: string | null; tags: string[] | null; created_at: string }[]
+  tests: { id: string; title: string; mode: string; status: string; created_at: string; questions: number }[]
+  events: ActivityRow[]
+}
+
+export const OVERVIEW_KEY = ['admin', 'overview'] as const
+export const USERS_KEY = ['admin', 'users'] as const
+export const USER_PAGE = 25
+
+export async function fetchOverview(): Promise<AdminOverview> {
+  const { data, error } = await db().rpc('admin_overview')
+  if (error) throw error
+  return data as AdminOverview
+}
+
+export async function fetchUsers(search: string, role: string, page: number): Promise<{ total: number; rows: AdminUserRow[] }> {
+  const { data, error } = await db().rpc('admin_users', {
+    p_search: search, p_role: role, p_limit: USER_PAGE, p_offset: page * USER_PAGE,
+  })
+  if (error) throw error
+  return data as { total: number; rows: AdminUserRow[] }
+}
+
+export async function fetchUserDetail(id: string): Promise<AdminUserDetail | null> {
+  const { data, error } = await db().rpc('admin_user_detail', { p_user: id })
+  if (error) throw error
+  return (data as AdminUserDetail | null) ?? null
+}
+
+/* ---- Importing many questions at once ---- */
+
+export async function insertQuestions(rows: QuestionInput[]): Promise<string | null> {
+  const { error } = await db().rpc('admin_import_questions', { p_rows: rows })
   return error ? error.message : null
 }

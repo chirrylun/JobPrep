@@ -1,0 +1,51 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { Card } from '../app/Card'
+import { OVERVIEW_KEY, fetchOverview } from '../lib/admin'
+import { Pill, Stat } from './ui'
+import { ROLE_LABEL, describeEvent, timeAgo } from './format'
+
+export default function Overview() {
+  const { data, isLoading, error } = useQuery({ queryKey: OVERVIEW_KEY, queryFn: fetchOverview, refetchInterval: 60_000 })
+  if (isLoading) return <p className="text-muted">Loading…</p>
+  if (error || !data) return <p role="alert" className="font-semibold text-accent">Could not load the overview.</p>
+
+  return (
+    <div className="fade-up space-y-8">
+      <div>
+        <h1 className="text-4xl leading-[1.05]">Overview</h1>
+        <p className="mt-2 text-lg text-muted">How JobPrep is doing right now.</p>
+      </div>
+
+      <section aria-label="People" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="People" value={data.users} hint={`${data.new_7d} new this week`} />
+        <Stat label="Active this week" value={data.active_7d} hint="signed in within 7 days" />
+        <Stat label="Job seekers" value={data.seekers} hint={`${data.visible} visible to recruiters`} />
+        <Stat label="Recruiters" value={data.recruiters} hint={`${data.both} use both sides`} />
+      </section>
+      <section aria-label="Content" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="CVs approved" value={data.cvs} />
+        <Stat label="Portfolio projects" value={data.portfolio_items} />
+        <Stat label="Tests by recruiters" value={data.tests_created} />
+        <Stat label="Published questions" value={data.questions} />
+      </section>
+
+      <Card title="Latest activity">
+        {data.recent.length === 0 ? (
+          <p className="text-muted">Nothing yet. Activity shows up here as people use the app.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {data.recent.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+                <Link to={`/admin/users/${e.user_id}`} className="font-semibold underline-offset-2 hover:underline">{e.email}</Link>
+                <span className="text-muted">{describeEvent(e.kind, e.meta)}</span>
+                {e.role && <Pill>{ROLE_LABEL[e.role] ?? e.role}</Pill>}
+                <span className="ml-auto text-sm text-muted">{timeAgo(e.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}

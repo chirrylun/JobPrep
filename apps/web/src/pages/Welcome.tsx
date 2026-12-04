@@ -18,7 +18,8 @@ export default function Welcome() {
     async function finish() {
       if (handled.current) return
       handled.current = true
-      if (draft.sessionId && Object.keys(draft.answers).length) {
+      // Only a finished onboarding is attached. A half-finished one would create an account with missing answers.
+      if (draft.done && draft.sessionId && Object.keys(draft.answers).length) {
         const ok = await claimOnServer(draft.sessionId)
         if (ok) clearDraft()
         else {

@@ -10,7 +10,15 @@ import AppHome from './app/Home'
 import Placeholder from './app/Placeholder'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
-import AdminPage from './admin/AdminPage'
+import BillingPage from './app/BillingPage'
+import AdminLayout from './admin/AdminLayout'
+import AdminLogin from './admin/AdminLogin'
+import SetPassword from './admin/SetPassword'
+import Overview from './admin/Overview'
+import UsersPage from './admin/UsersPage'
+import UserDetail from './admin/UserDetail'
+import ImportPage from './admin/ImportPage'
+import { QuestionsPage, TemplatesPage, TestsPage } from './admin/QuestionsPage'
 
 export default function App() {
   return (
@@ -32,9 +40,22 @@ export default function App() {
         <Route path="candidates" element={<Placeholder slug="candidates" />} />
         <Route path="discover" element={<Placeholder slug="discover" />} />
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="admin" element={<AdminPage />} />
         <Route path="inbox" element={<Placeholder slug="inbox" />} />
+        <Route path="billing" element={<BillingPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
+      </Route>
+
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin/set-password" element={<SetPassword />} />
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<Overview />} />
+        <Route path="users" element={<UsersPage />} />
+        <Route path="users/:id" element={<UserDetail />} />
+        <Route path="questions" element={<QuestionsPage />} />
+        <Route path="templates" element={<TemplatesPage />} />
+        <Route path="tests" element={<TestsPage />} />
+        <Route path="import" element={<ImportPage />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
 
       <Route path="*" element={<Home />} />
