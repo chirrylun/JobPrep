@@ -14,3 +14,28 @@ export function Pill({ children, tone = 'plain' }: { children: ReactNode; tone?:
   const c = tone === 'good' ? 'bg-leaf-soft text-leaf' : tone === 'warn' ? 'bg-accent-soft text-accent' : 'bg-chip text-muted'
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c}`}>{children}</span>
 }
+
+/** A big tappable answer, used in the step-by-step builders. */
+export function Choice({ selected, onClick, title, hint }: { selected: boolean; onClick: () => void; title: string; hint?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`w-full rounded-2xl border px-5 py-4 text-left transition ${selected ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}
+    >
+      <span className="block font-semibold">{title}</span>
+      {hint && <span className={`mt-0.5 block text-sm ${selected ? 'text-paper/70' : 'text-muted'}`}>{hint}</span>}
+    </button>
+  )
+}
+
+export function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
+  return (
+    <div className="rounded-3xl border border-line bg-white p-5">
+      <p className="text-sm font-semibold text-muted">{label}</p>
+      <p className="mt-2 text-4xl font-extrabold leading-none tracking-tight">{value}</p>
+      {hint && <p className="mt-2 text-sm text-muted">{hint}</p>}
+    </div>
+  )
+}

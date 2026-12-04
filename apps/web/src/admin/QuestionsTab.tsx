@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { useToast } from '../components/toastContext'
 import { Card } from '../app/Card'
 import { QUESTIONS_KEY, deleteQuestion, listQuestions, saveQuestion, toQuestionInput } from '../lib/admin'
 import type { QuestionRow } from '../lib/admin'
 import QuestionEditor from './QuestionEditor'
+import QuestionWizard from './QuestionWizard'
 import { draftFrom, emptyDraft } from './draft'
 import type { Draft } from './draft'
 import { Pill } from './ui'
@@ -46,8 +48,19 @@ export default function QuestionsTab() {
   }
 
   if (editing) {
-    return (
-      <Card title={editing.id ? 'Edit question' : 'New question'}>
+    const wizard = editing.draft.kind === 'mcq'
+    return wizard ? (
+      <QuestionWizard
+        key={editing.id ?? 'new'}
+        initial={editing.draft}
+        editing={editing.id !== null}
+        saving={save.isPending}
+        onSave={(q) => save.mutate({ id: editing.id, q })}
+        onCancel={() => setEditing(null)}
+        onDelete={editing.id ? () => void remove(editing.id!) : undefined}
+      />
+    ) : (
+      <Card title="Edit question">
         <QuestionEditor
           key={editing.id ?? 'new'}
           initial={editing.draft}
@@ -77,7 +90,8 @@ export default function QuestionsTab() {
           <option value="">Any status</option>
           <option>draft</option><option>published</option><option>archived</option>
         </select>
-        <Button className="ml-auto" onClick={() => setEditing({ id: null, draft: emptyDraft() })}>New question</Button>
+        <Link to="/admin/import" className="ml-auto text-sm font-semibold underline">Import from a spreadsheet</Link>
+        <Button onClick={() => setEditing({ id: null, draft: emptyDraft() })}>New question</Button>
       </div>
 
       {isLoading && <p className="text-muted">Loading…</p>}
