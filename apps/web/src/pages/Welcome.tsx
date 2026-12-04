@@ -4,6 +4,7 @@ import Logo from '../components/Logo'
 import { ButtonLink } from '../components/Button'
 import { supabase } from '../lib/supabase'
 import { claimOnServer, clearDraft, loadDraft } from '../lib/onboardingApi'
+import { claimGuestIfAny } from '../lib/guest'
 
 /** The page the sign-in link lands on. It saves their answers, then sends them to their dashboard. */
 export default function Welcome() {
@@ -27,14 +28,15 @@ export default function Welcome() {
           return
         }
       }
+      await claimGuestIfAny()
       navigate('/app', { replace: true })
     }
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) void finish()
+      if (session && !session.user.is_anonymous) void finish()
     })
     void supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) void finish()
+      if (session && !session.user.is_anonymous) void finish()
       else window.setTimeout(() => !handled.current && setState('out'), 2500)
     })
     return () => data.subscription.unsubscribe()

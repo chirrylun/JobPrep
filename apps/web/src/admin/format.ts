@@ -29,6 +29,9 @@ export function describeEvent(kind: string, meta: Record<string, unknown>): stri
     case 'test_published': return `Published a test ${title}`.trim()
     case 'test_draft': return `Moved a test back to draft ${title}`.trim()
     case 'test_archived': return `Archived a test ${title}`.trim()
+    case 'test_listed': return `Listed a test publicly ${title}`.trim()
+    case 'test_unlisted': return `Removed a test from the public list ${title}`.trim()
+    case 'guest_results_saved': return `Created an account and kept ${typeof meta.attempts === 'number' ? meta.attempts : 'their'} test result${meta.attempts === 1 ? '' : 's'} from before sign-up`
     case 'attempt_started': return `Started a test ${title}`.trim()
     case 'attempt_submitted': return `Finished a test ${title}${typeof meta.percent === 'number' ? ` (${meta.percent}%)` : ''}`.trim()
     default: return kind.replace(/_/g, ' ')

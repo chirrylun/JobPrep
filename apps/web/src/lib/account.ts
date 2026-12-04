@@ -45,7 +45,8 @@ export async function fetchAccount(): Promise<AccountState> {
   if (!supabase) return { status: 'signed-out' }
   const { data } = await supabase.auth.getSession()
   const user = data.session?.user
-  if (!user) return { status: 'signed-out' }
+  // Guests (people taking a test without an account) are not signed in to the app.
+  if (!user || user.is_anonymous) return { status: 'signed-out' }
 
   let { roles, active } = await loadRoles(supabase, user.id)
   if (!active) {

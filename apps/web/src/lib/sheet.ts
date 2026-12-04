@@ -85,7 +85,7 @@ export async function readXlsx(file: File): Promise<string[][]> {
     for (const c of Array.from(row.getElementsByTagName('c'))) {
       const at = colIndex(c.getAttribute('r') ?? '')
       const type = c.getAttribute('t')
-      let text = ''
+      let text: string
       if (type === 'inlineStr') text = Array.from(c.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('')
       else {
         const val = c.getElementsByTagName('v')[0]?.textContent ?? ''
@@ -104,7 +104,7 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = []
   let cell = ''
   let quoted = false
-  const src = text.replace(/^﻿/, '')
+  const src = text.replace(/^\uFEFF/, '')
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]
     if (quoted) {

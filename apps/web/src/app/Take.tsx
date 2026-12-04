@@ -1,53 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card, Kicker } from './Card'
-import { ATTEMPTS_KEY, logIntegrity, rpc, saveAnswer, startFromLink, submitAttempt, TestError } from '../lib/tests'
-import type { Result, SlugInfo, TakeAttempt, TakeItem } from '../lib/tests'
-
-/** Someone opened a test link. Show what it is, then start. */
-export function TakeLink() {
-  const { slug = '' } = useParams()
-  const navigate = useNavigate()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const info = useQuery({ queryKey: ['tests', 'slug', slug], queryFn: () => rpc<SlugInfo>('test_by_slug', { p_slug: slug }) })
-
-  if (info.isLoading) return <p className="text-muted">Loading…</p>
-  const t = info.data
-  if (!t) return <Card><h1 className="text-2xl">We could not find that test</h1><p className="mt-2 text-muted">Check the link, or ask the person who sent it.</p></Card>
-  if (t.attempt?.status === 'in_progress') return <Navigate to={`/app/take/${t.attempt.id}`} replace />
-
-  async function start() {
-    setBusy(true); setError('')
-    try { navigate(`/app/take/${await startFromLink(slug)}`) } catch (e) { setError(e instanceof TestError ? e.message : 'Could not start.'); setBusy(false) }
-  }
-
-  return (
-    <div className="mx-auto max-w-xl fade-up">
-      <Kicker>Test</Kicker>
-      <h1 className="mt-2 text-4xl leading-tight">{t.title}</h1>
-      <Card className="mt-6">
-        <ul className="space-y-2.5 text-lg">
-          <li>{t.questions} questions</li>
-          <li>{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
-          <li>One attempt only</li>
-        </ul>
-        <p className="mt-5 rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
-          Switching to another tab or pasting text is recorded and shown to the person who sent this test. They will also see your name, email and score.
-        </p>
-        {t.own && <p role="alert" className="mt-4 font-semibold text-accent">This is your own test. Share the link with candidates instead.</p>}
-        {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
-        {t.attempt ? (
-          <p className="mt-5 font-semibold">You have already taken this test. <Link to="/app/progress" className="underline">See your scores</Link></p>
-        ) : (
-          <Button className="mt-6" disabled={busy || t.own} onClick={() => void start()}>{busy ? 'Starting…' : 'Start the test'}</Button>
-        )}
-      </Card>
-    </div>
-  )
-}
+import AuthForm from '../components/AuthForm'
+import PublicTestCard from '../components/PublicTestCard'
+import { prepareGuestClaim, useSessionKind } from '../lib/guest'
+import { ATTEMPTS_KEY, logIntegrity, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
+import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -84,7 +44,7 @@ export function TestRunner() {
   const { id = '' } = useParams()
   const load = useQuery({ queryKey: ['tests', 'attempt', id], queryFn: () => rpc<TakeAttempt>('get_attempt', { p_attempt: id }), staleTime: Infinity, refetchOnWindowFocus: false })
   if (load.isLoading) return <p className="text-muted">Loading your test…</p>
-  if (load.error || !load.data) return <Card><p>We could not open that test.</p><Link className="mt-3 inline-block font-semibold underline" to="/app/tests">Back to tests</Link></Card>
+  if (load.error || !load.data) return <Card><p>We could not open that test.</p><Link className="mt-3 inline-block font-semibold underline" to="/">Back to JobPrep</Link></Card>
   if (load.data.status !== 'in_progress') return <ResultLoader id={id} />
   return <Runner key={id} id={id} attempt={load.data} />
 }
@@ -194,12 +154,13 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
 function ResultLoader({ id }: { id: string }) {
   const r = useQuery({ queryKey: ['tests', 'result', id], queryFn: () => rpc<Result>('get_result', { p_attempt: id }) })
   if (r.isLoading) return <p className="text-muted">Loading…</p>
-  if (!r.data) return <Navigate to="/app/tests" replace />
+  if (!r.data) return <Navigate to="/" replace />
   return <ResultView result={r.data} />
 }
 
 export function ResultView({ result }: { result: Result }) {
   const real = result.mode === 'real'
+  const guest = useSessionKind() === 'guest'
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <Kicker>{result.title}</Kicker>
@@ -242,10 +203,42 @@ export function ResultView({ result }: { result: Result }) {
           })}
         </ol>
       )}
-      <div className="mt-8 flex gap-3">
-        <Link to="/app/practise" className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Practise more</Link>
-        <Link to="/app/progress" className="rounded-full border border-line bg-white px-6 py-3 font-semibold">See my progress</Link>
-      </div>
+      {guest ? <GuestCta /> : (
+        <div className="mt-8 flex gap-3">
+          <Link to="/app/practise" className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Practise more</Link>
+          <Link to="/app/progress" className="rounded-full border border-line bg-white px-6 py-3 font-semibold">See my progress</Link>
+        </div>
+      )}
     </div>
+  )
+}
+
+/** Shown once, after a guest finishes: this is the moment they care about their score. */
+function GuestCta() {
+  const more = usePublicTests(null, 3)
+  return (
+    <>
+      <section className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8" aria-labelledby="keep-result">
+        <Kicker>Keep this result</Kicker>
+        <h2 id="keep-result" className="mt-2 text-3xl leading-tight">Don't lose your score. Get seen by recruiters.</h2>
+        <ul className="mt-5 space-y-3">
+          {[
+            'Turn on visibility and recruiters who are hiring can find you.',
+            'Practise on guided tests with the reason behind every answer.',
+            'Take more real tests and keep every score in one place.',
+          ].map((t) => (
+            <li key={t} className="flex gap-3 leading-snug"><span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />{t}</li>
+          ))}
+        </ul>
+        <div className="mt-7 max-w-sm"><AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} /></div>
+        <p className="mt-5 text-sm text-muted">Hiring too? You can send your own tests from the same account.</p>
+      </section>
+      {(more.data?.length ?? 0) > 0 && (
+        <section className="mt-10" aria-label="More tests">
+          <h2 className="text-2xl">Try another test</h2>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2">{more.data?.slice(0, 2).map((t) => <PublicTestCard key={t.slug} t={t} />)}</ul>
+        </section>
+      )}
+    </>
   )
 }

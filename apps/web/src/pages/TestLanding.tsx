@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import Logo from '../components/Logo'
+import PublicTestCard from '../components/PublicTestCard'
+import { Button, ButtonLink } from '../components/Button'
+import { ensureSession, useSessionKind } from '../lib/guest'
+import { startFromLink, TestError, usePublicTests, useTestPreview } from '../lib/tests'
+
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const chip = 'rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide'
+const input = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
+
+const REASONS = [
+  ['Get seen', 'Turn on visibility and recruiters who are hiring can find your profile and your scores.'],
+  ['Practise properly', 'Guided practise tests with the reason behind every answer. No timer, no pressure.'],
+  ['See real tests', 'Take tests companies have shared, and keep every score in one place.'],
+]
+
+/**
+ * What a test link opens. Open to everyone: no account needed to take the test.
+ * The page is also how people find JobPrep, so it explains what they get, without getting in the way of starting.
+ */
+export default function TestLanding() {
+  const { slug = '' } = useParams()
+  const navigate = useNavigate()
+  const kind = useSessionKind()
+  const preview = useTestPreview(slug)
+  const t = preview.data
+  const more = usePublicTests(t?.track ?? null, 5)
+  const others = (more.data ?? []).filter((x) => x.slug !== slug).slice(0, 3)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const member = kind === 'member'
+  const needsName = !member
+
+  async function start() {
+    setBusy(true); setError('')
+    try {
+      const k = await ensureSession()
+      const id = await startFromLink(slug, k === 'guest' ? { name, email } : undefined)
+      navigate(`/take/${id}`)
+    } catch (e) {
+      setError(
+        e instanceof TestError ? e.message
+          : e instanceof Error && e.message === 'GUEST_OFF' ? 'Taking a test without an account is not switched on yet. Please create a free account to continue.'
+          : 'Could not start. Please try again.',
+      )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+          <Logo />
+          <nav className="flex items-center gap-2 sm:gap-4">
+            {member ? (
+              <Link to="/app" className="font-semibold text-muted hover:text-ink">My dashboard</Link>
+            ) : (
+              <>
+                <Link to="/login" className="whitespace-nowrap font-semibold text-muted hover:text-ink">Log in</Link>
+                <ButtonLink to="/start?path=prepare" className="whitespace-nowrap !px-5 !py-2.5"><span className="sm:hidden">Sign up</span><span className="hidden sm:inline">Create free account</span></ButtonLink>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
+        {preview.isLoading || kind === 'loading' ? (
+          <p className="text-lg text-muted" role="status">Loading…</p>
+        ) : !t ? (
+          <div className="max-w-xl">
+            <h1 className="text-4xl">We could not find that test</h1>
+            <p className="mb-6 mt-3 text-lg text-muted">Check the link, or ask the person who sent it. It may have been closed.</p>
+            <ButtonLink to="/">Go to JobPrep</ButtonLink>
+          </div>
+        ) : (
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <section className="fade-up">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">{t.company ? `Technical test from ${t.company}` : 'Technical test'}</p>
+              <h1 className="mt-3 text-4xl leading-[1.05] sm:text-5xl">{t.title}</h1>
+              <div className="mt-4 flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
+
+              <ul className="mt-8 space-y-3 text-lg">
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions, mostly real-life situations</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />One attempt. Pass mark {t.pass_mark}%</li>
+              </ul>
+              <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
+                Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score.
+              </p>
+
+              <div className="mt-12 hidden border-t border-line pt-8 lg:block">
+                <WhyJobPrep member={member} />
+              </div>
+            </section>
+
+            <aside className="lg:sticky lg:top-8 lg:self-start">
+              <div className="rounded-3xl border border-line bg-white p-6">
+                {t.own ? (
+                  <p role="alert" className="font-semibold text-accent">This is your own test. Share the link with candidates instead.</p>
+                ) : t.attempt ? (
+                  t.attempt.status === 'in_progress' ? (
+                    <>
+                      <h2 className="text-2xl leading-tight">Pick up where you left off</h2>
+                      <Button className="mt-5 w-full" onClick={() => navigate(`/take/${t.attempt!.id}`)}>Continue the test</Button>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="text-2xl leading-tight">You have finished this test</h2>
+                      <p className="mt-2 text-muted">Each test can only be taken once.</p>
+                      <Button className="mt-5 w-full" variant="ghost" onClick={() => navigate(`/take/${t.attempt!.id}`)}>See my result</Button>
+                    </>
+                  )
+                ) : (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!needsName || name.trim()) void start() }}>
+                    <h2 className="text-2xl leading-tight">{member ? 'Ready when you are' : 'Take it now. No account needed.'}</h2>
+                    {needsName && (
+                      <div className="mt-5 space-y-4">
+                        <div>
+                          <label htmlFor="g-name" className="text-sm font-semibold">Your name</label>
+                          <input id="g-name" required maxLength={60} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={`${input} mt-1.5`} />
+                        </div>
+                        <div>
+                          <label htmlFor="g-email" className="text-sm font-semibold">Email <span className="font-normal text-muted">optional, so they can reply to you</span></label>
+                          <input id="g-email" type="email" maxLength={120} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${input} mt-1.5`} />
+                        </div>
+                      </div>
+                    )}
+                    {error && <p role="alert" className="mt-4 text-sm font-semibold text-accent">{error}</p>}
+                    <Button type="submit" className="mt-6 w-full" disabled={busy || (needsName && !name.trim())}>{busy ? 'Starting…' : 'Start the test'}</Button>
+                    {!member && <p className="mt-4 text-center text-sm text-muted">You can save your result with a free account afterwards.</p>}
+                  </form>
+                )}
+              </div>
+            </aside>
+
+            <div className="lg:hidden"><WhyJobPrep member={member} /></div>
+
+            {others.length > 0 && (
+              <section className="lg:col-span-2" aria-label="More tests">
+                <h2 className="text-2xl">More tests like this</h2>
+                <ul className="mt-4 grid gap-4 md:grid-cols-3">{others.map((o) => <PublicTestCard key={o.slug} t={o} />)}</ul>
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
+          <p>Hiring? <Link to="/start?path=hire" className="font-semibold text-ink underline">Send candidates your own test</Link>, free.</p>
+          <p className="flex gap-4"><Link to="/terms" className="hover:text-ink">Terms</Link><Link to="/privacy" className="hover:text-ink">Privacy</Link></p>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function WhyJobPrep({ member }: { member: boolean }) {
+  if (member) return null
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide text-muted">Why people use JobPrep</p>
+      <ul className="mt-4 space-y-4">
+        {REASONS.map(([h, p]) => (
+          <li key={h}><p className="font-extrabold">{h}</p><p className="mt-0.5 text-muted">{p}</p></li>
+        ))}
+      </ul>
+      <ButtonLink to="/start?path=prepare" variant="ghost" className="mt-6">Create your free account</ButtonLink>
+    </div>
+  )
+}
