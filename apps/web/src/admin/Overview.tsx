@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../app/Card'
 import { OVERVIEW_KEY, fetchOverview } from '../lib/admin'
 import { Pill, Stat } from './ui'
+import Conversion from './Conversion'
 import { ROLE_LABEL, describeEvent, timeAgo } from './format'
 
 export default function Overview() {
@@ -29,6 +30,8 @@ export default function Overview() {
         <Stat label="Tests by recruiters" value={data.tests_created} />
         <Stat label="Published questions" value={data.questions} />
       </section>
+
+      <Conversion />
 
       <Card title="Latest activity">
         {data.recent.length === 0 ? (

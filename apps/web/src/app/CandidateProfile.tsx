@@ -1,0 +1,28 @@
+import { Link } from 'react-router-dom'
+import { usePreview } from '../lib/candidates'
+
+/** The profile a recruiter can open under a candidate. Free plans see a short version. */
+export default function CandidateProfile({ id }: { id: string }) {
+  const { data, isLoading } = usePreview(id, true)
+  if (isLoading) return <p className="text-sm text-muted">Loading…</p>
+  if (!data) return <p className="text-sm text-muted">This person has hidden their profile.</p>
+  const hidden = data.hidden
+  const more = hidden ? hidden.experience + hidden.education + hidden.projects + hidden.skills : 0
+  return (
+    <div className="space-y-3 text-sm">
+      {data.headline && <p className="font-semibold">{data.headline}</p>}
+      {data.summary && <p className="text-muted">{data.summary}</p>}
+      {data.skills && data.skills.length > 0 && (
+        <p className="flex flex-wrap gap-1.5">{data.skills.map((s) => <span key={s} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold">{s}</span>)}</p>
+      )}
+      {data.full && data.experience?.map((e, i) => <p key={i}><span className="font-semibold">{e.title}</span>{e.company ? ` · ${e.company}` : ''}{e.period ? ` · ${e.period}` : ''}</p>)}
+      {data.full && data.projects?.map((p) => <p key={p.title}><span className="font-semibold">{p.title}</span>{p.description ? ` — ${p.description}` : ''}</p>)}
+      {data.full && data.links?.map((l) => <a key={l} href={l} target="_blank" rel="noreferrer" className="block truncate underline">{l}</a>)}
+      {!data.full && more > 0 && (
+        <p className="rounded-xl bg-chip px-3 py-2 font-semibold text-muted">
+          {more} more detail{more === 1 ? '' : 's'} (experience, projects, all skills) on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link>
+        </p>
+      )}
+    </div>
+  )
+}

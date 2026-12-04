@@ -9,6 +9,9 @@ import Terms from './pages/Terms'
 import AppLayout from './app/AppLayout'
 import AppHome from './app/Home'
 import Placeholder from './app/Placeholder'
+import Candidates from './app/Candidates'
+import Discover from './app/Discover'
+import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
@@ -54,8 +57,8 @@ export default function App() {
         <Route path="t/:slug" element={<OldTestLink />} />
         <Route path="take/:id" element={<TestRunner />} />
         <Route path="progress" element={<ProgressPage />} />
-        <Route path="candidates" element={<Placeholder slug="candidates" />} />
-        <Route path="discover" element={<Placeholder slug="discover" />} />
+        <Route path="candidates" element={<Candidates />} />
+        <Route path="discover" element={<Discover />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="inbox" element={<Placeholder slug="inbox" />} />
         <Route path="billing" element={<BillingPage />} />
@@ -67,6 +70,7 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Overview />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="guests" element={<GuestsPage />} />
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="templates" element={<TemplatesPage />} />

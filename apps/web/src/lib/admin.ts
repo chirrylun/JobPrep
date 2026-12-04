@@ -261,3 +261,33 @@ export async function insertQuestions(rows: QuestionInput[]): Promise<string | n
   const { error } = await db().rpc('admin_import_questions', { p_rows: rows })
   return error ? error.message : null
 }
+
+/* ---- Guests and conversion ---- */
+
+export type Conversion = {
+  guests: number; guests_with_results: number; converted: number; converted_free: number; converted_paid: number
+  guest_rate: number; guest_to_paid: number; accounts: number; free: number; paid: number; free_to_paid: number
+}
+export type GuestRow = {
+  guest_id: string; name: string; email: string; first_seen: string; last_seen: string; tests: number; best_percent: number | null
+  last_test: string | null; converted_at: string | null; cleaned_at: string | null; state: 'open' | 'free' | 'paid'
+  account_email: string | null; account_id: string | null
+}
+export const CONVERSION_KEY = ['admin', 'conversion'] as const
+export const GUESTS_KEY = ['admin', 'guests'] as const
+
+export async function fetchConversion(): Promise<Conversion> {
+  const { data, error } = await db().rpc('admin_conversion')
+  if (error) throw error
+  return data as Conversion
+}
+export async function fetchGuests(search: string, state: string, page: number): Promise<{ total: number; rows: GuestRow[] }> {
+  const { data, error } = await db().rpc('admin_guests', { p_search: search, p_state: state, p_page: page })
+  if (error) throw error
+  return data as { total: number; rows: GuestRow[] }
+}
+export async function cleanupGuests(): Promise<number> {
+  const { data, error } = await db().rpc('admin_cleanup_guests')
+  if (error) throw error
+  return data as number
+}
