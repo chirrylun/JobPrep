@@ -46,7 +46,7 @@ export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior',
 export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend' }
 
 export type Activity = {
-  days: { d: string; n: number }[]; total: number; active_days: number
+  days: { d: string; n: number }[]; total: number; active_days: number; real_total?: number
   tests: { title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; at: string; recruiter: boolean }[]
 }
 export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity') })

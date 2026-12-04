@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, TestError, createRecruiterTest, useBankCount, useBankSummary, useSamples } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
 import type { BuilderSlot, CustomQuestion } from '../lib/tests'
 import CustomQuestions from './CustomQuestions'
 import Wizard from '../admin/Wizard'
@@ -38,6 +38,9 @@ const SOURCES: { value: 'ours' | 'mine' | 'both'; label: string; hint: string }[
 const COUNTS = [5, 10, 15, 20]
 const TIMES = [0, 15, 20, 30, 45, 60]
 const MARKS = [50, 60, 70, 80]
+const RETAKES = [0, 1, 2, 3]
+const MIN_TIME = 5
+const MAX_TIME = 240
 const DIFF_LABEL = ['', 'Warm-up', 'Standard', 'Stretch']
 
 const labelOf = <T,>(list: { value: T; label: string }[], v: T | null) => list.find((x) => x.value === v)?.label ?? ''
@@ -74,6 +77,9 @@ export default function BuildTest() {
   const [topics, setTopics] = useState<string[]>([])
   const [duration, setDuration] = useState<number | null>(30)
   const [passMark, setPassMark] = useState(60)
+  const [timeText, setTimeText] = useState('')
+  const [retakes, setRetakes] = useState(0)
+  const [retakeText, setRetakeText] = useState('')
   const [title, setTitle] = useState('')
   const [titleTouched, setTitleTouched] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -88,6 +94,8 @@ export default function BuildTest() {
 
   const autoTitle = [labelOf(LEVELS, level), track ? `${track} developer test` : 'test'].filter(Boolean).join(' ')
   const shownTitle = titleTouched ? title : autoTitle
+  const timeOk = timeText === '' || (Number(timeText) >= MIN_TIME && Number(timeText) <= MAX_TIME)
+  const retakeOk = true
   const useOurs = source !== 'mine'
   const useMine = source === 'mine' || source === 'both'
   const tooMany = useOurs && count !== null && count > have
@@ -98,6 +106,7 @@ export default function BuildTest() {
     const slots: BuilderSlot[] = useOurs && count ? [{ count, ...(mix ? { difficulty: mix } : {}), ...(topics.length ? { topics } : {}) }] : []
     try {
       const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots, custom: useMine ? custom : [], listed })
+      if (retakes > 0) await setTestRetakes(r.id, retakes).catch(() => undefined)
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       navigate(`/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) {
@@ -231,8 +240,28 @@ export default function BuildTest() {
       key: 'time',
       title: 'How long do they get?',
       help: count ? `For ${count} questions we suggest ${Math.max(10, Math.round((count * 1.5) / 5) * 5)} minutes.` : undefined,
-      canContinue: true,
-      body: <div className="flex flex-wrap gap-2.5">{TIMES.map((m) => <Round key={m} on={(duration ?? 0) === m} onClick={() => setDuration(m || null)}>{m ? `${m} min` : 'No time limit'}</Round>)}</div>,
+      canContinue: timeOk,
+      body: (
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-2.5">{TIMES.map((m) => <Round key={m} on={timeText === '' && (duration ?? 0) === m} onClick={() => { setTimeText(''); setDuration(m || null) }}>{m ? `${m} min` : 'No time limit'}</Round>)}</div>
+          <div>
+            <label htmlFor="custom-time" className="text-sm font-semibold">Or type your own, in minutes</label>
+            <div className="mt-1.5 flex items-center gap-3">
+              <input id="custom-time" inputMode="numeric" autoComplete="off" placeholder="e.g. 25" value={timeText}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, '').slice(0, 3)
+                  setTimeText(v)
+                  const n = Number(v)
+                  if (v && n >= MIN_TIME && n <= MAX_TIME) setDuration(n)
+                }}
+                aria-invalid={!timeOk}
+                className="w-32 rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink" />
+              <span className="text-muted">minutes</span>
+            </div>
+            {!timeOk && <p role="alert" className="mt-2 text-sm font-semibold text-accent">Enter a time between {MIN_TIME} and {MAX_TIME} minutes.</p>}
+          </div>
+        </div>
+      ),
     },
     {
       key: 'pass',
@@ -240,6 +269,27 @@ export default function BuildTest() {
       help: 'You still see everyone\'s score. This just marks who passed.',
       canContinue: true,
       body: <div className="flex flex-wrap gap-2.5">{MARKS.map((m) => <Round key={m} on={passMark === m} onClick={() => setPassMark(m)}>{m}%</Round>)}</div>,
+    },
+    {
+      key: 'retakes',
+      title: 'Can candidates retake it?',
+      help: 'Each retake is a fresh attempt on the same questions. You see everyone\'s best score. A candidate is always asked to confirm before retaking.',
+      canContinue: retakeOk,
+      body: (
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-2.5">{RETAKES.map((n) => <Round key={n} on={retakeText === '' && retakes === n} onClick={() => { setRetakeText(''); setRetakes(n) }}>{n === 0 ? 'No retakes' : n === 1 ? '1 retake' : `${n} retakes`}</Round>)}</div>
+          <div>
+            <label htmlFor="custom-retakes" className="text-sm font-semibold">Or type how many retakes (0 to 9)</label>
+            <input id="custom-retakes" inputMode="numeric" autoComplete="off" placeholder="e.g. 5" value={retakeText}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, '').slice(0, 1)
+                setRetakeText(v)
+                if (v !== '') setRetakes(Number(v))
+              }}
+              className="mt-1.5 block w-32 rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink" />
+          </div>
+        </div>
+      ),
     },
     {
       key: 'share',
@@ -300,6 +350,7 @@ export default function BuildTest() {
               ] : []),
               ['Time limit', at('time') ? (duration ? `${duration} minutes` : 'None') : '—'],
               ['Pass mark', at('pass') ? `${passMark}%` : '—'],
+              ['Retakes', at('retakes') ? (retakes === 0 ? 'None' : String(retakes)) : '—'],
               ['Who can find it', at('share') ? (listed ? 'Listed for job seekers' : 'Link only') : '—'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">

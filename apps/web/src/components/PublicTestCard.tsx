@@ -9,7 +9,12 @@ export default function PublicTestCard({ t }: { t: PublicTest }) {
   return (
     <li>
       <Link to={`/t/${t.slug}`} className="flex h-full flex-col rounded-3xl border border-line bg-white p-5 transition hover:border-ink">
-        <p className="text-sm font-semibold text-muted">{t.company ?? 'A company on JobPrep'}</p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-semibold text-muted">{t.company ?? 'A company on JobPrep'}</p>
+          {t.mine && (t.mine.status === 'in_progress'
+            ? <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">In progress</span>
+            : <span className="shrink-0 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken{t.mine.percent !== null ? ` · ${t.mine.percent}%` : ''}</span>)}
+        </div>
         <h3 className="mt-1 text-xl font-extrabold leading-tight">{t.title}</h3>
         <div className="mt-3 flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
         <p className="mt-auto pt-4 text-sm text-muted">{t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}</p>
