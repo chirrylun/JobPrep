@@ -38,7 +38,7 @@ export default function ProfilePage() {
         <div className="space-y-5">
           <RecruiterView account={account} />
           <div id="cv" className="scroll-mt-24"><CvSection userId={account.userId} /></div>
-          <GithubImport userId={account.userId} answersLink={text(a, 'link')} />
+          <GithubImport userId={account.userId} answersLink={typeof a.link === 'string' ? a.link : ''} />
           <div id="portfolio" className="scroll-mt-24"><PortfolioSection userId={account.userId} /></div>
         </div>
         <div className="space-y-5 lg:sticky lg:top-24">
