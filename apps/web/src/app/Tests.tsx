@@ -8,7 +8,7 @@ import ActivityPanel from './ActivityPanel'
 import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
 import {
-  finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
+  finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 
@@ -244,7 +244,7 @@ function CompanyTests() {
   return (
     <section aria-label="Tests from companies" className="space-y-3">
       <h2 className="text-2xl">Tests from companies</h2>
-      <p className="text-muted">Real tests companies have shared. Each can be taken once.</p>
+      <p className="text-muted">Real tests companies have shared. Ones you have taken show a tag. Tap one to see your result.</p>
       <ul className="grid gap-4 md:grid-cols-2">{list.map((t) => <PublicTestCard key={t.slug} t={t} />)}</ul>
     </section>
   )
@@ -269,6 +269,31 @@ function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
         <span><span className="font-semibold">Show to all job seekers</span><span className="block text-sm text-muted">{listed ? 'Listed on the Tests page, with your company name.' : 'Private. Only people with the link can take it.'}</span></span>
       </label>
       {error && <p role="alert" className="mt-2 text-sm font-semibold text-accent">{error}</p>}
+    </div>
+  )
+}
+
+/** How many times each candidate may retake this test. */
+function RetakeSetting({ id, max }: { id: string; max: number }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  async function change(n: number) {
+    setBusy(true); setMsg('')
+    try { await setTestRetakes(id, n); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }); setMsg('Saved') } catch { setMsg('Could not change that. Try again.') }
+    setBusy(false)
+  }
+  return (
+    <div>
+      <label htmlFor="retakes" className="font-semibold">Retakes allowed</label>
+      <div className="mt-1.5 flex items-center gap-3">
+        <select id="retakes" value={max - 1} disabled={busy} onChange={(e) => void change(Number(e.target.value))}
+          className="rounded-2xl border border-line bg-white px-4 py-2.5 font-semibold outline-none focus:border-ink">
+          {Array.from({ length: 10 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'No retakes' : n === 1 ? '1 retake' : `${n} retakes`}</option>)}
+        </select>
+        {msg && <span role="status" className={`text-sm font-semibold ${msg === 'Saved' ? 'text-leaf' : 'text-accent'}`}>{msg}</span>}
+      </div>
+      <p className="mt-2 text-sm text-muted">Candidates are asked to confirm before each retake. You see their best score.</p>
     </div>
   )
 }
@@ -370,6 +395,7 @@ export function TestResultsPage() {
         </Card>
       )}
       {test && <Card title="Who can find it"><ListSwitch id={test.id} listed={test.listed} /></Card>}
+      {test && <Card title="Retakes"><RetakeSetting id={test.id} max={test.max_attempts ?? 1} /></Card>}
       {results.isLoading && <p className="text-muted">Loading…</p>}
       {r && r.total === 0 && <Card><p className="text-lg text-muted">No one has finished this test yet.</p></Card>}
       {r && r.rows.length > 0 && (
@@ -382,7 +408,7 @@ export function TestResultsPage() {
                 {x.email ? <a href={`mailto:${x.email}`} className="text-sm text-muted underline">{x.email}</a> : <p className="text-sm text-muted">No email given</p>}
                 {x.guest && <p className="text-xs text-muted">Took it without an account</p>}
                 <p className="mt-1 text-xs text-muted">
-                  {x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}{x.needs_review ? ' · has written answers to read' : ''}
+                  {x.attempts && x.attempts > 1 ? `${x.attempts} attempts, best shown · ` : ''}{x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}{x.needs_review ? ' · has written answers to read' : ''}
                 </p>
               </div>
               <span className="text-2xl font-extrabold">{x.percent ?? 0}%</span>

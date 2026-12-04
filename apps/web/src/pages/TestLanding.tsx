@@ -32,14 +32,15 @@ export default function TestLanding() {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const member = kind === 'member'
   const needsName = !member
 
-  async function start() {
+  async function start(retake = false) {
     setBusy(true); setError('')
     try {
       const k = await ensureSession()
-      const id = await startFromLink(slug, k === 'guest' ? { name, email } : undefined)
+      const id = await startFromLink(slug, k === 'guest' ? { name, email } : undefined, retake)
       navigate(`/take/${id}`)
     } catch (e) {
       setError(
@@ -88,7 +89,7 @@ export default function TestLanding() {
               <ul className="mt-8 space-y-3 text-lg">
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />You have attempt. Pass mark {t.pass_mark}%</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.max_attempts > 1 ? `${t.max_attempts} attempts allowed (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'One attempt.'} Pass mark {t.pass_mark}%</li>
               </ul>
               <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
                 Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score.
@@ -112,9 +113,44 @@ export default function TestLanding() {
                     </>
                   ) : (
                     <>
-                      <h2 className="text-2xl leading-tight">You have finished this test</h2>
-                      <p className="mt-2 text-muted">Each test can only be taken once.</p>
+                      <h2 className="text-2xl leading-tight">You have taken this test</h2>
+                      <p className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken</span>
+                        {t.attempt.percent !== null && <span className="text-lg font-extrabold">{t.attempt.percent}%</span>}
+                        {t.attempt.passed !== null && <span className="text-muted">{t.attempt.passed ? 'Passed' : `Below the ${t.pass_mark}% pass mark`}</span>}
+                      </p>
+                      <p className="mt-2 text-sm text-muted">
+                        {t.attempts_used === 1 ? 'Attempt' : 'Attempts'} used: {t.attempts_used} of {t.max_attempts}
+                        {t.attempt.submitted_at ? ` · last on ${new Date(t.attempt.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                      </p>
                       <Button className="mt-5 w-full" variant="ghost" onClick={() => navigate(`/take/${t.attempt!.id}`)}>See my result</Button>
+                      {t.attempts_used < t.max_attempts ? (
+                        confirming ? (
+                          <div role="alertdialog" aria-label="Confirm retake" className="mt-5 rounded-2xl bg-chip p-4">
+                            <p className="font-extrabold">Retake this test?</p>
+                            <p className="mt-1 text-sm text-muted">
+                              This starts a new attempt{t.duration_minutes ? ` and the ${t.duration_minutes}-minute timer begins straight away` : ''}.
+                              You will have {t.max_attempts - t.attempts_used - 1} {t.max_attempts - t.attempts_used - 1 === 1 ? 'retake' : 'retakes'} left afterwards.
+                              The person who sent it can see your attempts.
+                            </p>
+                            {needsName && (
+                              <div className="mt-3 space-y-3">
+                                <input aria-label="Your name" placeholder="Your name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={input} />
+                                <input aria-label="Email (optional)" placeholder="Email (optional)" type="email" maxLength={120} value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
+                              </div>
+                            )}
+                            {error && <p role="alert" className="mt-3 text-sm font-semibold text-accent">{error}</p>}
+                            <div className="mt-4 flex gap-3">
+                              <Button className="flex-1" disabled={busy || (needsName && !name.trim())} onClick={() => void start(true)}>{busy ? 'Starting…' : 'Yes, retake'}</Button>
+                              <Button className="flex-1" variant="ghost" disabled={busy} onClick={() => { setConfirming(false); setError('') }}>Not now</Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button className="mt-3 w-full" onClick={() => setConfirming(true)}>Retake ({t.max_attempts - t.attempts_used} left)</Button>
+                        )
+                      ) : (
+                        <p className="mt-4 text-sm text-muted">You have used all your attempts on this test.</p>
+                      )}
                     </>
                   )
                 ) : (

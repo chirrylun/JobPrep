@@ -25,7 +25,11 @@ function Heatmap({ days }: { days: Activity['days'] }) {
         col.push({ date: key(t), n: counts.get(key(t)) ?? 0, future: t > today })
       }
       const m = new Date(start + w * 7 * DAY).getUTCMonth()
-      if (m !== last && w < WEEKS - 2) months.push({ at: w, label: new Date(start + w * 7 * DAY).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) })
+      if (m !== last && w < WEEKS - 2) {
+        // The first column is often the last week of a month, so its label would sit on top of the next one. Keep the later label.
+        if (months.length && w - months[months.length - 1].at < 3) months.pop()
+        months.push({ at: w, label: new Date(start + w * 7 * DAY).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) })
+      }
       last = m
       cols.push(col)
     }
@@ -47,11 +51,11 @@ function Heatmap({ days }: { days: Activity['days'] }) {
           <div className="relative mb-1 h-4 text-xs text-muted" aria-hidden="true">
             {months.map((m) => <span key={m.at} className="absolute" style={{ left: m.at * 14 }}>{m.label}</span>)}
           </div>
-          <div className="flex gap-[3px]" role="img" aria-label={`Practice activity over the last year. Current streak ${current} days.`}>
+          <div className="flex gap-[3px]" role="img" aria-label={`Practice sessions over the last year. Current streak ${current} days.`}>
             {cols.map((col, i) => (
               <div key={i} className="flex flex-col gap-[3px]">
                 {col.map((c) => (
-                  <span key={c.date} title={c.future ? undefined : `${c.n === 0 ? 'No tests' : `${c.n} test${c.n === 1 ? '' : 's'}`} on ${new Date(c.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`}
+                  <span key={c.date} title={c.future ? undefined : `${c.n === 0 ? 'No practice' : `${c.n} practice${c.n === 1 ? '' : 's'}`} on ${new Date(c.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`}
                     className={`block h-[11px] w-[11px] rounded-[3px] ${c.future ? 'opacity-0' : SHADE[level(c.n)]}`} />
                 ))}
               </div>
@@ -69,23 +73,23 @@ function Heatmap({ days }: { days: Activity['days'] }) {
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Practice calendar and score history. Used on a seeker's own progress page and on a recruiter's candidate view. */
+/** Practice calendar and the real tests taken. Used on a seeker's own progress page and on a recruiter's candidate view. */
 export default function ActivityPanel({ data, who = 'You' }: { data: Activity; who?: string }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm text-muted"><span className="font-bold text-ink">{data.total}</span> test{data.total === 1 ? '' : 's'} finished on <span className="font-bold text-ink">{data.active_days}</span> day{data.active_days === 1 ? '' : 's'} in the last year</p>
+        <p className="text-sm text-muted"><span className="font-bold text-ink">{data.total}</span> practice test{data.total === 1 ? '' : 's'} finished on <span className="font-bold text-ink">{data.active_days}</span> day{data.active_days === 1 ? '' : 's'} in the last year</p>
         <div className="mt-3"><Heatmap days={data.days} /></div>
       </div>
       <div>
-        <p className="text-xs font-bold uppercase tracking-wide text-muted">Score history</p>
-        {data.tests.length === 0 ? <p className="mt-2 text-sm text-muted">{who === 'You' ? 'No tests yet.' : `${who} has not finished a test yet.`}</p> : (
+        <p className="text-xs font-bold uppercase tracking-wide text-muted">Real tests</p>
+        {data.tests.length === 0 ? <p className="mt-2 text-sm text-muted">{who === 'You' ? 'No real tests yet. Tests from recruiters show up here.' : `${who} has not taken a real test yet.`}</p> : (
           <ul className="mt-2 divide-y divide-line">
             {data.tests.slice(0, 10).map((t, i) => (
               <li key={i} className="flex items-center gap-3 py-2 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{t.title}</p>
-                  <p className="text-xs text-muted">{t.recruiter ? 'Recruiter test' : t.mode === 'real' ? 'Timed test' : 'Practice'} · {when(t.at)}</p>
+                  <p className="text-xs text-muted">{t.recruiter ? 'Recruiter test' : 'Timed test'} · {when(t.at)}</p>
                 </div>
                 <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-chip sm:block"><span className={`block h-full ${t.passed ? 'bg-leaf' : 'bg-ink/30'}`} style={{ width: `${t.percent ?? 0}%` }} /></span>
                 <span className="w-10 text-right font-extrabold">{t.percent ?? 0}%</span>
