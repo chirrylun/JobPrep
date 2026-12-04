@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card, Kicker } from './Card'
+import ActivityPanel from './ActivityPanel'
+import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
 import {
   finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
@@ -169,6 +171,7 @@ function AttemptHistory({ mode, empty }: { mode?: 'practice' | 'real'; empty: Re
 
 export function ProgressPage() {
   const { data } = useMyAttempts()
+  const activity = useMyActivity().data
   const done = finished(data ?? [])
   const avg = done.length ? Math.round(done.reduce((s, a) => s + (a.percent ?? 0), 0) / done.length) : null
   const best = done.length ? Math.max(...done.map((a) => a.percent ?? 0)) : null
@@ -188,6 +191,7 @@ export function ProgressPage() {
           ))}
         </div>
       )}
+      {activity && <Card title="How often you practise"><ActivityPanel data={activity} /></Card>}
       {recent.length > 1 && (
         <Card title="Last scores">
           <div className="flex h-24 items-end gap-1.5">
