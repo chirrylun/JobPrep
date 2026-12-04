@@ -32,10 +32,10 @@ export function Choice({ selected, onClick, title, hint }: { selected: boolean; 
 
 export function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className="rounded-3xl border border-line bg-white p-5">
+    <div className="rounded-3xl border border-line bg-white p-4 sm:p-5">
       <p className="text-sm font-semibold text-muted">{label}</p>
-      <p className="mt-2 text-4xl font-extrabold leading-none tracking-tight">{value}</p>
-      {hint && <p className="mt-2 text-sm text-muted">{hint}</p>}
+      <p className="mt-2 text-3xl font-extrabold leading-none tracking-tight sm:text-4xl">{value}</p>
+      {hint && <p className="mt-2 text-xs text-muted sm:text-sm">{hint}</p>}
     </div>
   )
 }

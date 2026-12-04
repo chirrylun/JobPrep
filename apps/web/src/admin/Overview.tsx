@@ -11,19 +11,19 @@ export default function Overview() {
   if (error || !data) return <p role="alert" className="font-semibold text-accent">Could not load the overview.</p>
 
   return (
-    <div className="fade-up space-y-8">
-      <div>
-        <h1 className="text-4xl leading-[1.05]">Overview</h1>
-        <p className="mt-2 text-lg text-muted">How JobPrep is doing right now.</p>
+    <div className="fade-up space-y-8 sm:space-y-10">
+      <div className="space-y-2">
+        <h1 className="text-3xl leading-[1.1] sm:text-4xl">Overview</h1>
+        <p className="text-base text-muted sm:text-lg">How JobPrep is doing right now.</p>
       </div>
 
-      <section aria-label="People" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="People" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="People" value={data.users} hint={`${data.new_7d} new this week`} />
         <Stat label="Active this week" value={data.active_7d} hint="signed in within 7 days" />
         <Stat label="Job seekers" value={data.seekers} hint={`${data.visible} visible to recruiters`} />
         <Stat label="Recruiters" value={data.recruiters} hint={`${data.both} use both sides`} />
       </section>
-      <section aria-label="Content" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Content" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="CVs approved" value={data.cvs} />
         <Stat label="Portfolio projects" value={data.portfolio_items} />
         <Stat label="Tests by recruiters" value={data.tests_created} />
