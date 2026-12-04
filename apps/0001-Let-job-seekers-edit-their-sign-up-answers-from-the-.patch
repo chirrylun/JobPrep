@@ -1,0 +1,257 @@
+From bed6df6fe2789d6e474d8d17e265af83f039cf72 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 00:19:25 +0000
+Subject: [PATCH] Let job seekers edit their sign-up answers from the profile
+ page
+
+---
+ apps/web/src/app/ProfileDetails.tsx           | 116 ++++++++++++++++++
+ apps/web/src/app/ProfilePage.tsx              |  23 +---
+ apps/web/src/lib/account.ts                   |   1 +
+ .../20261204030000_update_seeker_answers.sql  |  57 +++++++++
+ 4 files changed, 176 insertions(+), 21 deletions(-)
+ create mode 100644 apps/web/src/app/ProfileDetails.tsx
+ create mode 100644 supabase/migrations/20261204030000_update_seeker_answers.sql
+
+diff --git a/apps/web/src/app/ProfileDetails.tsx b/apps/web/src/app/ProfileDetails.tsx
+new file mode 100644
+index 0000000..0ff64b6
+--- /dev/null
++++ b/apps/web/src/app/ProfileDetails.tsx
+@@ -0,0 +1,116 @@
++import { useState } from 'react'
++import { useQueryClient } from '@tanstack/react-query'
++import { Button } from '../components/Button'
++import { MultiChoice, SalaryInput, SingleChoice } from '../components/StepInputs'
++import { useToast } from '../components/toastContext'
++import { updateSeekerAnswers } from '../lib/account'
++import { ACCOUNT_KEY } from '../lib/useAccount'
++import { activeSteps, isAnswered, parseSalary, readable } from '../onboarding/steps'
++import type { Answers, ChoiceStep, Step } from '../onboarding/steps'
++import { Card } from './Card'
++
++type Value = string | string[]
++
++// "path" is how they came in and "visible" has its own switch, so neither is edited here.
++const SKIP = new Set(['path', 'visible'])
++
++const label = (s: Step) => (s.id === 'role' ? 'Job you want' : s.id === 'track' ? 'Kind of work' : s.short)
++
++function Editor({ step, answers, onSaved, onCancel }: { step: Step; answers: Answers; onSaved: () => void; onCancel: () => void }) {
++  const queryClient = useQueryClient()
++  const toast = useToast()
++  const [value, setValue] = useState<Value>(answers[step.id] ?? (step.kind === 'multi' ? [] : ''))
++  const [busy, setBusy] = useState(false)
++  const draft: Answers = { ...answers, [step.id]: value }
++
++  const salary = step.kind === 'salary' ? parseSalary(value) : null
++  const badSalary = Boolean(salary && salary.min && salary.max && Number(salary.min) > Number(salary.max))
++  const missing = !step.optional && !isAnswered(step, draft)
++  const canSave = !busy && !missing && !badSalary
++
++  function toggle(v: string) {
++    const cur = Array.isArray(value) ? value : []
++    setValue(cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v])
++  }
++
++  async function save() {
++    setBusy(true)
++    const patch: Answers = { [step.id]: typeof value === 'string' ? value.trim() : value }
++    // Skills depend on the kind of work. Drop any that do not belong to the new one.
++    if (step.id === 'track') {
++      const skillsStep = activeSteps(draft).find((s) => s.id === 'skills') as ChoiceStep | undefined
++      const keep = skillsStep ? new Set(skillsStep.options(draft).map((o) => o.value)) : null
++      const current = answers.skills
++      if (keep && Array.isArray(current)) patch.skills = current.filter((x) => keep.has(x))
++    }
++    const err = await updateSeekerAnswers(patch)
++    setBusy(false)
++    if (err) return toast.error('Could not save that', 'Check your connection and try again.')
++    await queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
++    toast.success('Saved')
++    onSaved()
++  }
++
++  return (
++    <div className="mt-3 space-y-4">
++      <p className="font-semibold leading-snug">{step.question(draft).replace(/\?$/, '?')}</p>
++      {step.kind === 'text' && (
++        <input
++          autoFocus
++          aria-label={label(step)}
++          value={typeof value === 'string' ? value : ''}
++          maxLength={step.maxLength}
++          placeholder={step.placeholder}
++          onChange={(e) => setValue(e.target.value)}
++          className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink"
++        />
++      )}
++      {step.kind === 'single' && <SingleChoice step={step} answers={draft} onPick={setValue} />}
++      {step.kind === 'multi' && <MultiChoice step={step} answers={draft} onPick={toggle} />}
++      {step.kind === 'salary' && <SalaryInput value={value} onChange={setValue} invalid={badSalary} />}
++      <div className="flex items-center gap-3">
++        <Button className="!px-5 !py-2.5 !text-sm" disabled={!canSave} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</Button>
++        <Button variant="ghost" className="!px-5 !py-2.5 !text-sm" disabled={busy} onClick={onCancel}>Cancel</Button>
++        {missing && <span className="text-sm text-muted">This one is needed.</span>}
++      </div>
++    </div>
++  )
++}
++
++/** What the person told us when they signed up, each answer editable on the spot. */
++export default function ProfileDetails({ answers }: { answers: Answers }) {
++  const [editing, setEditing] = useState<string | null>(null)
++  const steps = activeSteps(answers).filter((s) => !SKIP.has(s.id))
++
++  return (
++    <Card title="Your details">
++      <ul className="divide-y divide-line">
++        {steps.map((s) => {
++          const open = editing === s.id
++          const value = isAnswered(s, answers) ? readable(s, answers) : ''
++          return (
++            <li key={s.id} className="py-3 first:pt-0 last:pb-0">
++              <div className="flex items-start justify-between gap-3">
++                <div className="min-w-0">
++                  <p className="text-xs font-bold uppercase tracking-wide text-muted">{label(s)}</p>
++                  {!open && <p className="mt-0.5 break-words">{value || <span className="text-muted">Not added</span>}</p>}
++                </div>
++                {!open && (
++                  <button
++                    type="button"
++                    onClick={() => setEditing(s.id)}
++                    aria-label={`${value ? 'Edit' : 'Add'} ${label(s).toLowerCase()}`}
++                    className="shrink-0 text-sm font-semibold underline-offset-2 hover:underline"
++                  >
++                    {value ? 'Edit' : 'Add'}
++                  </button>
++                )}
++              </div>
++              {open && <Editor step={s} answers={answers} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />}
++            </li>
++          )
++        })}
++      </ul>
++    </Card>
++  )
++}
+diff --git a/apps/web/src/app/ProfilePage.tsx b/apps/web/src/app/ProfilePage.tsx
+index e082789..d245e0e 100644
+--- a/apps/web/src/app/ProfilePage.tsx
++++ b/apps/web/src/app/ProfilePage.tsx
+@@ -5,19 +5,9 @@ import { Card, Kicker } from './Card'
+ import CvSection from './CvSection'
+ import PortfolioSection from './PortfolioSection'
+ import RecruiterView from './RecruiterView'
++import ProfileDetails from './ProfileDetails'
+ import StrengthCard from './StrengthCard'
+ import VisibilitySwitch from './VisibilitySwitch'
+-import { picked, text, words } from './facts'
+-import { firstName } from '../onboarding/steps'
+-
+-function Detail({ label, value }: { label: string; value: string }) {
+-  return (
+-    <div>
+-      <dt className="text-xs font-bold uppercase tracking-wide text-muted">{label}</dt>
+-      <dd className="mt-0.5 text-base">{value || <span className="text-muted">Not added</span>}</dd>
+-    </div>
+-  )
+-}
+ 
+ /** The seeker's own page: what recruiters see, what to add, and the switch that controls it. */
+ export default function ProfilePage() {
+@@ -51,16 +41,7 @@ export default function ProfilePage() {
+         </div>
+         <div className="space-y-5 lg:sticky lg:top-24">
+           <StrengthCard answers={row} userId={account.userId} showEditLink />
+-          <Card title="From your answers when you signed up">
+-            <dl className="space-y-3">
+-              <Detail label="Name" value={firstName(a)} />
+-              <Detail label="Job you want" value={text(a, 'role') || words(a, 'track')} />
+-              <Detail label="Level" value={words(a, 'level')} />
+-              <Detail label="Based in" value={text(a, 'place')} />
+-              <Detail label="Skills" value={picked(a, 'skills').join(', ')} />
+-              <Detail label="Link" value={text(a, 'link')} />
+-            </dl>
+-          </Card>
++          <ProfileDetails answers={a} />
+         </div>
+       </div>
+     </div>
+diff --git a/apps/web/src/lib/account.ts b/apps/web/src/lib/account.ts
+index a7d6432..1b0fcfc 100644
+--- a/apps/web/src/lib/account.ts
++++ b/apps/web/src/lib/account.ts
+@@ -65,6 +65,7 @@ async function rpc(name: string, args?: Record<string, unknown>) {
+ 
+ export const addRole = (role: Role, answers: OnboardingAnswers) => rpc('add_role', { p_role: role, p_answers: answers })
+ export const setActiveRole = (role: Role) => rpc('set_active_role', { p_role: role })
++export const updateSeekerAnswers = (answers: OnboardingAnswers) => rpc('update_seeker_answers', { p_answers: answers })
+ export const setVisibility = (visible: boolean) => rpc('set_visibility', { p_visible: visible })
+ 
+ export async function signOut() {
+diff --git a/supabase/migrations/20261204030000_update_seeker_answers.sql b/supabase/migrations/20261204030000_update_seeker_answers.sql
+new file mode 100644
+index 0000000..209c298
+--- /dev/null
++++ b/supabase/migrations/20261204030000_update_seeker_answers.sql
+@@ -0,0 +1,57 @@
++-- Lets a job seeker edit the answers they gave when signing up (the job they
++-- want, level, skills, place and so on) from their profile.
++--
++-- Only these keys can change, and only on the caller's own seeker profile.
++-- "path" (how they came in) and "visible" (use set_visibility instead) are not
++-- editable here. Values must be a short string or a short list of strings.
++
++create or replace function public.update_seeker_answers(p_answers jsonb)
++returns void
++language plpgsql
++security definer
++set search_path = ''
++as $$
++declare
++  uid uuid := (select auth.uid());
++  allowed text[] := array['name','track','level','status','skills','role','goal','when','salary','work','place','time','link'];
++  k text;
++  v jsonb;
++  clean jsonb := '{}'::jsonb;
++begin
++  if uid is null then
++    raise exception 'not signed in';
++  end if;
++  if p_answers is null or jsonb_typeof(p_answers) <> 'object' or pg_column_size(p_answers) > 20000 then
++    raise exception 'invalid answers';
++  end if;
++
++  for k, v in select key, value from jsonb_each(p_answers) loop
++    if not (k = any (allowed)) then
++      raise exception 'cannot edit %', k;
++    end if;
++    if jsonb_typeof(v) = 'string' then
++      if char_length(v #>> '{}') > 200 then raise exception 'answer too long'; end if;
++    elsif jsonb_typeof(v) = 'array' then
++      if jsonb_array_length(v) > 30
++         or exists (select 1 from jsonb_array_elements(v) e
++                     where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') > 200) then
++        raise exception 'invalid list';
++      end if;
++    else
++      raise exception 'invalid answer';
++    end if;
++    clean := clean || jsonb_build_object(k, v);
++  end loop;
++
++  update public.account_roles
++     set answers = answers || clean, updated_at = now()
++   where user_id = uid and role = 'seeker';
++
++  if not found then
++    raise exception 'no job seeker profile';
++  end if;
++end;
++$$;
++
++revoke all on function public.update_seeker_answers(jsonb) from public, anon;
++grant execute on function public.update_seeker_answers(jsonb) to authenticated;
+-- 
+2.43.0
