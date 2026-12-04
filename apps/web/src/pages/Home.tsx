@@ -148,7 +148,7 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.26}>
           <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
-            JobsPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
+            JobsPrep lets you practise real interviews and take tests from recruiters. Companies see your scores and shortlist the best candidates for hire.
           </p>
           </Reveal>
 
