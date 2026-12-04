@@ -148,7 +148,7 @@ export default function SeekerHome({ account }: { account: Account }) {
         <>
           <Card><VisibilitySwitch visible={row.visible} /></Card>
           <div className="grid gap-5 md:grid-cols-2">
-            <StrengthCard answers={row} userId={account.userId} />
+            <StrengthCard answers={row} userId={account.userId} compact />
             <Card title="Your public profile">
               <p className="text-lg leading-snug">See exactly what recruiters see about you, and add your CV and any projects you've built or worked on.</p>
               <GoLink to="/app/profile" className="mt-5">Open your profile</GoLink>

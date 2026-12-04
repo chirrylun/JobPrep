@@ -49,6 +49,6 @@ export type Activity = {
   days: { d: string; n: number }[]; total: number; active_days: number; real_total?: number
   tests: { title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; at: string; recruiter: boolean }[]
 }
-export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity') })
+export const useMyActivity = () => useQuery({ queryKey: ['activity', 'me'], queryFn: () => rpc<Activity>('my_activity'), refetchOnMount: 'always' })
 export const useCandidateActivity = (id: string) =>
   useQuery({ queryKey: ['activity', id], queryFn: () => rpc<Activity | null>('candidate_activity', { p_candidate: id }) })

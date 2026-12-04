@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 
 export type AvailableTest = {
@@ -71,7 +72,11 @@ export const ATTEMPTS_KEY = ['tests', 'attempts'] as const
 export const LAUNCHED_KEY = ['tests', 'launched'] as const
 
 export const useAvailableTests = () => useQuery({ queryKey: AVAILABLE_KEY, queryFn: () => rpc<AvailableTest[]>('available_tests') })
-export const useMyAttempts = () => useQuery({ queryKey: ATTEMPTS_KEY, queryFn: () => rpc<AttemptRow[]>('my_attempts') })
+export const useMyAttempts = () => useQuery({ queryKey: ATTEMPTS_KEY, queryFn: () => rpc<AttemptRow[]>('my_attempts'), refetchOnMount: 'always' })
+
+/** Everything that shows a score or a test status. Called when an attempt finishes so no screen keeps an old number. */
+export const refreshTestData = (qc: QueryClient) =>
+  Promise.all(['tests', 'activity', 'candidates', 'candidate', 'discover'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
 export const useLaunchedTests = () => useQuery({ queryKey: LAUNCHED_KEY, queryFn: () => rpc<LaunchedTest[]>('my_launched_tests') })
 
 export const startPractice = (template: string) => rpc<string>('start_attempt', { p_template: template })
