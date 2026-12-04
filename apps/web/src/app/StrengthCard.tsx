@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { RoleRow } from '../lib/account'
 import { useCv, useProjects } from '../lib/profile'
+import { finished, useMyAttempts } from '../lib/tests'
 import { Card } from './Card'
 import { profileChecklist } from './facts'
 
@@ -8,11 +9,12 @@ import { profileChecklist } from './facts'
 function useStrength(answers: RoleRow, userId: string) {
   const cv = useCv(userId).data
   const projects = useProjects(userId).data
-  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0, cvLinks: cv?.links.map((l) => l.url) })
+  const testsTaken = finished(useMyAttempts().data ?? []).length
+  const items = profileChecklist(answers.answers, { hasCv: Boolean(cv), projects: projects?.length ?? 0, cvLinks: cv?.links.map((l) => l.url), testsTaken })
   return { items, done: items.filter((i) => i.done).length, total: items.length }
 }
 
-const TARGET: Record<string, string> = { 'Add your CV': '/app/profile#cv', 'Add a project to your portfolio': '/app/profile#portfolio' }
+const TARGET: Record<string, string> = { 'Add your CV': '/app/profile#cv', 'Add a project to your portfolio': '/app/profile#portfolio', 'Take your first test': '/app/practise' }
 
 export default function StrengthCard({ answers, userId, showEditLink }: { answers: RoleRow; userId: string; showEditLink?: boolean }) {
   const { items, done, total } = useStrength(answers, userId)

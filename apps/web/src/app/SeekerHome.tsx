@@ -1,42 +1,92 @@
-import { ButtonLink } from '../components/Button'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Account, RoleRow } from '../lib/account'
 import { firstName } from '../onboarding/steps'
 import { Card, Kicker } from './Card'
 import { picked, text, weeklyGoal, words } from './facts'
 import StrengthCard from './StrengthCard'
 import VisibilitySwitch from './VisibilitySwitch'
+import { finished, startPractice, takenByTemplate, TestError, useAvailableTests, useMyAttempts } from '../lib/tests'
+import type { AvailableTest } from '../lib/tests'
 import { ButtonLink as GoLink } from '../components/Button'
 
 function NextStep({ answers }: { answers: RoleRow }) {
   const a = answers.answers
-  const track = words(a, 'track').toLowerCase()
-  const level = words(a, 'level').toLowerCase()
+  const track = text(a, 'track')
+  const level = text(a, 'level')
+  const navigate = useNavigate()
+  const tests = useAvailableTests()
+  const attempts = useMyAttempts()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const rows = attempts.data ?? []
+  const done = finished(rows).filter((x) => x.mode === 'practice')
+  const taken = takenByTemplate(rows)
+  const practice = (tests.data ?? []).filter((t) => t.mode === 'practice' && t.ready)
+  // Best match first: same role and level, then same role, then anything. Untaken before taken.
+  const rank = (t: AvailableTest) => (t.track === track ? 2 : 0) + (t.level === level ? 1 : 0)
+  const next = [...practice].sort((x, y) => Number(taken.has(x.id)) - Number(taken.has(y.id)) || rank(y) - rank(x))[0]
+  const open = rows.find((x) => x.status === 'in_progress' && x.mode === 'practice')
+  const last = done[0]
+  const loading = tests.isLoading || attempts.isLoading
+
+  async function go() {
+    if (open) return navigate(`/app/take/${open.id}`)
+    if (!next) return navigate('/app/practise')
+    setBusy(true); setError('')
+    try { navigate(`/app/take/${await startPractice(next.id)}`) } catch (e) { setError(e instanceof TestError ? e.message : 'Could not start.'); setBusy(false) }
+  }
+
+  const trackWord = words(a, 'track').toLowerCase()
+  const levelWord = words(a, 'level').toLowerCase().replace(/ level$/, '').replace(/-level$/, '')
+  let kicker = 'Your next step'
+  let heading = `Take your first practise ${trackWord} test`
+  let body = `A quick practise test${levelWord ? ` at the ${levelWord} level` : ''} gives you a real score to build from. No pressure, you can retake it.`
+  let cta = 'Start the practise test'
+  if (open) {
+    heading = 'Finish your practise test'
+    body = `You started "${open.title}". Pick up where you left off.`
+    cta = 'Continue'
+  } else if (last) {
+    kicker = done.length === 1 ? 'First test done' : `${done.length} practise tests done`
+    heading = next && !taken.has(next.id) ? 'Keep going: try the next one' : 'Beat your score'
+    body = `You scored ${last.percent}% on "${last.title}"${last.passed ? ', a pass. Nice.' : '. Each try gets you closer.'}${next ? ` Next up: ${next.name}.` : ''}`
+    cta = next && !taken.has(next.id) ? 'Start the next test' : 'Retake a test'
+  }
+
   return (
     <section className="rounded-3xl bg-ink p-7 text-paper sm:p-9">
-      <p className="text-xs font-bold uppercase tracking-wide text-paper/60">Your next step</p>
-      <h2 className="mt-3 text-3xl leading-[1.05] sm:text-4xl">
-        Take your first practise {track} test
-      </h2>
-      <p className="mt-3 max-w-md text-lg text-paper/75">
-        Take a quick practise test{level ? ` at the ${level} level` : ''}. It helps give you a real score to build from. You can always get better so no pressure.
-      </p>
-      <ButtonLink to="/app/tests" className="mt-6 !bg-paper !text-ink hover:!bg-chip">Start the test</ButtonLink>
+      <p className="text-xs font-bold uppercase tracking-wide text-paper/60">{kicker}</p>
+      <h2 className="mt-3 text-3xl leading-[1.05] sm:text-4xl">{heading}</h2>
+      <p className="mt-3 max-w-md text-lg text-paper/75">{body}</p>
+      {error && <p role="alert" className="mt-3 font-semibold text-paper">{error}</p>}
+      <div className="mt-6 flex flex-wrap items-center gap-5">
+        <button type="button" disabled={busy || loading} onClick={() => void go()}
+          className="inline-flex items-center justify-center rounded-full bg-paper px-6 py-3 font-semibold text-ink transition hover:bg-chip disabled:opacity-60">
+          {busy ? 'Starting…' : !loading && !practice.length && !open ? 'See practise tests' : cta}
+        </button>
+        {last && <Link to="/app/progress" className="font-semibold text-paper/80 underline hover:text-paper">See your progress</Link>}
+        {!last && <Link to="/app/practise" className="font-semibold text-paper/80 underline hover:text-paper">Browse all practise tests</Link>}
+      </div>
     </section>
   )
 }
 
 function WeeklyGoal({ answers }: { answers: RoleRow }) {
   const { sessions, basis } = weeklyGoal(answers.answers)
+  const [weekAgo] = useState(() => Date.now() - 7 * 86400_000)
+  const doneThisWeek = finished(useMyAttempts().data ?? []).filter((x) => new Date(x.submitted_at ?? x.started_at).getTime() > weekAgo).length
+  const shown = Math.min(doneThisWeek, sessions)
   return (
     <Card title="This week">
       <p className="text-2xl font-extrabold leading-tight tracking-tight">
         {sessions} {sessions === 1 ? 'session' : 'sessions'}
       </p>
-      <div className="mt-4 h-2 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={sessions} aria-valuenow={0} aria-label="Sessions done this week">
-        <div className="h-2 rounded-full bg-leaf" style={{ width: '0%' }} />
+      <div className="mt-4 h-2 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={sessions} aria-valuenow={shown} aria-label="Sessions done this week">
+        <div className="h-2 rounded-full bg-leaf transition-all" style={{ width: `${(shown / sessions) * 100}%` }} />
       </div>
       <p className="mt-3 text-sm text-muted">
-        0 done. {basis ? `Based on the ${basis} a week you said you can give.` : 'A small plan you stick to beats a big one you drop.'}
+        {doneThisWeek >= sessions ? `${doneThisWeek} done. Goal reached this week.` : `${doneThisWeek} done.`} {basis ? `Based on the ${basis} a week you said you can give.` : 'A small plan you stick to beats a big one you drop.'}
       </p>
     </Card>
   )

@@ -1,0 +1,272 @@
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/Button'
+import { useAccount } from '../lib/useAccount'
+import { LAUNCHED_KEY, TestError, createRecruiterTest, useBankCount, useBankSummary, useSamples } from '../lib/tests'
+import type { BuilderSlot } from '../lib/tests'
+import Wizard from '../admin/Wizard'
+import type { WizardStep } from '../admin/Wizard'
+import { Choice } from '../admin/ui'
+
+type Track = 'frontend' | 'backend'
+type Level = 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
+
+const TRACKS: { value: Track; label: string; hint: string }[] = [
+  { value: 'frontend', label: 'Frontend developer', hint: 'Builds the parts of an app people see and tap' },
+  { value: 'backend', label: 'Backend developer', hint: 'Builds the servers, data and APIs behind the scenes' },
+]
+const LEVELS: { value: Level; label: string; hint: string }[] = [
+  { value: 'entry', label: 'Entry', hint: 'Looking for a first job' },
+  { value: 'junior', label: 'Junior', hint: 'Up to about 2 years of work' },
+  { value: 'mid', label: 'Mid-level', hint: 'About 2 to 5 years of work' },
+  { value: 'senior', label: 'Senior', hint: '5 or more years of work' },
+  { value: 'lead', label: 'Lead', hint: 'Guides other people too' },
+]
+const MIX: { value: number; label: string; hint: string }[] = [
+  { value: 0, label: 'A balanced mix', hint: 'Easy, fair and hard questions together. Best for most roles.' },
+  { value: 1, label: 'Mostly warm-up', hint: 'Good for screening lots of people quickly' },
+  { value: 2, label: 'Mostly standard', hint: 'A fair test of the level' },
+  { value: 3, label: 'Mostly stretch', hint: 'To find the strongest people' },
+]
+const COUNTS = [5, 10, 15, 20]
+const TIMES = [0, 15, 20, 30, 45, 60]
+const MARKS = [50, 60, 70, 80]
+const DIFF_LABEL = ['', 'Warm-up', 'Standard', 'Stretch']
+
+const labelOf = <T,>(list: { value: T; label: string }[], v: T | null) => list.find((x) => x.value === v)?.label ?? ''
+const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
+
+function Round({ on, children, onClick, disabled }: { on: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick}
+      className={`rounded-full border px-5 py-2.5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${on ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>
+      {children}
+    </button>
+  )
+}
+
+/** Recruiters: build a test of your own, one question at a time, with a live preview. */
+export default function BuildTest() {
+  const account = useAccount()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const answers = account?.roles.recruiter?.answers ?? {}
+  const suggestedTrack = (['frontend', 'backend'] as const).find((t) => first(answers.hireFor) === t) ?? null
+  const suggestedLevel = (LEVELS.map((l) => l.value) as string[]).includes(first(answers.hireLevel) ?? '') ? (first(answers.hireLevel) as Level) : null
+
+  const [i, setI] = useState(0)
+  const [start, setStart] = useState<'build' | 'pick' | null>(null)
+  const [track, setTrack] = useState<Track | null>(suggestedTrack)
+  const [level, setLevel] = useState<Level | null>(suggestedLevel)
+  const [count, setCount] = useState<number | null>(10)
+  const [mix, setMix] = useState(0)
+  const [topics, setTopics] = useState<string[]>([])
+  const [duration, setDuration] = useState<number | null>(30)
+  const [passMark, setPassMark] = useState(60)
+  const [title, setTitle] = useState('')
+  const [titleTouched, setTitleTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const summary = useBankSummary(track, level)
+  const samples = useSamples(track, level)
+  const available = useBankCount(track, level, topics)
+  const have = available.data ?? summary.data?.total ?? 0
+
+  if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
+
+  const autoTitle = [labelOf(LEVELS, level), track ? `${track} developer test` : 'test'].filter(Boolean).join(' ')
+  const shownTitle = titleTouched ? title : autoTitle
+  const tooMany = count !== null && count > have
+
+  async function create() {
+    if (!track || !level || !count) return
+    setBusy(true); setError('')
+    const slots: BuilderSlot[] = [{ count, ...(mix ? { difficulty: mix } : {}), ...(topics.length ? { topics } : {}) }]
+    try {
+      const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots })
+      await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      navigate(`/app/tests/${r.id}`, { state: { created: true } })
+    } catch (e) {
+      setError(e instanceof TestError ? e.message : 'Could not create the test.')
+      setBusy(false)
+    }
+  }
+
+  const steps: WizardStep[] = [
+    {
+      key: 'start',
+      title: 'How do you want to start?',
+      help: 'Either way you get a link to send candidates. They don\'t need an account.',
+      canContinue: start === 'build',
+      body: (
+        <div className="grid gap-3">
+          <Choice selected={start === 'build'} onClick={() => { setStart('build'); setI(1) }} title="Build my own" hint="Pick the role, level, number of questions and topics. Takes about a minute." />
+          <Choice selected={start === 'pick'} onClick={() => { setStart('pick'); navigate('/app/tests/pick') }} title="Use one of ours" hint="Ready-made tests, written by our team" />
+        </div>
+      ),
+    },
+    {
+      key: 'track',
+      title: 'Who are you hiring?',
+      help: suggestedTrack ? 'We picked this from what you told us. Change it if you need to.' : undefined,
+      canContinue: Boolean(track),
+      body: (
+        <div className="grid gap-3">
+          {TRACKS.map((t) => <Choice key={t.value} selected={track === t.value} onClick={() => { setTrack(t.value); setTopics([]); setI(2) }} title={t.label} hint={t.hint} />)}
+        </div>
+      ),
+    },
+    {
+      key: 'level',
+      title: 'How experienced should they be?',
+      help: 'Questions are written for each level, so this decides what they get.',
+      canContinue: Boolean(level),
+      body: (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {LEVELS.map((l) => <Choice key={l.value} selected={level === l.value} onClick={() => { setLevel(l.value); setTopics([]); setI(3) }} title={l.label} hint={l.hint} />)}
+        </div>
+      ),
+    },
+    {
+      key: 'samples',
+      title: 'Here\'s the kind of question they\'ll get',
+      help: 'A few real examples for this role and level. Answers are hidden, just like candidates see them.',
+      canContinue: (summary.data?.total ?? 0) > 0,
+      nextLabel: 'Looks good',
+      body: summary.isLoading || samples.isLoading ? <p className="text-muted">Loading examples…</p> : (summary.data?.total ?? 0) === 0 ? (
+        <div className="rounded-2xl bg-accent-soft p-5">
+          <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {track} questions yet.</p>
+          <p className="mt-1 text-muted">Try another level, or <button type="button" className="font-semibold text-ink underline" onClick={() => navigate('/app/tests/pick')}>use one of our ready-made tests</button>.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm font-semibold text-muted">{summary.data?.total} questions to choose from at this level</p>
+          {samples.data?.map((q, n) => (
+            <article key={n} className="rounded-3xl border border-line bg-white p-5">
+              <div className="flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">Example {n + 1}</span>
+                <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{DIFF_LABEL[q.difficulty]}</span>
+                {q.topics.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{t}</span>)}
+              </div>
+              {q.scenario && <p className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-relaxed text-muted">{q.scenario}</p>}
+              <p className="mt-3 font-semibold leading-snug">{q.prompt}</p>
+              <ul className="mt-3 space-y-1.5">
+                {q.options.map((o) => (
+                  <li key={o.id} className="flex items-start gap-2.5 text-sm"><span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-muted/50" />{o.text}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: 'questions',
+      title: 'How many questions?',
+      help: 'About a minute and a half each. 10 is a good start.',
+      canContinue: Boolean(count) && !tooMany,
+      body: (
+        <div className="space-y-7">
+          <div className="flex flex-wrap gap-2.5">
+            {COUNTS.map((c) => <Round key={c} on={count === c} disabled={c > have} onClick={() => setCount(c)}>{c}</Round>)}
+          </div>
+          {summary.data && summary.data.topics.length > 0 && (
+            <div>
+              <p className="font-semibold">Focus on certain topics? <span className="font-normal text-muted">Optional. Leave empty for a bit of everything.</span></p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {summary.data.topics.map((t) => {
+                  const on = topics.includes(t.topic)
+                  return (
+                    <button key={t.topic} type="button" aria-pressed={on} onClick={() => setTopics(on ? topics.filter((x) => x !== t.topic) : [...topics, t.topic])}
+                      className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${on ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>
+                      {t.topic} <span className={on ? 'text-paper/60' : 'text-muted'}>{t.count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          <p className={`text-sm font-semibold ${tooMany ? 'text-accent' : 'text-muted'}`} aria-live="polite">
+            {available.isFetching ? 'Checking…' : tooMany ? `Only ${have} questions match. Pick fewer questions or more topics.` : `${have} questions match.`}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'mix',
+      title: 'How hard should it be?',
+      help: `For ${labelOf(LEVELS, level).toLowerCase() || 'this'} level. If there aren't enough at one difficulty we fill in with the next closest.`,
+      canContinue: true,
+      body: <div className="grid gap-3">{MIX.map((m) => <Choice key={m.value} selected={mix === m.value} onClick={() => { setMix(m.value); setI(6) }} title={m.label} hint={m.hint} />)}</div>,
+    },
+    {
+      key: 'time',
+      title: 'How long do they get?',
+      help: count ? `For ${count} questions we suggest ${Math.max(10, Math.round((count * 1.5) / 5) * 5)} minutes.` : undefined,
+      canContinue: true,
+      body: <div className="flex flex-wrap gap-2.5">{TIMES.map((m) => <Round key={m} on={(duration ?? 0) === m} onClick={() => setDuration(m || null)}>{m ? `${m} min` : 'No time limit'}</Round>)}</div>,
+    },
+    {
+      key: 'pass',
+      title: 'What score counts as a pass?',
+      help: 'You still see everyone\'s score. This just marks who passed.',
+      canContinue: true,
+      body: <div className="flex flex-wrap gap-2.5">{MARKS.map((m) => <Round key={m} on={passMark === m} onClick={() => setPassMark(m)}>{m}%</Round>)}</div>,
+    },
+    {
+      key: 'name',
+      title: 'Last thing: give it a name',
+      help: 'Candidates see this at the top of the test.',
+      canContinue: shownTitle.trim().length > 0,
+      body: (
+        <div className="space-y-6">
+          <input autoFocus aria-label="Test name" maxLength={120} value={shownTitle}
+            onChange={(e) => { setTitleTouched(true); setTitle(e.target.value) }}
+            className="w-full rounded-2xl border border-line bg-white px-5 py-4 text-xl font-semibold outline-none focus:border-ink" />
+          {error === 'FREE_LIMIT' ? (
+            <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
+          ) : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <Wizard
+      heading="New test"
+      steps={steps}
+      index={i}
+      onIndex={(n) => { setError(''); setI(n) }}
+      onCancel={() => navigate('/app/tests')}
+      lastActions={<Button type="button" disabled={busy || !shownTitle.trim() || tooMany} onClick={() => void create()}>{busy ? 'Creating…' : 'Create test and get the link'}</Button>}
+      preview={
+        <div className="rounded-3xl border border-line bg-white p-6">
+          <p className={`text-xl font-extrabold leading-tight tracking-tight ${i >= 1 ? '' : 'text-muted/60'}`}>{i >= 1 ? shownTitle : 'Your test'}</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {track && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-paper">{track}</span>}
+            {level && <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{labelOf(LEVELS, level)}</span>}
+          </div>
+          <dl className="mt-5 space-y-2.5 text-sm">
+            {[
+              ['Questions', i >= 4 && count ? `${count} multiple choice` : '—'],
+              ['Topics', i >= 4 ? (topics.length ? topics.join(', ') : 'A bit of everything') : '—'],
+              ['Difficulty', i >= 5 ? labelOf(MIX, mix) : '—'],
+              ['Time limit', i >= 6 ? (duration ? `${duration} minutes` : 'None') : '—'],
+              ['Pass mark', i >= 7 ? `${passMark}%` : '—'],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4">
+                <dt className="text-muted">{k}</dt>
+                <dd className={`text-right font-semibold ${v === '—' ? 'text-muted/50' : ''}`}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-5 border-t border-line pt-4 text-sm text-muted">
+            {i >= steps.length - 1 ? 'Ready. Once created you get a link to send candidates, and their scores show up on the test page.' : 'Your test builds up here as you answer.'}
+          </div>
+        </div>
+      }
+    />
+  )
+}

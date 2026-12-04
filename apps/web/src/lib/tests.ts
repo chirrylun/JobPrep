@@ -8,6 +8,7 @@ export type AvailableTest = {
 export type AttemptRow = {
   id: string; title: string; mode: 'practice' | 'real'; status: string; percent: number | null; passed: boolean | null
   started_at: string; submitted_at: string | null
+  template_id: string | null; test_id: string | null; track: string; level: string
 }
 export type TakeItem = {
   position: number; section_title: string; section_scenario: string; kind: 'mcq' | 'written' | 'code'
@@ -32,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   'already taken': 'You have already taken this test.',
   'this is your own test': 'This is your own test. Share the link with candidates instead.',
   'free limit': 'FREE_LIMIT',
+  'not enough questions': 'There are not enough questions for that mix yet. Try fewer questions or fewer topics.',
   'no questions yet': 'This test has no questions yet. Please check back soon.',
   'test not found': 'We could not find that test.',
   'time is up': 'Time is up.',
@@ -65,4 +67,56 @@ export const launchTest = (template: string, title: string) => rpc<{ id: string;
 export function slugFrom(input: string): string {
   const m = /\/t\/([A-Za-z0-9]+)/.exec(input.trim())
   return m ? m[1] : input.trim()
+}
+
+/* ---- Recruiters building their own test ---- */
+
+export type BankSummary = { total: number; difficulty: Record<'1' | '2' | '3', number>; topics: { topic: string; count: number }[] }
+export type SampleQuestion = { prompt: string; scenario: string; difficulty: number; topics: string[]; options: { id: string; text: string }[] }
+export type BuilderSlot = { count: number; difficulty?: number; topics?: string[] }
+
+export const useBankSummary = (track: string | null, level: string | null) =>
+  useQuery({
+    queryKey: ['tests', 'bank', track, level],
+    queryFn: () => rpc<BankSummary>('bank_summary', { p_track: track, p_level: level }),
+    enabled: Boolean(track && level),
+  })
+
+export const useSamples = (track: string | null, level: string | null) =>
+  useQuery({
+    queryKey: ['tests', 'samples', track, level],
+    queryFn: () => rpc<SampleQuestion[]>('sample_questions', { p_track: track, p_level: level }),
+    enabled: Boolean(track && level),
+    staleTime: 10 * 60_000,
+  })
+
+export const useBankCount = (track: string | null, level: string | null, topics: string[]) =>
+  useQuery({
+    queryKey: ['tests', 'bank-count', track, level, [...topics].sort().join(',')],
+    queryFn: () => rpc<number>('bank_count', { p_track: track, p_level: level, p_topics: topics }),
+    enabled: Boolean(track && level),
+  })
+
+export const createRecruiterTest = (t: { title: string; track: string; level: string; duration: number | null; passMark: number; slots: BuilderSlot[] }) =>
+  rpc<{ id: string; slug: string }>('create_recruiter_test', {
+    p_title: t.title, p_track: t.track, p_level: t.level, p_duration: t.duration, p_pass_mark: t.passMark, p_slots: t.slots,
+  })
+
+/** Finished attempts only, newest first. */
+export const finished = (rows: AttemptRow[]) => rows.filter((a) => a.status !== 'in_progress' && a.percent !== null)
+
+/** For each practice template: how many times taken and the best score. */
+export function takenByTemplate(rows: AttemptRow[]) {
+  const map = new Map<string, { times: number; best: number; last: string }>()
+  for (const a of finished(rows)) {
+    if (a.mode !== 'practice' || !a.template_id) continue
+    const prev = map.get(a.template_id)
+    const at = a.submitted_at ?? a.started_at
+    map.set(a.template_id, {
+      times: (prev?.times ?? 0) + 1,
+      best: Math.max(prev?.best ?? 0, a.percent ?? 0),
+      last: prev && prev.last > at ? prev.last : at,
+    })
+  }
+  return map
 }

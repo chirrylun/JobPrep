@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card, Kicker } from './Card'
 import {
-  LAUNCHED_KEY, launchTest, rpc, slugFrom, startPractice, TestError, useAvailableTests, useLaunchedTests, useMyAttempts,
+  finished, LAUNCHED_KEY, launchTest, rpc, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 
@@ -16,7 +16,19 @@ const Head = ({ kicker, title, text }: { kicker: string; title: string; text?: s
 )
 const chip = 'rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide'
 
-/** Seekers: practice tests from the admin. */
+/** Small segmented control used for filters. */
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap rounded-full bg-chip p-1">
+      {options.map(([v, l]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${value === v ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>{l}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Seekers: practice tests from the admin, with a tag on the ones already taken. */
 export function PractisePage() {
   const account = useAccount()
   const navigate = useNavigate()
@@ -26,7 +38,16 @@ export function PractisePage() {
   const [busy, setBusy] = useState('')
   const track = account?.roles.seeker?.answers.track
   const mine = (Array.isArray(track) ? track[0] : track) ?? ''
-  const list = (data ?? []).filter((t) => t.mode === 'practice').sort((a, b) => Number(b.track === mine) - Number(a.track === mine))
+  const [role, setRole] = useState<string>('all')
+  const [show, setShow] = useState<'all' | 'new' | 'taken'>('all')
+  const taken = takenByTemplate(attempts)
+  const all = (data ?? []).filter((t) => t.mode === 'practice')
+  const tracks = [...new Set(all.map((t) => t.track))]
+  const list = all
+    .filter((t) => role === 'all' || t.track === role)
+    .filter((t) => show === 'all' || (show === 'taken' ? taken.has(t.id) : !taken.has(t.id)))
+    // Your role first, then ones you haven't taken.
+    .sort((a, b) => Number(b.track === mine) - Number(a.track === mine) || Number(taken.has(a.id)) - Number(taken.has(b.id)))
 
   async function go(id: string) {
     setBusy(id); setError('')
@@ -35,21 +56,37 @@ export function PractisePage() {
 
   return (
     <div className="space-y-6 fade-up">
-      <Head kicker="Practise" title="Practise tests" text="Real questions, a score, and the reason behind every answer." />
+      <Head kicker="Practise" title="Practise tests" text="Real questions, a score, and the reason behind every answer. Retake them as often as you like." />
+      {all.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, t.charAt(0).toUpperCase() + t.slice(1)])]} />}
+          <Segmented label="Show" value={show} onChange={setShow} options={[['all', 'All'], ['new', 'Not taken'], ['taken', `Taken (${taken.size})`]]} />
+          {taken.size > 0 && <Link to="/app/progress" className="ml-auto text-sm font-semibold underline">See your scores</Link>}
+        </div>
+      )}
       {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
       {isLoading && <p className="text-muted">Loading…</p>}
-      {!isLoading && list.length === 0 && <Card><p className="text-lg text-muted">No practice tests yet. New ones are on the way.</p></Card>}
+      {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No practice tests yet. New ones are on the way.</p></Card>}
+      {!isLoading && all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">{show === 'taken' ? "You haven't taken any of these yet." : "You've taken them all. Nice work. Retake one to beat your score."}</p></Card>}
       <ul className="grid gap-4 md:grid-cols-2">
         {list.map((t) => {
-          const resume = attempts.find((a) => a.status === 'in_progress' && a.title === t.name)
+          const resume = attempts.find((a) => a.status === 'in_progress' && a.template_id === t.id)
+          const done = taken.get(t.id)
           return (
             <li key={t.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
-              <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>
+                {done && <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken{done.times > 1 ? ` ${done.times}×` : ''}</span>}
+                {!done && resume && <span className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">In progress</span>}
+              </div>
               <h2 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h2>
               {t.description && <p className="mt-2 flex-1 text-muted">{t.description}</p>}
-              <p className="mt-4 text-sm text-muted">{t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}</p>
-              <Button className="mt-4 w-full" disabled={!t.ready || busy === t.id} onClick={() => void go(t.id)}>
-                {!t.ready ? 'Coming soon' : busy === t.id ? 'Starting…' : resume ? 'Continue' : 'Start'}
+              <p className="mt-4 text-sm text-muted">
+                {t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}
+                {done && <> · <span className="font-semibold text-ink">best {done.best}%</span> · {when(done.last)}</>}
+              </p>
+              <Button className="mt-4 w-full" variant={done && !resume ? 'ghost' : 'primary'} disabled={!t.ready || busy === t.id} onClick={() => void go(t.id)}>
+                {!t.ready ? 'Coming soon' : busy === t.id ? 'Starting…' : resume ? 'Continue' : done ? 'Retake' : 'Start'}
               </Button>
             </li>
           )
@@ -59,33 +96,110 @@ export function PractisePage() {
   )
 }
 
-function AttemptList() {
+const PAGE = 8
+
+/** Finished and in-progress tests, filterable so a long list stays easy to scan. */
+function AttemptHistory({ mode, empty }: { mode?: 'practice' | 'real'; empty: React.ReactNode }) {
   const { data, isLoading } = useMyAttempts()
+  const [kind, setKind] = useState<'all' | 'practice' | 'real'>('all')
+  const [result, setResult] = useState<'all' | 'passed' | 'failed' | 'open'>('all')
+  const [sort, setSort] = useState<'new' | 'best'>('new')
+  const [q, setQ] = useState('')
+  const [limit, setLimit] = useState(PAGE)
   if (isLoading) return <p className="text-muted">Loading…</p>
-  if (!data?.length) return <Card><p className="text-lg text-muted">No tests taken yet. <Link to="/app/practise" className="font-semibold text-ink underline">Try a practice test</Link></p></Card>
+  const rows = (data ?? []).filter((a) => !mode || a.mode === mode)
+  if (!rows.length) return <Card>{empty}</Card>
+
+  const hasReal = rows.some((a) => a.mode === 'real')
+  const hasPractice = rows.some((a) => a.mode === 'practice')
+  const needle = q.trim().toLowerCase()
+  const list = rows
+    .filter((a) => mode || kind === 'all' || a.mode === kind)
+    .filter((a) => result === 'all' || (result === 'open' ? a.status === 'in_progress' : a.status !== 'in_progress' && (result === 'passed' ? a.passed : !a.passed)))
+    .filter((a) => !needle || a.title.toLowerCase().includes(needle))
+    .sort((a, b) => (sort === 'best' ? (b.percent ?? -1) - (a.percent ?? -1) : (b.submitted_at ?? b.started_at).localeCompare(a.submitted_at ?? a.started_at)))
+  const shown = list.slice(0, limit)
+
   return (
-    <ul className="space-y-3">
-      {data.map((a) => (
-        <li key={a.id}>
-          <Link to={`/app/take/${a.id}`} className="flex items-center gap-4 rounded-3xl border border-line bg-white p-5 transition hover:bg-chip">
-            <div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-muted">{a.mode === 'real' ? 'From a recruiter' : 'Practice'} · {when(a.submitted_at ?? a.started_at)}</p></div>
-            <span className="text-xl font-extrabold">{a.status === 'in_progress' ? 'Continue' : `${a.percent ?? 0}%`}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {!mode && hasReal && hasPractice && <Segmented label="Type" value={kind} onChange={(v) => { setKind(v); setLimit(PAGE) }} options={[['all', 'All'], ['practice', 'Practice'], ['real', 'From recruiters']]} />}
+        <Segmented label="Result" value={result} onChange={(v) => { setResult(v); setLimit(PAGE) }} options={[['all', 'Any result'], ['passed', 'Passed'], ['failed', 'Below pass'], ['open', 'Unfinished']]} />
+        <div className="ml-auto flex items-center gap-3">
+          {rows.length > PAGE && (
+            <input type="search" aria-label="Search tests" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }}
+              className="w-40 rounded-full border border-line bg-white px-4 py-2 text-sm outline-none focus:border-ink" />
+          )}
+          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'new' | 'best')} className="rounded-full border border-line bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-ink">
+            <option value="new">Newest</option>
+            <option value="best">Highest score</option>
+          </select>
+        </div>
+      </div>
+
+      {list.length === 0 ? <Card><p className="text-muted">Nothing matches those filters.</p></Card> : (
+        <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white">
+          {shown.map((a) => {
+            const open = a.status === 'in_progress'
+            return (
+              <li key={a.id}>
+                <Link to={`/app/take/${a.id}`} className="flex items-center gap-4 px-5 py-4 transition hover:bg-paper">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${open ? 'bg-accent' : a.passed ? 'bg-leaf' : 'bg-line'}`} aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{a.title}</p>
+                    <p className="text-sm text-muted">{a.mode === 'real' ? 'From a recruiter' : 'Practice'} · {when(a.submitted_at ?? a.started_at)}{!open && a.passed !== null ? ` · ${a.passed ? 'passed' : 'below pass mark'}` : ''}</p>
+                  </div>
+                  <span className={`shrink-0 text-lg font-extrabold ${open ? 'text-accent' : ''}`}>{open ? 'Continue' : `${a.percent ?? 0}%`}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {list.length > limit && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted">Showing {shown.length} of {list.length}</span>
+          <button type="button" onClick={() => setLimit((n) => n + PAGE)} className="font-semibold underline">Show more</button>
+        </div>
+      )}
+    </div>
   )
 }
 
 export function ProgressPage() {
   const { data } = useMyAttempts()
-  const done = (data ?? []).filter((a) => a.status !== 'in_progress' && a.percent !== null)
+  const done = finished(data ?? [])
   const avg = done.length ? Math.round(done.reduce((s, a) => s + (a.percent ?? 0), 0) / done.length) : null
+  const best = done.length ? Math.max(...done.map((a) => a.percent ?? 0)) : null
+  const [weekAgo] = useState(() => Date.now() - 7 * 86400_000)
+  const week = done.filter((a) => new Date(a.submitted_at ?? a.started_at).getTime() > weekAgo).length
+  const recent = [...done].sort((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? '')).slice(-12)
   return (
     <div className="space-y-6 fade-up">
       <Head kicker="Progress" title="Your progress" />
-      {avg !== null && <Card title="Average score"><p className="text-4xl font-extrabold">{avg}%</p><p className="mt-1 text-muted">across {done.length} test{done.length > 1 ? 's' : ''}</p></Card>}
-      <AttemptList />
+      {done.length > 0 && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[['Tests taken', String(done.length)], ['Average', `${avg}%`], ['Best', `${best}%`], ['This week', String(week)]].map(([k, v]) => (
+            <div key={k} className="rounded-3xl border border-line bg-white p-5">
+              <p className="text-sm font-semibold text-muted">{k}</p>
+              <p className="mt-2 text-3xl font-extrabold tracking-tight">{v}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {recent.length > 1 && (
+        <Card title="Last scores">
+          <div className="flex h-24 items-end gap-1.5">
+            {recent.map((a) => (
+              <div key={a.id} className="group relative flex h-full flex-1 items-end" title={`${a.title}: ${a.percent}%`}>
+                <span className={`block w-full rounded-t-[4px] ${a.passed ? 'bg-leaf' : 'bg-ink/30'}`} style={{ height: `${Math.max(4, a.percent ?? 0)}%` }} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">Oldest on the left. Green means you passed.</p>
+        </Card>
+      )}
+      <AttemptHistory empty={<p className="text-lg text-muted">No tests taken yet. <Link to="/app/practise" className="font-semibold text-ink underline">Try a practice test</Link></p>} />
     </div>
   )
 }
@@ -108,7 +222,7 @@ function SeekerTests() {
           className="min-w-0 flex-1 rounded-2xl border border-line bg-white px-4 py-3 outline-none focus:border-ink" />
         <Button type="submit" disabled={!link.trim()}>Open</Button>
       </form>
-      <AttemptList />
+      <AttemptHistory mode="real" empty={<p className="text-lg text-muted">Tests recruiters send you show up here. Looking to practise? <Link to="/app/practise" className="font-semibold text-ink underline">Open practise tests</Link></p>} />
     </div>
   )
 }
@@ -126,7 +240,13 @@ function RecruiterTests() {
         <Link to="/app/tests/new" className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Create a test</Link>
       </div>
       {isLoading && <p className="text-muted">Loading…</p>}
-      {data?.length === 0 && <Card><p className="text-lg text-muted">No tests yet. Pick one of ours and send the link to candidates.</p></Card>}
+      {data?.length === 0 && (
+        <Card>
+          <p className="text-lg font-semibold">No tests yet.</p>
+          <p className="mt-1 text-muted">Build one in about a minute: pick the role, level and topics, see example questions, then send the link.</p>
+          <Link to="/app/tests/new" className="mt-4 inline-block font-semibold underline">Create your first test</Link>
+        </Card>
+      )}
       <ul className="space-y-3">
         {data?.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-white p-5">
@@ -163,6 +283,7 @@ export function NewTestPage() {
 
   return (
     <div className="space-y-6 fade-up">
+      <Link to="/app/tests/new" className="font-medium text-muted hover:text-ink">← Build your own instead</Link>
       <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send." />
       {error === 'FREE_LIMIT' && <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>}
       {error && error !== 'FREE_LIMIT' && <p role="alert" className="font-semibold text-accent">{error}</p>}
@@ -185,6 +306,7 @@ export function NewTestPage() {
 
 export function TestResultsPage() {
   const { id = '' } = useParams()
+  const created = Boolean((useLocation().state as { created?: boolean } | null)?.created)
   const tests = useLaunchedTests().data
   const test = tests?.find((t) => t.id === id)
   const results = useQuery({ queryKey: ['tests', 'results', id], queryFn: () => rpc<TestResults>('test_results', { p_test: id }) })
@@ -194,6 +316,7 @@ export function TestResultsPage() {
     <div className="space-y-6 fade-up">
       <Link to="/app/tests" className="font-medium text-muted hover:text-ink">← Your tests</Link>
       <Head kicker="Test" title={test?.title ?? 'Results'} />
+      {created && <p role="status" className="rounded-2xl bg-leaf-soft p-4 font-semibold text-leaf">Your test is ready. Copy the link below and send it to candidates.</p>}
       {test && (
         <Card title="Send this link to candidates">
           <div className="flex flex-wrap items-center gap-3">
