@@ -1,31 +1,33 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  PLANS, PREPAID_MONTHS, TRIAL_DAYS, formatNgn, formatUsd, prepaidSavingPercent, yearlySavingPercent,
-} from '../../../../packages/shared/src/index'
-import type { BillingRole, Interval, PrepaidMonths } from '../../../../packages/shared/src/index'
+import { PLANS, TRIAL_DAYS, formatNgn } from '../../../../packages/shared/src/index'
+import type { BillingRole } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
-import { Card, Kicker } from './Card'
 import { useAccount } from '../lib/useAccount'
-import {
-  BILLING_KEY, confirmPayment, startCheckout, startFreeTrial, useBilling, useBillingConfig,
-} from '../lib/billing'
+import { BILLING_KEY, confirmPayment, startCheckout, startFreeTrial, useBilling, useBillingConfig } from '../lib/billing'
 import type { BillingRow } from '../lib/billing'
 
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 const daysLeft = (iso: string | null) => (iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)) : 0)
 
-function statusLine(role: BillingRole, row: BillingRow | undefined, name: string): { title: string; text: string } {
-  if (!row) return { title: 'Free plan', text: role === 'seeker' ? `You can try ${name} free for ${TRIAL_DAYS} days.` : `Upgrade to ${name} when you want more.` }
-  if (row.status === 'trialing' && row.entitled)
-    return { title: `${name}, free trial`, text: `${daysLeft(row.trial_ends_at)} days left. ${row.source === 'card' ? `Your card is charged on ${date(row.trial_ends_at)} unless you cancel first.` : `It ends on ${date(row.trial_ends_at)}.`}` }
-  if (row.status === 'active' && row.entitled)
-    return { title: name, text: row.source === 'prepaid' ? `Paid until ${date(row.current_period_end)}. It does not renew by itself.` : row.cancel_at_period_end ? `Ends on ${date(row.current_period_end)}.` : `Renews on ${date(row.current_period_end)}.` }
-  if (row.status === 'past_due' && row.entitled) return { title: `${name}, payment problem`, text: 'We could not take your last payment. We will try again.' }
-  if (row.status === 'canceled' && row.entitled) return { title: `${name}, cancelled`, text: `You keep it until ${date(row.current_period_end)}.` }
-  return { title: 'Free plan', text: `Your ${name} plan ended. You can start it again below.` }
+function Check({ dark = false }: { dark?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${dark ? 'bg-leaf text-white' : 'bg-chip text-ink'}`}>✓</span>
+  )
+}
+
+/** One short line saying where they stand. */
+function standing(row: BillingRow | undefined, name: string): string {
+  if (!row) return 'You are on the free plan.'
+  if (!row.entitled) return `Your ${name} plan has ended. You are on the free plan.`
+  if (row.status === 'trialing') return `Free trial: ${daysLeft(row.trial_ends_at)} days left, until ${date(row.trial_ends_at)}.`
+  if (row.status === 'past_due') return 'We could not take your last payment. We will try again.'
+  if (row.status === 'canceled') return `Cancelled. You keep ${name} until ${date(row.current_period_end)}.`
+  return row.source === 'prepaid'
+    ? `Paid until ${date(row.current_period_end)}. It does not renew by itself.`
+    : `Renews on ${date(row.current_period_end)}.`
 }
 
 export default function BillingPage() {
@@ -39,11 +41,10 @@ export default function BillingPage() {
 
   const row = billing.data?.find((r) => r.role === role)
   const live = Boolean(row?.entitled)
-  const trialUsed = role === 'seeker' && Boolean(row)
+  const onTrial = live && row?.status === 'trialing'
+  const trialAvailable = role === 'seeker' && !row
+  const cardPlan = row?.source === 'card' && live
 
-  const [way, setWay] = useState<'card' | 'naira'>('card')
-  const [interval, setInterval] = useState<Interval>('month')
-  const [months, setMonths] = useState<PrepaidMonths>(3)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -71,16 +72,15 @@ export default function BillingPage() {
     return () => { stop = true }
   }, [checkoutId, queryClient, setParams])
 
-  // Opening the page refreshes a card plan from Bachs, in case a renewal webhook was missed.
-  const hasCardPlan = row?.source === 'card'
+  // Opening the page refreshes a card plan from Bachs, in case a renewal notice was missed.
   useEffect(() => {
-    if (!hasCardPlan || checkoutId) return
+    if (row?.source !== 'card' || checkoutId) return
     void confirmPayment().then(() => queryClient.invalidateQueries({ queryKey: BILLING_KEY }))
-  }, [hasCardPlan, checkoutId, queryClient])
+  }, [row?.source, checkoutId, queryClient])
 
   async function pay() {
     setBusy(true); setMessage('')
-    const r = await startCheckout(way === 'card' ? { method: 'card', role, interval } : { method: 'naira', role, months })
+    const r = await startCheckout({ method: 'naira', role, months: 1 })
     if (r.url) { window.location.assign(r.url); return }
     setMessage(r.error ?? 'We could not start the payment.'); setBusy(false)
   }
@@ -93,99 +93,81 @@ export default function BillingPage() {
     setBusy(false)
   }
 
-  const status = statusLine(role, row, plan.name)
-  const cardTrial = role === 'seeker' && !trialUsed && way === 'card'
-  const price = way === 'card' ? formatUsd(plan.usd[interval]) : formatNgn(plan.ngn[months])
-  const per = way === 'card' ? (interval === 'month' ? 'a month' : 'a year') : months === 1 ? 'for 1 month' : `for ${months} months`
+  const price = formatNgn(plan.ngn[1])
+  const payLabel = !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-4xl leading-tight">Plans &amp; billing</h1>
-        <p className="mt-2 text-lg text-muted">For your {role === 'seeker' ? 'job seeker' : 'recruiter'} account.</p>
-      </div>
+    <div className="mx-auto max-w-4xl">
+      <header>
+        <h1 className="text-4xl leading-tight sm:text-5xl">Plans &amp; billing</h1>
+        <p className="mt-3 text-lg text-muted">{standing(row, plan.name)}</p>
+      </header>
 
-      {message && <p role="status" className="rounded-2xl bg-chip px-5 py-3 font-medium">{message}</p>}
-      {cancelled && !message && <p role="status" className="rounded-2xl bg-chip px-5 py-3 font-medium">No problem. You were not charged.</p>}
+      {message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">{message}</p>}
+      {cancelled && !message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">No problem. You were not charged.</p>}
 
-      <Card title="Your plan">
-        <h2 className="text-2xl font-extrabold">{status.title}</h2>
-        <p className="mt-1 text-muted">{status.text}</p>
-        {row?.source === 'card' && (
-          <p className="mt-3 text-sm text-muted">To cancel or change your card, email support and we will sort it out the same day.</p>
-        )}
-      </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card title="Free">
-          <ul className="space-y-2.5">
-            {plan.free.map((t) => <li key={t} className="flex gap-3 leading-snug"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-muted" />{t}</li>)}
-          </ul>
-        </Card>
-        <Card title={plan.name} className="border-ink">
-          <ul className="space-y-2.5">
-            {plan.paid.map((t) => <li key={t} className="flex gap-3 leading-snug"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t}</li>)}
-          </ul>
-        </Card>
-      </div>
-
-      {!live && (
-        <Card>
-          <Kicker>Get {plan.name}</Kicker>
-          {role === 'seeker' && !trialUsed && (
-            <div className="mt-4 rounded-2xl bg-leaf-soft p-4">
-              <p className="font-bold">Try it free for {TRIAL_DAYS} days</p>
-              <p className="mt-1 text-sm text-muted">No card needed. When it ends, you go back to the free plan. Nothing is charged.</p>
-              <Button className="mt-3" disabled={busy} onClick={() => void freeTrial()}>Start {TRIAL_DAYS}-day free trial</Button>
-            </div>
-          )}
-
-          <div role="group" aria-label="How you want to pay" className="mt-5 flex rounded-full bg-chip p-1">
-            {([['card', 'Card, in dollars'], ['naira', 'Naira']] as const).map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={way === k} onClick={() => setWay(k)}
-                className={`flex-1 rounded-full px-3 py-2 text-sm font-semibold transition ${way === k ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>{label}</button>
-            ))}
+      <div className="mt-10 grid gap-5 md:grid-cols-2">
+        {/* Free */}
+        <section className="flex flex-col rounded-3xl border border-line bg-white p-7">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-extrabold">Free</h2>
+            {!live && <span className="rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">Your plan</span>}
           </div>
+          <p className="mt-5 flex items-baseline gap-1.5"><span className="text-5xl font-extrabold tracking-tight">{formatNgn(0)}</span></p>
+          <p className="mt-1 text-sm text-muted">Always free</p>
+          <div className="my-6 h-px bg-line" />
+          <ul className="flex-1 space-y-3.5">
+            {plan.free.map((t) => <li key={t} className="flex gap-3 leading-snug"><Check />{t}</li>)}
+          </ul>
+        </section>
 
-          {way === 'card' ? (
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {(['month', 'year'] as const).map((i) => (
-                <button key={i} type="button" aria-pressed={interval === i} onClick={() => setInterval(i)}
-                  className={`rounded-2xl border p-4 text-left transition ${interval === i ? 'border-ink bg-chip' : 'border-line hover:bg-chip'}`}>
-                  <span className="block text-sm text-muted">{i === 'month' ? 'Monthly' : 'Yearly'}</span>
-                  <span className="block text-xl font-extrabold">{formatUsd(plan.usd[i])}</span>
-                  {i === 'year' && <span className="text-sm font-semibold text-leaf">Save {yearlySavingPercent(role)}%</span>}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              {PREPAID_MONTHS.map((m) => (
-                <button key={m} type="button" aria-pressed={months === m} onClick={() => setMonths(m)}
-                  className={`rounded-2xl border p-4 text-left transition ${months === m ? 'border-ink bg-chip' : 'border-line hover:bg-chip'}`}>
-                  <span className="block text-sm text-muted">{m === 1 ? '1 month' : `${m} months`}</span>
-                  <span className="block text-lg font-extrabold">{formatNgn(plan.ngn[m])}</span>
-                  {m > 1 && <span className="text-sm font-semibold text-leaf">Save {prepaidSavingPercent(role, m)}%</span>}
-                </button>
-              ))}
+        {/* Paid */}
+        <section className="flex flex-col rounded-3xl bg-ink p-7 text-paper shadow-lg">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-extrabold">{plan.name}</h2>
+            {live
+              ? <span className="rounded-full bg-leaf px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">Your plan</span>
+              : trialAvailable && <span className="rounded-full bg-paper/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">{TRIAL_DAYS} days free</span>}
+          </div>
+          <p className="mt-5 flex items-baseline gap-1.5">
+            <span className="text-5xl font-extrabold tracking-tight">{price}</span>
+            <span className="text-paper/70">/ month</span>
+          </p>
+          <p className="mt-1 text-sm text-paper/70">Pay each month. Nothing renews by itself.</p>
+          <div className="my-6 h-px bg-paper/15" />
+          <p className="mb-3 text-sm font-semibold text-paper/70">Everything in Free, plus:</p>
+          <ul className="flex-1 space-y-3.5">
+            {plan.paid.map((t) => <li key={t} className="flex gap-3 leading-snug"><Check dark />{t}</li>)}
+          </ul>
+
+          {!cardPlan && (
+            <div className="mt-8 space-y-3">
+              {trialAvailable && (
+                <>
+                  <Button disabled={busy} onClick={() => void freeTrial()} className="w-full !bg-paper !text-ink hover:!bg-white">
+                    Start {TRIAL_DAYS}-day free trial
+                  </Button>
+                  <p className="text-center text-sm text-paper/70">No card needed. If you do nothing, you go back to Free.</p>
+                </>
+              )}
+              <Button
+                disabled={busy || !enabled}
+                onClick={() => void pay()}
+                className={`w-full ${trialAvailable ? '!bg-transparent !text-paper border border-paper/30 hover:!bg-paper/10' : '!bg-paper !text-ink hover:!bg-white'}`}
+              >
+                {payLabel}
+              </Button>
+              {!trialAvailable && enabled && (
+                <p className="text-center text-sm text-paper/70">Pay with your card or a bank transfer. Secure checkout.</p>
+              )}
             </div>
           )}
+        </section>
+      </div>
 
-          <p className="mt-4 text-sm text-muted">
-            {way === 'naira'
-              ? 'Pay once with your Nigerian card or a bank transfer. It does not renew by itself, so there is nothing to cancel.'
-              : cardTrial
-                ? `No charge today. We save your card and only charge on day ${TRIAL_DAYS + 1}. Cancel before then and you pay nothing.`
-                : 'Your card is charged now and renews each period. You can cancel any time.'}
-          </p>
-
-          <Button className="mt-5 w-full" disabled={busy || !enabled} onClick={() => void pay()}>
-            {!enabled ? 'Payments open soon'
-              : cardTrial ? `Start free trial, then ${price} ${per}`
-              : `Pay ${price} ${per}`}
-          </Button>
-        </Card>
-      )}
+      <p className="mt-8 text-sm text-muted">
+        Prices are in naira. Need a receipt, a refund or help with a payment? Email support and we will sort it out.
+      </p>
     </div>
   )
 }
