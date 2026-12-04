@@ -39,7 +39,7 @@ function NextStep({ answers }: { answers: RoleRow }) {
 
   const trackWord = words(a, 'track').toLowerCase()
   const levelWord = words(a, 'level').toLowerCase().replace(/ level$/, '').replace(/-level$/, '')
-  let kicker = 'Your next step'
+  const kicker = 'Your next step'
   let heading = `Take your first practise ${trackWord} test`
   let body = `A quick practise test${levelWord ? ` at the ${levelWord} level` : ''} gives you a real score to build from. No pressure, you can retake it.`
   let cta = 'Start the practise test'
@@ -47,11 +47,53 @@ function NextStep({ answers }: { answers: RoleRow }) {
     heading = 'Finish your practise test'
     body = `You started "${open.title}". Pick up where you left off.`
     cta = 'Continue'
-  } else if (last) {
-    kicker = done.length === 1 ? 'First test done' : `${done.length} practise tests done`
-    heading = next && !taken.has(next.id) ? 'Keep going: try the next one' : 'Beat your score'
-    body = `You scored ${last.percent}% on "${last.title}"${last.passed ? ', a pass. Nice.' : '. Each try gets you closer.'}${next ? ` Next up: ${next.name}.` : ''}`
-    cta = next && !taken.has(next.id) ? 'Start the next test' : 'Retake a test'
+  }
+
+  if (last) {
+    const best = done.reduce((b, x) => ((x.percent ?? 0) > (b.percent ?? 0) ? x : b), done[0])
+    const real = finished(rows).filter((x) => x.mode === 'real')
+    const realPassed = real.filter((x) => x.passed).length
+    const realBest = real.length ? Math.max(...real.map((x) => x.percent ?? 0)) : null
+    const stats: [string, string][] = [
+      ['Real tests taken', String(real.length)],
+      ['Passed', real.length ? `${realPassed} of ${real.length}` : '0'],
+      ['Best real score', realBest === null ? '—' : `${realBest}%`],
+    ]
+    return (
+      <section className="rounded-3xl bg-ink p-7 text-paper sm:p-9">
+        <p className="text-xs font-bold uppercase tracking-wide text-paper/60">Your best practice score</p>
+        <p className="mt-2 text-6xl font-extrabold leading-none tracking-tight sm:text-7xl">{best.percent}%</p>
+        <p className="mt-2 text-paper/70">On "{best.title}"{done.length > 1 ? ` · ${done.length} practice tests done` : ''}</p>
+        {open && (
+          <p className="mt-4 text-paper/75">
+            You have an unfinished practice test, "{open.title}".{' '}
+            <Link to={`/app/take/${open.id}`} className="font-semibold text-paper underline">Continue it</Link>
+          </p>
+        )}
+
+        <div className="mt-7 border-t border-paper/15 pt-6">
+          <p className="text-xs font-bold uppercase tracking-wide text-paper/60">Real tests from recruiters</p>
+          <dl className="mt-3 grid grid-cols-3 gap-3">
+            {stats.map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-paper/10 p-3 sm:p-4">
+                <dt className="text-xs text-paper/60 sm:text-sm">{k}</dt>
+                <dd className="mt-1 text-xl font-extrabold sm:text-2xl">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 max-w-lg text-paper/75">
+            {real.length
+              ? `You have passed ${realPassed} of ${real.length} real ${real.length === 1 ? 'test' : 'tests'}. Keep practising to push your scores up.`
+              : 'You are ready for a real test. When a recruiter sends you a test link, open it on the Tests page.'}
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-5">
+          <Link to="/app/tests" className="inline-flex items-center justify-center rounded-full bg-paper px-6 py-3 font-semibold text-ink transition hover:bg-chip">Go to real tests</Link>
+          <Link to="/app/practise" className="font-semibold text-paper/80 underline hover:text-paper">Practise more</Link>
+        </div>
+      </section>
+    )
   }
 
   return (

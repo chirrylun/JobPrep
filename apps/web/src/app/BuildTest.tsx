@@ -25,10 +25,10 @@ const LEVELS: { value: Level; label: string; hint: string }[] = [
   { value: 'lead', label: 'Lead', hint: 'Guides other people too' },
 ]
 const MIX: { value: number; label: string; hint: string }[] = [
-  { value: 0, label: 'A balanced mix', hint: 'Easy, fair and hard questions together. Best for most roles.' },
-  { value: 1, label: 'Mostly warm-up', hint: 'Good for screening lots of people quickly' },
-  { value: 2, label: 'Mostly standard', hint: 'A fair test of the level' },
-  { value: 3, label: 'Mostly stretch', hint: 'To find the strongest people' },
+  { value: 0, label: 'A balanced mix', hint: 'Easy, medium and hard questions together. Best for most roles.' },
+  { value: 1, label: 'Mostly easy', hint: 'Good for screening lots of people quickly' },
+  { value: 2, label: 'Mostly medium', hint: 'A fair test of the level' },
+  { value: 3, label: 'Mostly hard', hint: 'To find the strongest people' },
 ]
 const SOURCES: { value: 'ours' | 'mine' | 'both'; label: string; hint: string }[] = [
   { value: 'ours', label: 'Ours', hint: 'Real-life questions written by our team. Nothing to write.' },
@@ -41,7 +41,7 @@ const MARKS = [50, 60, 70, 80]
 const RETAKES = [0, 1, 2, 3]
 const MIN_TIME = 5
 const MAX_TIME = 240
-const DIFF_LABEL = ['', 'Warm-up', 'Standard', 'Stretch']
+const DIFF_LABEL = ['', 'Easy', 'Medium', 'Hard']
 
 const labelOf = <T,>(list: { value: T; label: string }[], v: T | null) => list.find((x) => x.value === v)?.label ?? ''
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined

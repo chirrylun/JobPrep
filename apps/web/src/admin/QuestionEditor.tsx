@@ -59,9 +59,9 @@ export default function QuestionEditor({
         </Field>
         <Field label="Difficulty">
           <select className={input} value={d.difficulty} onChange={(e) => set('difficulty', Number(e.target.value))}>
-            <option value={1}>1 · Warm-up</option>
-            <option value={2}>2 · Standard</option>
-            <option value={3}>3 · Stretch</option>
+            <option value={1}>Easy</option>
+            <option value={2}>Medium</option>
+            <option value={3}>Hard</option>
           </select>
         </Field>
       </div>

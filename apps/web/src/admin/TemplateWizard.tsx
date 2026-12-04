@@ -145,7 +145,7 @@ export default function TemplateWizard({
                     {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                   <select aria-label="Difficulty" className={`${input} !w-auto`} value={slot.difficulty ?? ''} onChange={(e) => setSlot(i, j, { difficulty: e.target.value ? Number(e.target.value) : undefined })}>
-                    <option value="">Any difficulty</option><option value={1}>Warm-up</option><option value={2}>Standard</option><option value={3}>Stretch</option>
+                    <option value="">Any difficulty</option><option value={1}>Easy</option><option value={2}>Medium</option><option value={3}>Hard</option>
                   </select>
                   <input aria-label="Topics" className={`${input} !w-44`} placeholder="topics (optional)" defaultValue={slot.topics?.join(', ') ?? ''}
                     onBlur={(e) => setSlot(i, j, { topics: csv(e.target.value) })} />

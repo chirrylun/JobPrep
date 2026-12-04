@@ -12,9 +12,9 @@ const LEVEL_HINT: Record<Level, string> = {
   entry: 'Just starting out', junior: 'Up to about 2 years', mid: 'About 2 to 5 years', senior: '5 years or more', lead: 'Leads other people',
 }
 const DIFFICULTY = [
-  { v: 1, title: 'Warm-up', hint: 'Most people at this level get it right' },
-  { v: 2, title: 'Standard', hint: 'A fair test of the level' },
-  { v: 3, title: 'Stretch', hint: 'Only the strongest get it right' },
+  { v: 1, title: 'Easy', hint: 'Most people at this level get it right' },
+  { v: 2, title: 'Medium', hint: 'About half the people at this level get it right' },
+  { v: 3, title: 'Hard', hint: 'Only the strongest get it right' },
 ]
 const TOPIC_IDEAS: Record<Track, string[]> = {
   frontend: ['hooks', 'state', 'rendering', 'forms', 'accessibility', 'css', 'performance', 'testing'],

@@ -352,7 +352,7 @@ export function NewTestPage() {
 
   return (
     <div className="space-y-6 fade-up">
-      <Link to="/app/tests/new" className="font-medium text-muted hover:text-ink">← Build your own instead</Link>
+      <Link to="/app/tests/new" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Build your own instead</Link>
       <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send." />
       {error === 'FREE_LIMIT' && <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>}
       {error && error !== 'FREE_LIMIT' && <p role="alert" className="font-semibold text-accent">{error}</p>}
@@ -383,7 +383,7 @@ export function TestResultsPage() {
   const r = results.data
   return (
     <div className="space-y-6 fade-up">
-      <Link to="/app/tests" className="font-medium text-muted hover:text-ink">← Your tests</Link>
+      <Link to="/app/tests" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Your tests</Link>
       <Head kicker="Test" title={test?.title ?? 'Results'} />
       {created && <p role="status" className="rounded-2xl bg-leaf-soft p-4 font-semibold text-leaf">Your test is ready. Copy the link below and send it to candidates.</p>}
       {test && (
