@@ -3,25 +3,25 @@ import { useEffect, useState } from 'react'
 const QUESTIONS = [
   {
     id: 1,
-    text: 'A button needs keyboard support. Best choice?',
+    text: 'A designer handed you a div that needs to work like a button. What do you do for accessibility?',
     options: [
-      { letter: 'A', text: '<div onClick>' },
-      { letter: 'B', text: '<button>', correct: true },
-      { letter: 'C', text: '<span cursor>' },
+      { letter: 'A', text: 'Just add onClick' },
+      { letter: 'B', text: 'Use a real <button>', correct: true },
+      { letter: 'C', text: 'Add cursor: pointer' },
     ],
   },
   {
     id: 2,
     text: 'When does useEffect run by default?',
     options: [
-      { letter: 'A', text: 'Before paint' },
-      { letter: 'B', text: 'After paint', correct: true },
+      { letter: 'A', text: 'Before the browser paints' },
+      { letter: 'B', text: 'After the browser paints', correct: true },
       { letter: 'C', text: 'Only on unmount' },
     ],
   },
   {
     id: 3,
-    text: 'Stop a form from submitting?',
+    text: 'How do you stop a form from submitting when the user clicks the button?',
     options: [
       { letter: 'A', text: 'return false' },
       { letter: 'B', text: 'e.preventDefault()', correct: true },
@@ -38,34 +38,43 @@ export default function HeroTestCard() {
   const [loop, setLoop] = useState(0)
   const [visibleLines, setVisibleLines] = useState(0)
   const [showStamp, setShowStamp] = useState(false)
-  const [isVisible, setIsVisible] = useState(true)
+  const [isVisible, setIsVisible] = useState(false) // starts hidden
+  const [hasFadedIn, setHasFadedIn] = useState(false)
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = []
 
-    // Reset
-    setIsVisible(true)
+    // Reset everything
+    setIsVisible(false)
+    setHasFadedIn(false)
     setVisibleLines(0)
     setShowStamp(false)
 
-    // 1. Reveal questions one by one (same cadence as Bachs)
+    // 1. Soft fade-in so it never appears behind other content
+    timers.push(
+      setTimeout(() => {
+        setIsVisible(true)
+        setHasFadedIn(true)
+      }, 120)
+    )
+
+    // 2. Reveal questions one by one
     QUESTIONS.forEach((_, i) => {
       timers.push(
-        setTimeout(() => setVisibleLines(i + 1), 600 + i * 380)
+        setTimeout(() => setVisibleLines(i + 1), 700 + i * 420)
       )
     })
 
-    // 2. Show PASS stamp after last question
-    const stampDelay = 600 + QUESTIONS.length * 380 + 350
+    // 3. Show PASS stamp
+    const stampDelay = 700 + QUESTIONS.length * 420 + 400
     timers.push(setTimeout(() => setShowStamp(true), stampDelay))
 
-    // 3. After a few seconds, slide the card out
+    // 4. Slide out and restart
     timers.push(
       setTimeout(() => {
         setIsVisible(false)
-        // 4. Restart the whole loop
-        setTimeout(() => setLoop((c) => c + 1), 700)
-      }, stampDelay + 2600)
+        setTimeout(() => setLoop((c) => c + 1), 750)
+      }, stampDelay + 2800)
     )
 
     return () => timers.forEach(clearTimeout)
@@ -73,60 +82,51 @@ export default function HeroTestCard() {
 
   return (
     <div className="relative mx-auto w-full max-w-[420px] min-h-[480px]">
-      {/* Soft ambient glow behind the tilted card */}
+      {/* Soft ambient glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-8 h-[340px] w-[340px] -translate-x-1/2 rounded-full"
+        className="pointer-events-none absolute left-1/2 top-10 h-[320px] w-[320px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(0,0,0,0.06) 0%, transparent 70%)',
+            'radial-gradient(circle, rgba(0,0,0,0.055) 0%, transparent 70%)',
         }}
       />
 
-      {/* The receipt card */}
+      {/* The card */}
       <div
         style={{
           position: 'absolute',
-          top: 28,
+          top: 32,
           left: '50%',
           marginLeft: -195,
           width: 390,
           background: PAPER,
+          borderRadius: 6,
           boxShadow:
             '0 2px 0 rgba(0,0,0,.04), 0 18px 36px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05)',
           transformOrigin: 'top center',
           transform: isVisible
             ? 'translateY(0) rotate(-1.4deg)'
-            : 'translateY(120%) rotate(-1.4deg)',
-          transition: 'transform .65s cubic-bezier(.7,.05,.4,1)',
+            : 'translateY(110%) rotate(-1.4deg)',
+          opacity: hasFadedIn && isVisible ? 1 : 0,
+          transition:
+            'transform .7s cubic-bezier(.7,.05,.4,1), opacity .45s ease',
           fontFamily: '"JetBrains Mono", ui-monospace, monospace',
           color: INK,
         }}
       >
-        {/* Perforated top edge */}
+        {/* Clean top edge (no triangles) */}
         <div
           style={{
-            height: 8,
-            display: 'flex',
-            background: '#1a1a1a',
-            overflow: 'hidden',
+            height: 4,
+            background: 'linear-gradient(to bottom, #e8e6df, transparent)',
+            borderTopLeftRadius: 6,
+            borderTopRightRadius: 6,
           }}
-        >
-          {Array.from({ length: 28 }).map((_, i) => (
-            <span
-              key={i}
-              style={{
-                flex: 1,
-                background: PAPER,
-                margin: '0 1px',
-                clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-              }}
-            />
-          ))}
-        </div>
+        />
 
         {/* Paper content */}
-        <div style={{ padding: '18px 22px 0', position: 'relative' }}>
-          {/* Brand header */}
+        <div style={{ padding: '18px 22px 20px', position: 'relative' }}>
+          {/* Brand */}
           <div
             style={{
               display: 'flex',
@@ -163,7 +163,7 @@ export default function HeroTestCard() {
             </div>
           </div>
 
-          {/* Meta row */}
+          {/* Meta */}
           <div
             style={{
               display: 'flex',
@@ -171,30 +171,29 @@ export default function HeroTestCard() {
               fontSize: 10,
               color: MUTED,
               letterSpacing: '0.04em',
-              marginBottom: 2,
             }}
           >
-            <span>Frontend Test · 3 Qs</span>
+            <span>Frontend interview · 3 questions</span>
             <span>Q {Math.min(visibleLines, 3)} / 3</span>
           </div>
 
-          {/* Dashed separator */}
+          {/* Dashed line */}
           <div
             style={{
               height: 1,
               background: `repeating-linear-gradient(to right, ${INK} 0, ${INK} 4px, transparent 4px, transparent 8px)`,
-              margin: '12px 0',
-              opacity: 0.55,
+              margin: '13px 0',
+              opacity: 0.5,
             }}
           />
 
-          {/* Questions (line items) */}
+          {/* Questions */}
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: 14,
-              minHeight: 210,
+              gap: 16,
+              minHeight: 220,
             }}
           >
             {QUESTIONS.map((q, idx) => {
@@ -204,21 +203,21 @@ export default function HeroTestCard() {
                   key={q.id}
                   style={{
                     opacity: isShown ? 1 : 0,
-                    transform: isShown ? 'translateY(0)' : 'translateY(6px)',
-                    transition: 'opacity .22s, transform .22s',
+                    transform: isShown ? 'translateY(0)' : 'translateY(7px)',
+                    transition: 'opacity .25s, transform .25s',
                   }}
                 >
                   <div
                     style={{
-                      fontSize: 12,
+                      fontSize: 12.5,
                       fontWeight: 600,
-                      marginBottom: 6,
-                      lineHeight: 1.35,
+                      marginBottom: 7,
+                      lineHeight: 1.4,
                     }}
                   >
                     {q.id}. {q.text}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                     {q.options.map((opt) => (
                       <div
                         key={opt.letter}
@@ -226,17 +225,18 @@ export default function HeroTestCard() {
                           display: 'flex',
                           alignItems: 'center',
                           gap: 8,
-                          fontSize: 11,
+                          fontSize: 11.5,
                           color: opt.correct && showStamp ? '#166534' : INK,
                           fontWeight: opt.correct && showStamp ? 600 : 400,
                         }}
                       >
                         <span
                           style={{
-                            width: 16,
-                            height: 16,
+                            width: 17,
+                            height: 17,
                             borderRadius: 999,
-                            background: opt.correct && showStamp ? '#dcfce7' : '#f0efeb',
+                            background:
+                              opt.correct && showStamp ? '#dcfce7' : '#f0efeb',
                             display: 'grid',
                             placeItems: 'center',
                             fontSize: 9,
@@ -255,17 +255,17 @@ export default function HeroTestCard() {
             })}
           </div>
 
-          {/* Dashed separator before stamp area */}
+          {/* Bottom dashed line */}
           <div
             style={{
               height: 1,
               background: `repeating-linear-gradient(to right, ${INK} 0, ${INK} 4px, transparent 4px, transparent 8px)`,
-              margin: '16px 0 12px',
-              opacity: 0.55,
+              margin: '18px 0 12px',
+              opacity: 0.5,
             }}
           />
 
-          {/* Footer meta */}
+          {/* Footer */}
           <div
             style={{
               display: 'flex',
@@ -273,21 +273,20 @@ export default function HeroTestCard() {
               fontSize: 10,
               color: MUTED,
               letterSpacing: '0.04em',
-              paddingBottom: 18,
             }}
           >
             <span>jobsprep.online</span>
             <span>Shared with recruiters</span>
           </div>
 
-          {/* PASS stamp – exact Bachs spring */}
+          {/* PASS stamp */}
           <div
             style={{
               position: 'absolute',
-              left: '58%',
-              top: '58%',
+              left: '57%',
+              top: '56%',
               pointerEvents: 'none',
-              opacity: showStamp ? 0.88 : 0,
+              opacity: showStamp ? 0.9 : 0,
               transform: showStamp
                 ? 'translate(-50%, -50%) rotate(-11deg) scale(1)'
                 : 'translate(-50%, -50%) rotate(-11deg) scale(2.4)',
@@ -297,8 +296,8 @@ export default function HeroTestCard() {
           >
             <div
               style={{
-                border: '3px solid rgba(22, 101, 52, 0.8)',
-                color: 'rgba(22, 101, 52, 0.85)',
+                border: '3px solid rgba(22, 101, 52, 0.82)',
+                color: 'rgba(22, 101, 52, 0.88)',
                 padding: '7px 16px 5px',
                 borderRadius: 4,
                 textAlign: 'center',
@@ -330,31 +329,6 @@ export default function HeroTestCard() {
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Perforated bottom edge */}
-        <div
-          style={{
-            height: 8,
-            display: 'flex',
-            background: PAPER,
-            overflow: 'hidden',
-            marginTop: 4,
-          }}
-        >
-          {Array.from({ length: 28 }).map((_, i) => (
-            <span
-              key={i}
-              style={{
-                flex: 1,
-                background: PAPER,
-                margin: '0 1px',
-                clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-                // Use a slightly darker tone so the notches are visible against the page
-                backgroundColor: '#e8e6df',
-              }}
-            />
-          ))}
         </div>
       </div>
     </div>
