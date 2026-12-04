@@ -82,7 +82,7 @@ export default function ActivityPanel({ data, who = 'You' }: { data: Activity; w
         <div className="mt-3"><Heatmap days={data.days} /></div>
       </div>
       <div>
-        <p className="text-xs font-bold uppercase tracking-wide text-muted">Real tests</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-muted">Real recruiter tests taken</p>
         {data.tests.length === 0 ? <p className="mt-2 text-sm text-muted">{who === 'You' ? 'No real tests yet. Tests from recruiters show up here.' : `${who} has not taken a real test yet.`}</p> : (
           <ul className="mt-2 divide-y divide-line">
             {data.tests.slice(0, 10).map((t, i) => (
