@@ -8,6 +8,7 @@ import AuthForm from '../components/AuthForm'
 import { Button } from '../components/Button'
 import { claimOnServer, clearDraft, loadDraft, saveToServer, storeDraft } from '../lib/onboardingApi'
 import { supabase } from '../lib/supabase'
+import { prepareGuestClaim } from '../lib/guest'
 import { ACCOUNT_KEY } from '../lib/useAccount'
 import type { Draft } from '../lib/onboardingApi'
 import { MultiChoice, SalaryInput, SingleChoice } from '../components/StepInputs'
@@ -105,8 +106,8 @@ export default function Start() {
   const [signedIn, setSignedIn] = useState(false)
   useEffect(() => {
     if (!supabase) return
-    void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)))
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)))
+    void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session && !data.session.user.is_anonymous)))
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session && !session.user.is_anonymous)))
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -320,7 +321,7 @@ function Summary({ draft, onBack, signedIn }: { draft: Draft; onBack: () => void
         <div className="mt-10 rounded-3xl border border-line bg-white p-6">
           <h2 className="text-2xl leading-tight">Make an account to save this</h2>
           <p className="mb-6 mt-2 text-muted">It keeps your answers and gets you started right away.</p>
-          <AuthForm emailLabel="Email me a sign-up link" />
+          <AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} />
         </div>
       )}
 

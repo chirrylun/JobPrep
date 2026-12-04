@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { LAUNCHED_KEY, TestError, createRecruiterTest, useBankCount, useBankSummary, useSamples } from '../lib/tests'
-import type { BuilderSlot } from '../lib/tests'
+import type { BuilderSlot, CustomQuestion } from '../lib/tests'
+import CustomQuestions from './CustomQuestions'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
@@ -28,6 +29,11 @@ const MIX: { value: number; label: string; hint: string }[] = [
   { value: 1, label: 'Mostly warm-up', hint: 'Good for screening lots of people quickly' },
   { value: 2, label: 'Mostly standard', hint: 'A fair test of the level' },
   { value: 3, label: 'Mostly stretch', hint: 'To find the strongest people' },
+]
+const SOURCES: { value: 'ours' | 'mine' | 'both'; label: string; hint: string }[] = [
+  { value: 'ours', label: 'Ours', hint: 'Real-life questions written by our team. Nothing to write.' },
+  { value: 'mine', label: 'Yours', hint: 'Write your own questions and answers for what matters in your team.' },
+  { value: 'both', label: 'A mix of both', hint: 'Start with ours, then add your own on top.' },
 ]
 const COUNTS = [5, 10, 15, 20]
 const TIMES = [0, 15, 20, 30, 45, 60]
@@ -59,6 +65,10 @@ export default function BuildTest() {
   const [start, setStart] = useState<'build' | 'pick' | null>(null)
   const [track, setTrack] = useState<Track | null>(suggestedTrack)
   const [level, setLevel] = useState<Level | null>(suggestedLevel)
+  const [source, setSource] = useState<'ours' | 'mine' | 'both' | null>(null)
+  const [custom, setCustom] = useState<CustomQuestion[]>([])
+  const [editingOwn, setEditingOwn] = useState(false)
+  const [listed, setListed] = useState(false)
   const [count, setCount] = useState<number | null>(10)
   const [mix, setMix] = useState(0)
   const [topics, setTopics] = useState<string[]>([])
@@ -78,14 +88,16 @@ export default function BuildTest() {
 
   const autoTitle = [labelOf(LEVELS, level), track ? `${track} developer test` : 'test'].filter(Boolean).join(' ')
   const shownTitle = titleTouched ? title : autoTitle
-  const tooMany = count !== null && count > have
+  const useOurs = source !== 'mine'
+  const useMine = source === 'mine' || source === 'both'
+  const tooMany = useOurs && count !== null && count > have
 
   async function create() {
-    if (!track || !level || !count) return
+    if (!track || !level || (useOurs && !count) || (useMine && custom.length === 0)) return
     setBusy(true); setError('')
-    const slots: BuilderSlot[] = [{ count, ...(mix ? { difficulty: mix } : {}), ...(topics.length ? { topics } : {}) }]
+    const slots: BuilderSlot[] = useOurs && count ? [{ count, ...(mix ? { difficulty: mix } : {}), ...(topics.length ? { topics } : {}) }] : []
     try {
-      const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots })
+      const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots, custom: useMine ? custom : [], listed })
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       navigate(`/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) {
@@ -94,7 +106,7 @@ export default function BuildTest() {
     }
   }
 
-  const steps: WizardStep[] = [
+  const steps: WizardStep[] = ([
     {
       key: 'start',
       title: 'How do you want to start?',
@@ -102,7 +114,7 @@ export default function BuildTest() {
       canContinue: start === 'build',
       body: (
         <div className="grid gap-3">
-          <Choice selected={start === 'build'} onClick={() => { setStart('build'); setI(1) }} title="Build my own" hint="Pick the role, level, number of questions and topics. Takes about a minute." />
+          <Choice selected={start === 'build'} onClick={() => { setStart('build'); setI((n) => n + 1) }} title="Build my own" hint="Pick the role, level, number of questions and topics. Takes about a minute." />
           <Choice selected={start === 'pick'} onClick={() => { setStart('pick'); navigate('/app/tests/pick') }} title="Use one of ours" hint="Ready-made tests, written by our team" />
         </div>
       ),
@@ -114,7 +126,7 @@ export default function BuildTest() {
       canContinue: Boolean(track),
       body: (
         <div className="grid gap-3">
-          {TRACKS.map((t) => <Choice key={t.value} selected={track === t.value} onClick={() => { setTrack(t.value); setTopics([]); setI(2) }} title={t.label} hint={t.hint} />)}
+          {TRACKS.map((t) => <Choice key={t.value} selected={track === t.value} onClick={() => { setTrack(t.value); setTopics([]); setI((n) => n + 1) }} title={t.label} hint={t.hint} />)}
         </div>
       ),
     },
@@ -125,11 +137,18 @@ export default function BuildTest() {
       canContinue: Boolean(level),
       body: (
         <div className="grid gap-3 sm:grid-cols-2">
-          {LEVELS.map((l) => <Choice key={l.value} selected={level === l.value} onClick={() => { setLevel(l.value); setTopics([]); setI(3) }} title={l.label} hint={l.hint} />)}
+          {LEVELS.map((l) => <Choice key={l.value} selected={level === l.value} onClick={() => { setLevel(l.value); setTopics([]); setI((n) => n + 1) }} title={l.label} hint={l.hint} />)}
         </div>
       ),
     },
     {
+      key: 'source',
+      title: 'Where should the questions come from?',
+      help: 'Either way, the questions are real-life situations, not trivia.',
+      canContinue: Boolean(source),
+      body: <div className="grid gap-3">{SOURCES.map((o) => <Choice key={o.value} selected={source === o.value} onClick={() => { setSource(o.value); setI((n) => n + 1) }} title={o.label} hint={o.hint} />)}</div>,
+    },
+    useOurs && {
       key: 'samples',
       title: 'Here\'s the kind of question they\'ll get',
       help: 'A few real examples for this role and level. Answers are hidden, just like candidates see them.',
@@ -162,7 +181,7 @@ export default function BuildTest() {
         </div>
       ),
     },
-    {
+    useOurs && {
       key: 'questions',
       title: 'How many questions?',
       help: 'About a minute and a half each. 10 is a good start.',
@@ -194,12 +213,19 @@ export default function BuildTest() {
         </div>
       ),
     },
-    {
+    useOurs && {
       key: 'mix',
       title: 'How hard should it be?',
       help: `For ${labelOf(LEVELS, level).toLowerCase() || 'this'} level. If there aren't enough at one difficulty we fill in with the next closest.`,
       canContinue: true,
-      body: <div className="grid gap-3">{MIX.map((m) => <Choice key={m.value} selected={mix === m.value} onClick={() => { setMix(m.value); setI(6) }} title={m.label} hint={m.hint} />)}</div>,
+      body: <div className="grid gap-3">{MIX.map((m) => <Choice key={m.value} selected={mix === m.value} onClick={() => { setMix(m.value); setI((n) => n + 1) }} title={m.label} hint={m.hint} />)}</div>,
+    },
+    useMine && {
+      key: 'write',
+      title: source === 'both' ? 'Now add your own questions' : 'Write your questions',
+      help: 'Same format as ours: a real-life situation, a question and the answers. Add as many as you like, up to 20.',
+      canContinue: custom.length > 0 && !editingOwn,
+      body: <CustomQuestions value={custom} onChange={setCustom} onEditing={setEditingOwn} />,
     },
     {
       key: 'time',
@@ -214,6 +240,18 @@ export default function BuildTest() {
       help: 'You still see everyone\'s score. This just marks who passed.',
       canContinue: true,
       body: <div className="flex flex-wrap gap-2.5">{MARKS.map((m) => <Round key={m} on={passMark === m} onClick={() => setPassMark(m)}>{m}%</Round>)}</div>,
+    },
+    {
+      key: 'share',
+      title: 'Who can take this test?',
+      help: 'Anyone with the link can always take it. They don\'t need an account.',
+      canContinue: true,
+      body: (
+        <div className="grid gap-3">
+          <Choice selected={!listed} onClick={() => setListed(false)} title="Only people I send the link to" hint="Private. Share it in a job post, an email or a message." />
+          <Choice selected={listed} onClick={() => setListed(true)} title="Also show it to job seekers on JobPrep" hint="It appears on the Tests page for every job seeker, with your company name. More people can find and take it. You can switch this off any time." />
+        </div>
+      ),
     },
     {
       key: 'name',
@@ -231,7 +269,12 @@ export default function BuildTest() {
         </div>
       ),
     },
-  ]
+  ] as (WizardStep | false)[]).filter((x): x is WizardStep => Boolean(x))
+
+  const at = (k: string) => { const n = steps.findIndex((x) => x.key === k); return n !== -1 && i >= n }
+  const total = (useOurs ? count ?? 0 : 0) + (useMine ? custom.length : 0)
+  const qStep = source === 'mine' ? 'write' : 'questions'
+  const qText = [useOurs && count ? `${count} from our bank` : '', useMine && custom.length ? `${custom.length} written by you` : ''].filter(Boolean).join(' + ')
 
   return (
     <Wizard
@@ -240,7 +283,7 @@ export default function BuildTest() {
       index={i}
       onIndex={(n) => { setError(''); setI(n) }}
       onCancel={() => navigate('/app/tests')}
-      lastActions={<Button type="button" disabled={busy || !shownTitle.trim() || tooMany} onClick={() => void create()}>{busy ? 'Creating…' : 'Create test and get the link'}</Button>}
+      lastActions={<Button type="button" disabled={busy || !shownTitle.trim() || tooMany || (useMine && custom.length === 0)} onClick={() => void create()}>{busy ? 'Creating…' : 'Create test and get the link'}</Button>}
       preview={
         <div className="rounded-3xl border border-line bg-white p-6">
           <p className={`text-xl font-extrabold leading-tight tracking-tight ${i >= 1 ? '' : 'text-muted/60'}`}>{i >= 1 ? shownTitle : 'Your test'}</p>
@@ -250,11 +293,14 @@ export default function BuildTest() {
           </div>
           <dl className="mt-5 space-y-2.5 text-sm">
             {[
-              ['Questions', i >= 4 && count ? `${count} multiple choice` : '—'],
-              ['Topics', i >= 4 ? (topics.length ? topics.join(', ') : 'A bit of everything') : '—'],
-              ['Difficulty', i >= 5 ? labelOf(MIX, mix) : '—'],
-              ['Time limit', i >= 6 ? (duration ? `${duration} minutes` : 'None') : '—'],
-              ['Pass mark', i >= 7 ? `${passMark}%` : '—'],
+              ['Questions', at(qStep) && total > 0 ? `${total} multiple choice${qText && source === 'both' ? ` (${qText})` : ''}` : '—'],
+              ...(useOurs ? [
+                ['Topics', at('questions') ? (topics.length ? topics.join(', ') : 'A bit of everything') : '—'],
+                ['Difficulty', at('mix') ? labelOf(MIX, mix) : '—'],
+              ] : []),
+              ['Time limit', at('time') ? (duration ? `${duration} minutes` : 'None') : '—'],
+              ['Pass mark', at('pass') ? `${passMark}%` : '—'],
+              ['Who can find it', at('share') ? (listed ? 'Listed for job seekers' : 'Link only') : '—'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-muted">{k}</dt>

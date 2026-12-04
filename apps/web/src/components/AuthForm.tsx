@@ -4,7 +4,7 @@ import { Button } from './Button'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { sendEmailLink, signInWithProvider } from '../lib/auth'
 
-type Props = { emailLabel?: string; onBeforeLeave?: () => void }
+type Props = { emailLabel?: string; onBeforeLeave?: () => void | Promise<void> }
 
 export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBeforeLeave }: Props) {
   const [email, setEmail] = useState('')
@@ -15,7 +15,7 @@ export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBef
     e.preventDefault()
     setError('')
     setState('busy')
-    onBeforeLeave?.()
+    await onBeforeLeave?.()
     const err = await sendEmailLink(email.trim())
     if (err) {
       setError(err)
@@ -25,7 +25,7 @@ export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBef
 
   async function onProvider(provider: 'google' | 'github') {
     setError('')
-    onBeforeLeave?.()
+    await onBeforeLeave?.()
     const err = await signInWithProvider(provider)
     if (err) setError(err)
   }

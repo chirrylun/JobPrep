@@ -70,6 +70,8 @@ export default function TemplateWizard({
   const [d, setD] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // null = not moved yet: a template being edited opens on its last step, a new one on the first.
+  const [at, setIndex] = useState<number | null>(null)
   const set = <K extends keyof TemplateDraft>(k: K, v: TemplateDraft[K]) => setD((p) => ({ ...p, [k]: v }))
   const sections = d.blueprint.sections
   const setSection = (i: number, patch: Partial<Section>) =>
@@ -184,7 +186,7 @@ export default function TemplateWizard({
     },
   )
 
-  const [index, setIndex] = useState(id ? steps.length - 1 : 0)
+  const index = at ?? (id ? steps.length - 1 : 0)
   const focus = index >= BASE && index < moreIndex ? Math.floor((index - BASE) / 3) : -1
   const total = sections.reduce((n, s) => n + s.slots.reduce((m, x) => m + (x.count || 0), 0), 0)
 
