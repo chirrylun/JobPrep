@@ -65,6 +65,7 @@ async function rpc(name: string, args?: Record<string, unknown>) {
 
 export const addRole = (role: Role, answers: OnboardingAnswers) => rpc('add_role', { p_role: role, p_answers: answers })
 export const setActiveRole = (role: Role) => rpc('set_active_role', { p_role: role })
+export const updateSeekerAnswers = (answers: OnboardingAnswers) => rpc('update_seeker_answers', { p_answers: answers })
 export const setVisibility = (visible: boolean) => rpc('set_visibility', { p_visible: visible })
 
 export async function signOut() {

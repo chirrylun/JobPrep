@@ -5,19 +5,9 @@ import { Card, Kicker } from './Card'
 import CvSection from './CvSection'
 import PortfolioSection from './PortfolioSection'
 import RecruiterView from './RecruiterView'
+import ProfileDetails from './ProfileDetails'
 import StrengthCard from './StrengthCard'
 import VisibilitySwitch from './VisibilitySwitch'
-import { picked, text, words } from './facts'
-import { firstName } from '../onboarding/steps'
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs font-bold uppercase tracking-wide text-muted">{label}</dt>
-      <dd className="mt-0.5 text-base">{value || <span className="text-muted">Not added</span>}</dd>
-    </div>
-  )
-}
 
 /** The seeker's own page: what recruiters see, what to add, and the switch that controls it. */
 export default function ProfilePage() {
@@ -51,16 +41,7 @@ export default function ProfilePage() {
         </div>
         <div className="space-y-5 lg:sticky lg:top-24">
           <StrengthCard answers={row} userId={account.userId} showEditLink />
-          <Card title="From your answers when you signed up">
-            <dl className="space-y-3">
-              <Detail label="Name" value={firstName(a)} />
-              <Detail label="Job you want" value={text(a, 'role') || words(a, 'track')} />
-              <Detail label="Level" value={words(a, 'level')} />
-              <Detail label="Based in" value={text(a, 'place')} />
-              <Detail label="Skills" value={picked(a, 'skills').join(', ')} />
-              <Detail label="Link" value={text(a, 'link')} />
-            </dl>
-          </Card>
+          <ProfileDetails answers={a} />
         </div>
       </div>
     </div>
