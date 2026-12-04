@@ -14,7 +14,7 @@ export default function Overview() {
     <div className="fade-up space-y-8 sm:space-y-10">
       <div className="space-y-2">
         <h1 className="text-3xl leading-[1.1] sm:text-4xl">Overview</h1>
-        <p className="text-base text-muted sm:text-lg">How JobPrep is doing right now.</p>
+        <p className="text-base text-muted sm:text-lg">How JobsPrep is doing right now.</p>
       </div>
 
       <section aria-label="People" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

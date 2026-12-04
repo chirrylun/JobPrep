@@ -138,7 +138,7 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-20">
           <Reveal>
             <p className="inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent">
-              Practise. Find talent. Get hired.
+              Find talent. Practise. Get hired.
             </p>
           </Reveal>
           <Reveal delay={0.12}>
@@ -148,7 +148,7 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.26}>
           <p className="mt-7 max-w-2xl text-xl leading-relaxed text-muted">
-            JobPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
+            JobsPrep lets you practise with real interviews and take real technical tests. Companies see your scores and shortlist the best candidates.
           </p>
           </Reveal>
 
