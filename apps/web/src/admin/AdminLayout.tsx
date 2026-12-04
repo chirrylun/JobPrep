@@ -31,14 +31,14 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 pb-3 pt-5 sm:gap-4 sm:pt-6">
-          <Logo />
-          <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-paper">Admin</span>
-          <span className="ml-auto hidden text-sm text-muted sm:block">{gate.email}</span>
-          <button type="button" onClick={() => void logOut()} className="ml-auto text-sm font-semibold text-muted hover:text-ink sm:ml-0">Log out</button>
-        </div>
-        <nav aria-label="Admin" className="mx-auto max-w-6xl overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ul className="flex w-max gap-1.5">
+  <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 pb-5 pt-5 sm:gap-4 sm:pb-6 sm:pt-6">
+    <Logo />
+    <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-paper">Admin</span>
+    <span className="ml-auto hidden text-sm text-muted sm:block">{gate.email}</span>
+    <button type="button" onClick={() => void logOut()} className="ml-auto text-sm font-semibold text-muted hover:text-ink sm:ml-0">Log out</button>
+  </div>
+  <nav aria-label="Admin" className="mx-auto max-w-6xl overflow-x-auto px-5 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ul className="flex w-max gap-1.5">
             {NAV.map((n) => (
               <li key={n.to}>
                 <NavLink
