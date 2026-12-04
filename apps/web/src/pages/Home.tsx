@@ -16,7 +16,7 @@ const AUDIENCES = [
     to: '/start?path=prepare',
     tag: "I'm getting ready",
     title: 'Practise for an interview',
-    text: 'Try real interview questions and take tests. Learn what you missed. Get better each time. Share your own interview questions.',
+    text: 'Try real interview questions and tests from real recruiters. Learn what you missed. Get better each time. Share your own interview questions.',
     cta: 'Start practising',
   },
   {
@@ -147,12 +147,12 @@ export default function Home() {
       </Reveal>
       <Reveal delay={0.12}>
         <h1 className="mt-6 text-5xl sm:text-6xl lg:text-7xl">
-          Get ready for the job. Or hire the person for it.
+          Get ready for the job. Or hire the talent for it.
         </h1>
       </Reveal>
       <Reveal delay={0.26}>
         <p className="mt-7 max-w-xl text-xl leading-relaxed text-muted">
-          JobsPrep lets you practise real interviews and take tests from recruiters.
+          JobsPrep lets you practise real interviews and take tests posted by real recruiters.
           Companies see your scores and shortlist the best candidates.
         </p>
       </Reveal>
@@ -196,7 +196,7 @@ export default function Home() {
             <div>
               <h2 className="text-4xl sm:text-5xl">Real interviews, and a score you can trust.</h2>
               <p className="mt-6 text-lg leading-relaxed text-muted">
-                Youanswer real interview  questions and get a score. Recruiters see who did best, and you know exactly what to practise next.
+                You answer real interview  questions and get a score. Recruiters see who did best, and you see exactly what to practise next.
               </p>
               <ul className="mt-6 space-y-3 text-lg">
                 {[
