@@ -17,7 +17,7 @@ export type WizardStep = {
  * The preview on the side shows the thing being built as it grows.
  */
 export default function Wizard({
-  heading, steps, index, onIndex, preview, lastActions, error, onCancel,
+  heading, steps, index, onIndex, preview, lastActions, error, onCancel, quickSave,
 }: {
   heading: string
   steps: WizardStep[]
@@ -28,6 +28,8 @@ export default function Wizard({
   lastActions: ReactNode
   error?: string
   onCancel: () => void
+  /** When set, a save button is shown on every step so one change does not mean walking through the rest. */
+  quickSave?: { label: string; busy: boolean; onSave: () => void }
 }) {
   const step = steps[Math.min(index, steps.length - 1)]
   const last = index >= steps.length - 1
@@ -65,6 +67,7 @@ export default function Wizard({
           ) : (
             <Button type="submit" disabled={!step.canContinue}>{step.nextLabel ?? 'Continue'}</Button>
           )}
+          {quickSave && !last && <Button type="button" variant="ghost" disabled={quickSave.busy} onClick={quickSave.onSave}>{quickSave.busy ? 'Saving…' : quickSave.label}</Button>}
           {index > 0 ? (
             <Button type="button" variant="ghost" onClick={() => onIndex(index - 1)}>Back</Button>
           ) : (

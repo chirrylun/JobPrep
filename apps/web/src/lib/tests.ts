@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 
 export type AvailableTest = {
   id: string; name: string; description: string; mode: 'practice' | 'real'; track: string; level: string
-  duration_minutes: number | null; pass_mark: number; questions: number; ready: boolean; topics: string[]
+  duration_minutes: number | null; pass_mark: number; questions: number; ready: boolean; topics: string[]; difficulty: number | null
 }
 export type AttemptRow = {
   id: string; title: string; mode: 'practice' | 'real'; status: string; percent: number | null; passed: boolean | null

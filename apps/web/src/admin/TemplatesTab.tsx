@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card } from '../app/Card'
-import { QUESTIONS_KEY, TEMPLATES_KEY, blueprintOf, listQuestions, listTemplates } from '../lib/admin'
+import { QUESTIONS_KEY, TEMPLATES_KEY, TEMPLATE_DIFFICULTY_KEY, blueprintOf, fetchTemplateDifficulties, listQuestions, listTemplates } from '../lib/admin'
 import type { TemplateRow } from '../lib/admin'
 import { Pill } from './ui'
 import TemplateWizard from './TemplateWizard'
 import { emptyTemplate } from './templateDraft'
 import type { TemplateDraft } from './templateDraft'
 import TemplateFilters from '../components/TemplateFilters'
-import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import { DIFFICULTY_LABEL, NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 
 const topicsOf = (r: TemplateRow): string[] =>
@@ -24,8 +24,9 @@ const fromRow = (r: TemplateRow): TemplateDraft => ({
 export default function TemplatesTab() {
   const templates = useQuery({ queryKey: TEMPLATES_KEY, queryFn: listTemplates })
   const bank = useQuery({ queryKey: QUESTIONS_KEY, queryFn: listQuestions })
+  const levels = useQuery({ queryKey: [...TEMPLATE_DIFFICULTY_KEY, templates.dataUpdatedAt], queryFn: fetchTemplateDifficulties }).data
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
-  const rows = useMemo(() => (templates.data ?? []).map((r) => ({ r, track: r.track, level: r.level, topics: topicsOf(r) })), [templates.data])
+  const rows = useMemo(() => (templates.data ?? []).map((r) => ({ r, track: r.track, level: r.level, mode: r.mode, difficulty: levels?.[r.id] ?? null, topics: topicsOf(r) })), [templates.data, levels])
   const shown = filterTemplates(rows, filters)
   const [editing, setEditing] = useState<{ id: string | null; draft: TemplateDraft } | null>(null)
 
@@ -42,15 +43,17 @@ export default function TemplatesTab() {
       {templates.isLoading && <p className="text-muted">Loading…</p>}
       {templates.error && <p role="alert" className="font-semibold text-accent">Could not load templates.</p>}
       {templates.data?.length === 0 && <Card><p className="text-muted">No templates yet. A template is the recipe tests are generated from.</p></Card>}
-      {rows.length > 0 && <TemplateFilters items={rows} value={filters} onChange={setFilters} />}
+      {rows.length > 0 && <TemplateFilters items={rows} value={filters} onChange={setFilters} showMode />}
+      {rows.length > 0 && <p className="text-sm text-muted">{shown.length} of {rows.length} templates</p>}
       {rows.length > 0 && shown.length === 0 && <Card><p className="text-muted">No templates match those filters.</p></Card>}
       <ul className="space-y-3">
-        {shown.map(({ r }) => (
+        {shown.map(({ r, difficulty }) => (
           <li key={r.id}>
             <button type="button" onClick={() => setEditing({ id: r.id, draft: fromRow(r) })} className="block w-full rounded-3xl border border-line bg-white p-5 text-left transition hover:border-ink">
               <div className="flex flex-wrap items-center gap-2">
                 <Pill>{r.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{r.track}</Pill><Pill>{r.level}</Pill>
                 <Pill>{r.duration_minutes ? `${r.duration_minutes} min` : 'No timer'}</Pill>
+                {difficulty && <Pill>{DIFFICULTY_LABEL[difficulty]}</Pill>}
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>
               </div>
               <p className="mt-3 font-semibold">{r.name}</p>

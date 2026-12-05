@@ -266,6 +266,7 @@ export default function TemplateWizard({
       }
       error={error}
       onCancel={onDone}
+      quickSave={id ? { label: 'Save changes', busy, onSave: () => void saveAndClose() } : undefined}
       lastActions={
         <>
           <Button type="button" disabled={busy} onClick={() => void saveAndClose()}>{busy ? 'Saving…' : 'Save template'}</Button>

@@ -302,3 +302,11 @@ export async function fetchGuestActivity(id: string): Promise<GuestAttempt[]> {
   if (error) throw error
   return (data as { attempts: GuestAttempt[] }).attempts
 }
+
+export const TEMPLATE_DIFFICULTY_KEY = ['admin', 'template-difficulty'] as const
+/** Difficulty (1 easy to 3 hard) of every template, worked out from the questions it draws on. */
+export async function fetchTemplateDifficulties(): Promise<Record<string, number | null>> {
+  const { data, error } = await db().rpc('admin_template_difficulties')
+  if (error) throw error
+  return (data ?? {}) as Record<string, number | null>
+}
