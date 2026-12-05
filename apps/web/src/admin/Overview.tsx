@@ -30,6 +30,15 @@ export default function Overview() {
         <Stat label="Tests by recruiters" value={data.tests_created} />
         <Stat label="Published questions" value={data.questions} />
       </section>
+      <section aria-label="Tests taken" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Tests finished" value={data.member_tests + data.guest_tests} hint={`${data.member_tests} by members, ${data.guest_tests} by guests`} />
+        <Stat label="Guests" value={data.guests} hint={`${data.guests_7d} new this week`} />
+        <Stat label="Guest tests" value={data.guest_tests} hint={`${data.guest_tests_7d} finished this week`} />
+        <Link to="/admin/guests" className="rounded-3xl border border-line bg-white p-4 transition hover:bg-chip sm:p-5">
+          <p className="text-sm font-semibold text-muted">Guest details</p>
+          <p className="mt-2 text-lg font-extrabold leading-tight">See who took a test without an account</p>
+        </Link>
+      </section>
 
       <Conversion />
 
@@ -40,9 +49,11 @@ export default function Overview() {
           <ul className="divide-y divide-line">
             {data.recent.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
-                <Link to={`/admin/users/${e.user_id}`} className="font-semibold underline-offset-2 hover:underline">{e.email}</Link>
+                {e.guest
+                  ? <Link to="/admin/guests" className="font-semibold underline-offset-2 hover:underline">{e.email}</Link>
+                  : <Link to={`/admin/users/${e.user_id}`} className="font-semibold underline-offset-2 hover:underline">{e.email}</Link>}
                 <span className="text-muted">{describeEvent(e.kind, e.meta)}</span>
-                {e.role && <Pill>{ROLE_LABEL[e.role] ?? e.role}</Pill>}
+                {e.guest ? <Pill>Guest</Pill> : e.role && <Pill>{ROLE_LABEL[e.role] ?? e.role}</Pill>}
                 <span className="ml-auto text-sm text-muted">{timeAgo(e.created_at)}</span>
               </li>
             ))}

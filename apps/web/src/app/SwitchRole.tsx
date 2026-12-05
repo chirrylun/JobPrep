@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { RoleSchema } from '../../../../packages/shared/src/index'
 import Logo from '../components/Logo'
@@ -15,6 +15,13 @@ import { roleSteps } from './roleSteps'
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
 
+/** Where to go after switching. Only places inside the app are allowed. */
+function useNext() {
+  const [params] = useSearchParams()
+  const next = params.get('next') ?? ''
+  return /^\/app(\/[A-Za-z0-9/_-]*)?$/.test(next) ? next : '/app'
+}
+
 const INTRO: Record<Role, string> = {
   seeker: 'A few quick questions so we can set up your practice.',
   recruiter: 'A few quick questions so we can set up your hiring.',
@@ -23,6 +30,7 @@ const INTRO: Record<Role, string> = {
 /** Already set up: just switch to it. */
 function JustSwitch({ role }: { role: Role }) {
   const navigate = useNavigate()
+  const next = useNext()
   const queryClient = useQueryClient()
   const started = useRef(false)
   useEffect(() => {
@@ -31,9 +39,9 @@ function JustSwitch({ role }: { role: Role }) {
     void (async () => {
       await setActiveRole(role)
       await queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
-      navigate('/app', { replace: true })
+      navigate(next, { replace: true })
     })()
-  }, [role, navigate, queryClient])
+  }, [role, navigate, queryClient, next])
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-12">
       <p className="text-lg text-muted" role="status">Switching...</p>
@@ -43,6 +51,7 @@ function JustSwitch({ role }: { role: Role }) {
 
 function Flow({ role, account }: { role: Role; account: Account }) {
   const navigate = useNavigate()
+  const after = useNext()
   const queryClient = useQueryClient()
   const steps = roleSteps(role)
   const known = account.roles[account.active]?.answers ?? {}
@@ -105,7 +114,7 @@ function Flow({ role, account }: { role: Role; account: Account }) {
       return
     }
     await queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
-    navigate('/app', { replace: true })
+    navigate(after, { replace: true })
   }
 
   return (

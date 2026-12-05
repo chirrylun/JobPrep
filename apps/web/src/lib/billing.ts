@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { BillingRole, Interval, PrepaidMonths } from '../../../../packages/shared/src/index'
+import type { BillingRole, Currency, Interval, PrepaidMonths } from '../../../../packages/shared/src/index'
 import { supabase } from './supabase'
 
 export type BillingRow = {
@@ -7,7 +7,7 @@ export type BillingRow = {
   source: 'trial' | 'card' | 'prepaid'
   status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired'
   billing_interval: Interval | null
-  currency: 'USD' | 'NGN' | null
+  currency: Currency | null
   trial_ends_at: string | null
   current_period_end: string | null
   cancel_at_period_end: boolean
@@ -65,6 +65,7 @@ async function call(path: string, body: unknown): Promise<{ ok: boolean; data: R
 export type CheckoutChoice =
   | { method: 'card'; role: BillingRole; interval: Interval }
   | { method: 'naira'; role: BillingRole; months: PrepaidMonths }
+  | { method: 'prepaid'; role: BillingRole; months: PrepaidMonths; currency: Currency }
 
 /** Returns the payment page address, or an error message. */
 export async function startCheckout(choice: CheckoutChoice): Promise<{ url?: string; error?: string }> {

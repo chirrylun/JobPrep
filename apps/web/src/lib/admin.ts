@@ -210,10 +210,11 @@ export type AdminOverview = {
   users: number; new_7d: number; active_7d: number
   seekers: number; recruiters: number; both: number; visible: number
   cvs: number; portfolio_items: number; tests_created: number; questions: number
+  guests: number; guest_tests: number; guests_7d: number; guest_tests_7d: number; member_tests: number
   recent: ActivityRow[]
 }
 export type ActivityRow = {
-  id: number; user_id: string; email?: string; role: string | null; kind: string
+  id: number; user_id: string; email?: string; guest?: boolean; role: string | null; kind: string
   meta: Record<string, unknown>; created_at: string
 }
 export type AdminUserRow = {
@@ -290,4 +291,14 @@ export async function cleanupGuests(): Promise<number> {
   const { data, error } = await db().rpc('admin_cleanup_guests')
   if (error) throw error
   return data as number
+}
+
+export type GuestAttempt = {
+  id: string; title: string; mode: 'practice' | 'real'; status: string; percent: number | null; passed: boolean | null
+  started_at: string; submitted_at: string | null; sent_by: string | null
+}
+export async function fetchGuestActivity(id: string): Promise<GuestAttempt[]> {
+  const { data, error } = await db().rpc('admin_guest_activity', { p_guest: id })
+  if (error) throw error
+  return (data as { attempts: GuestAttempt[] }).attempts
 }

@@ -7,6 +7,7 @@ import GithubImport from './GithubImport'
 import PortfolioSection from './PortfolioSection'
 import RecruiterView from './RecruiterView'
 import ProfileDetails from './ProfileDetails'
+import RecruiterProfile from './RecruiterProfile'
 import StrengthCard from './StrengthCard'
 import VisibilitySwitch from './VisibilitySwitch'
 
@@ -20,6 +21,7 @@ export default function ProfilePage() {
   }, [hash])
 
   if (!account) return null
+  if (account.active === 'recruiter') return <RecruiterProfile account={account} />
   const row = account.roles.seeker
   if (!row) return <Navigate to="/app" replace />
   const a = row.answers

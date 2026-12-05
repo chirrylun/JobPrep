@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { PLANS, TRIAL_DAYS, formatNgn } from '../../../../packages/shared/src/index'
-import type { BillingRole } from '../../../../packages/shared/src/index'
+import { CURRENCIES, PLANS, TRIAL_DAYS, formatPrice, prepaidPrice } from '../../../../packages/shared/src/index'
+import type { BillingRole, Currency } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { BILLING_KEY, confirmPayment, startCheckout, startFreeTrial, useBilling, useBillingConfig } from '../lib/billing'
@@ -30,6 +30,20 @@ function standing(row: BillingRow | undefined, name: string): string {
     : `Renews on ${date(row.current_period_end)}.`
 }
 
+const CURRENCY_NAME: Record<Currency, string> = { NGN: 'Naira', USD: 'US dollars', GBP: 'Pounds' }
+
+/** A first guess from where the browser says it is. They can change it. */
+function guessCurrency(): Currency {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+    if (zone === 'Africa/Lagos') return 'NGN'
+    if (zone === 'Europe/London' || zone === 'Europe/Belfast') return 'GBP'
+    return 'USD'
+  } catch {
+    return 'NGN'
+  }
+}
+
 export default function BillingPage() {
   const account = useAccount()
   const role: BillingRole = account?.active ?? 'seeker'
@@ -45,6 +59,14 @@ export default function BillingPage() {
   const trialAvailable = role === 'seeker' && !row
   const cardPlan = row?.source === 'card' && live
 
+  const [currency, setCurrency] = useState<Currency>(() => {
+    try {
+      const saved = localStorage.getItem('jp-currency')
+      return CURRENCIES.find((c) => c === saved) ?? guessCurrency()
+    } catch {
+      return guessCurrency()
+    }
+  })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -80,7 +102,7 @@ export default function BillingPage() {
 
   async function pay() {
     setBusy(true); setMessage('')
-    const r = await startCheckout({ method: 'naira', role, months: 1 })
+    const r = await startCheckout(currency === 'NGN' ? { method: 'naira', role, months: 1 } : { method: 'prepaid', role, months: 1, currency })
     if (r.url) { window.location.assign(r.url); return }
     setMessage(r.error ?? 'We could not start the payment.'); setBusy(false)
   }
@@ -93,7 +115,12 @@ export default function BillingPage() {
     setBusy(false)
   }
 
-  const price = formatNgn(plan.ngn[1])
+  function pickCurrency(c: Currency) {
+    setCurrency(c)
+    try { localStorage.setItem('jp-currency', c) } catch { /* private window */ }
+  }
+
+  const price = formatPrice(currency, prepaidPrice(role, currency, 1))
   const payLabel = !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
 
   return (
@@ -102,6 +129,21 @@ export default function BillingPage() {
         <h1 className="text-4xl leading-tight sm:text-5xl">Plans &amp; billing</h1>
         <p className="mt-3 text-lg text-muted">{standing(row, plan.name)}</p>
       </header>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3" role="group" aria-label="Currency">
+        <span className="text-sm font-semibold text-muted">Pay in</span>
+        {CURRENCIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={c === currency}
+            onClick={() => pickCurrency(c)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${c === currency ? 'bg-ink text-paper' : 'bg-chip text-ink hover:bg-chip-active'}`}
+          >
+            {CURRENCY_NAME[c]}
+          </button>
+        ))}
+      </div>
 
       {message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">{message}</p>}
       {cancelled && !message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">No problem. You were not charged.</p>}
@@ -113,7 +155,7 @@ export default function BillingPage() {
             <h2 className="text-xl font-extrabold">Free</h2>
             {!live && <span className="rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">Your plan</span>}
           </div>
-          <p className="mt-5 flex items-baseline gap-1.5"><span className="text-5xl font-extrabold tracking-tight">{formatNgn(0)}</span></p>
+          <p className="mt-5 flex items-baseline gap-1.5"><span className="text-5xl font-extrabold tracking-tight">{formatPrice(currency, 0)}</span></p>
           <p className="mt-1 text-sm text-muted">Always free</p>
           <div className="my-6 h-px bg-line" />
           <ul className="flex-1 space-y-3.5">
@@ -166,7 +208,7 @@ export default function BillingPage() {
       </div>
 
       <p className="mt-8 text-sm text-muted">
-        Prices are in naira. Need a receipt, a refund or help with a payment? Email support and we will sort it out.
+        Prices are shown in {CURRENCY_NAME[currency].toLowerCase()}. Need a receipt, a refund or help with a payment? Email support and we will sort it out.
       </p>
     </div>
   )
