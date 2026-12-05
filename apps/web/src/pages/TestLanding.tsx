@@ -92,7 +92,7 @@ export default function TestLanding() {
                 <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.max_attempts > 1 ? `${t.max_attempts} attempts allowed (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'One attempt.'} Pass mark {t.pass_mark}%</li>
               </ul>
               <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
-                Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score.
+                Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score. Copying the questions is switched off during the test.
               </p>
               {!member && (
                 <p className="mt-3 max-w-xl px-1 text-sm text-muted">

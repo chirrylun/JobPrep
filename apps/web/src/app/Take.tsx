@@ -35,7 +35,7 @@ function Question({ item, answer, onChange, disabled }: { item: TakeItem; answer
         </fieldset>
       ) : (
         <textarea rows={9} maxLength={8000} disabled={disabled} aria-label="Your answer" value={answer.text ?? ''} onChange={(e) => onChange({ text: e.target.value })}
-          className="mt-5 w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink" placeholder="Write your answer here" />
+          className="mt-5 w-full select-text rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink" placeholder="Write your answer here" />
       )}
     </div>
   )
@@ -104,6 +104,20 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
     return () => { window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onHide); document.removeEventListener('paste', onPaste) }
   }, [real, id, result])
 
+  // While a test is open, the questions cannot be copied, selected, dragged or printed.
+  // Typing in your own answer box still works. This stops casual copying, not screenshots.
+  useEffect(() => {
+    if (result) return
+    const inAnswerBox = (t: EventTarget | null) => t instanceof HTMLElement && t.tagName === 'TEXTAREA'
+    const stop = (e: Event) => {
+      if (inAnswerBox(e.target)) return
+      e.preventDefault()
+    }
+    const events = ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'] as const
+    events.forEach((n) => document.addEventListener(n, stop))
+    return () => events.forEach((n) => document.removeEventListener(n, stop))
+  }, [result])
+
   if (result) return <ResultView result={result} />
 
   const item = attempt.items[index]
@@ -125,7 +139,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
 
   const last = index === attempt.items.length - 1
   return (
-    <div className="mx-auto max-w-2xl fade-up">
+    <div className="mx-auto max-w-2xl select-none fade-up print:hidden">
       <div className="flex items-center justify-between gap-4">
         <div><Kicker>{attempt.title}</Kicker><p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">Question {index + 1} of {attempt.items.length}{attempt.items[index]?.difficulty ? <Stars level={attempt.items[index].difficulty ?? 2} /> : null}</p></div>
         {left !== null && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{mmss(left)}</p>}
@@ -133,7 +147,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
       <div className="mt-3 h-1.5 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={attempt.items.length} aria-valuenow={index + 1}>
         <div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${((index + 1) / attempt.items.length) * 100}%` }} />
       </div>
-      {real && <p className="mt-4 text-sm text-muted">Leaving this tab and pasting text are recorded.</p>}
+      {real && <p className="mt-4 text-sm text-muted">Leaving this tab and pasting text are recorded. Copying the questions is switched off.</p>}
       {item.section_title && <p className="mt-6 text-xs font-bold uppercase tracking-wide text-muted">{item.section_title}</p>}
       <div className="mt-3"><Question key={item.position} item={item} answer={answers[String(item.position)] ?? {}} onChange={change} disabled={busy} /></div>
       {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
