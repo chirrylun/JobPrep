@@ -3,11 +3,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { Card } from '../app/Card'
-import { CONVERSION_KEY, GUESTS_KEY, USER_PAGE, cleanupGuests, fetchGuests } from '../lib/admin'
+import { CONVERSION_KEY, GUESTS_KEY, USER_PAGE, cleanupGuests, fetchGuestActivity, fetchGuests } from '../lib/admin'
 import { Pill } from './ui'
 import Conversion from './Conversion'
 import { input } from './consts'
-import { timeAgo } from './format'
+import { fmtDate, timeAgo } from './format'
+
+function GuestHistory({ id }: { id: string }) {
+  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'guest-activity', id], queryFn: () => fetchGuestActivity(id) })
+  if (isLoading) return <p className="mt-3 text-sm text-muted">Loading…</p>
+  if (error) return <p role="alert" className="mt-3 text-sm font-semibold text-accent">Could not load their tests.</p>
+  if (!data?.length) return <p className="mt-3 text-sm text-muted">No tests listed here. If they signed up, their results moved to their account.</p>
+  return (
+    <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+      {data.map((a) => (
+        <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
+          <span className="font-semibold">{a.title}</span>
+          <Pill>{a.mode === 'real' ? 'Recruiter test' : 'Practise'}</Pill>
+          {a.sent_by && <span className="text-muted">from {a.sent_by}</span>}
+          <span className="ml-auto text-muted">
+            {a.status === 'in_progress' ? 'In progress' : a.percent === null ? 'Marking' : `${a.percent}%${a.passed ? ' · passed' : ''}`} · {fmtDate(a.submitted_at ?? a.started_at)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 const STATES: [string, string][] = [['all', 'Everyone'], ['open', 'Not signed up'], ['free', 'On free'], ['paid', 'Paying']]
 
@@ -17,6 +38,7 @@ export default function GuestsPage() {
   const [search, setSearch] = useState('')
   const [state, setState] = useState('all')
   const [page, setPage] = useState(0)
+  const [open, setOpen] = useState<string | null>(null)
   const { data, isLoading, error, isFetching } = useQuery({
     queryKey: [...GUESTS_KEY, search, state, page],
     queryFn: () => fetchGuests(search, state, page),
@@ -70,6 +92,9 @@ export default function GuestsPage() {
               {g.tests} test{g.tests === 1 ? '' : 's'} finished{g.best_percent !== null ? ` · best ${g.best_percent}%` : ''}{g.last_test ? ` · latest “${g.last_test}”` : ''}
               {g.account_id && <> · now <Link to={`/admin/users/${g.account_id}`} className="underline">{g.account_email ?? 'an account'}</Link></>}
             </p>
+            <button type="button" aria-expanded={open === g.guest_id} onClick={() => setOpen(open === g.guest_id ? null : g.guest_id)}
+              className="mt-2 text-sm font-semibold underline underline-offset-2">{open === g.guest_id ? 'Hide their tests' : 'Show their tests'}</button>
+            {open === g.guest_id && <GuestHistory id={g.guest_id} />}
           </li>
         ))}
       </ul>
