@@ -15,6 +15,11 @@ export const PrepaidMonthsSchema = z.union([z.literal(1), z.literal(3), z.litera
 export type PrepaidMonths = z.infer<typeof PrepaidMonthsSchema>
 export const PREPAID_MONTHS: PrepaidMonths[] = [1, 3, 12]
 
+/** Currencies a one-off plan can be paid in. */
+export const CurrencySchema = z.enum(['NGN', 'USD', 'GBP'])
+export type Currency = z.infer<typeof CurrencySchema>
+export const CURRENCIES: Currency[] = ['NGN', 'USD', 'GBP']
+
 export type PlanInfo = {
   /** Name of the paid plan */
   name: string
@@ -27,6 +32,9 @@ export type PlanInfo = {
    * Seeker: still placeholders, worked out at roughly 1,500 naira to the dollar.
    */
   ngn: Record<PrepaidMonths, number>
+  /** One-off prices in dollars and pounds for 1, 3 and 12 months. Priced here, like naira. */
+  usdOnce: Record<PrepaidMonths, number>
+  gbpOnce: Record<PrepaidMonths, number>
   free: string[]
   paid: string[]
 }
@@ -36,6 +44,8 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     name: 'Plus',
     usd: { month: '7.00', year: '59.00' },
     ngn: { 1: 10_500, 3: 28_000, 12: 88_000 },
+    usdOnce: { 1: 7, 3: 19, 12: 59 },
+    gbpOnce: { 1: 6, 3: 16, 12: 48 },
     free: [
       'Your starting test, score and top 3 things to fix',
       'Your profile, CV scan and visibility to recruiters',
@@ -54,6 +64,8 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     name: 'Pro',
     usd: { month: '20.00', year: '180.00' },
     ngn: { 1: 120_000, 3: 320_000, 12: 1_080_000 },
+    usdOnce: { 1: 20, 3: 54, 12: 180 },
+    gbpOnce: { 1: 16, 3: 43, 12: 144 },
     free: [
       '1 test, with the first 5 results from your own link',
       'Full scores, ranking and contact for the people who take it',
@@ -82,3 +94,15 @@ export function prepaidSavingPercent(role: BillingRole, months: PrepaidMonths): 
 
 export const formatUsd = (v: string) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: Number(v) % 1 ? 2 : 0 })}`
 export const formatNgn = (n: number) => `₦${n.toLocaleString('en-NG')}`
+
+export const formatGbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: n % 1 ? 2 : 0 })}`
+
+/** The price of a one-off plan in a currency, as a number. */
+export function prepaidPrice(role: BillingRole, currency: Currency, months: PrepaidMonths): number {
+  const p = PLANS[role]
+  return currency === 'NGN' ? p.ngn[months] : currency === 'USD' ? p.usdOnce[months] : p.gbpOnce[months]
+}
+
+export function formatPrice(currency: Currency, n: number): string {
+  return currency === 'NGN' ? formatNgn(n) : currency === 'USD' ? formatUsd(String(n)) : formatGbp(n)
+}

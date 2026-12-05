@@ -9,7 +9,7 @@ Payments are **off** until `BILLING_ENABLED=true`. The 14-day no-card trial for 
 3. Naira payment methods switched on for your account: **NGN card** and **NGN bank transfer**. Naira checkouts only offer these two, and Bachs never adds a method your account does not already have.
 4. A **webhook endpoint** (steps below) and its **signing secret**.
 
-Naira plans need no products in Bachs. The price is taken from `packages/shared/src/billing.ts` when the checkout is created, so that file is the only place a naira price lives.
+Naira, dollar and pound plans need no products in Bachs. The price is taken from `packages/shared/src/billing.ts` when the checkout is created, so that file is the only place a naira price lives.
 
 ## Environment variables
 
@@ -27,7 +27,7 @@ Already needed by the API: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_OR
 
 Web app: `VITE_API_URL` must point at the API (the billing page calls it).
 
-Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_NGN_<1|3|12>`, for example `BACHS_PRODUCT_RECRUITER_NGN_1`. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
+Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_<NGN|USD|GBP>_<1|3|12>`, for example `BACHS_PRODUCT_RECRUITER_NGN_1`. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
 
 ## Webhook
 

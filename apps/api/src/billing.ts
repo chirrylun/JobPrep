@@ -2,8 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { BillingRoleSchema, IntervalSchema, PLANS, PrepaidMonthsSchema } from '@jobprep/shared'
-import type { BillingRole, Interval, PrepaidMonths } from '@jobprep/shared'
+import { BillingRoleSchema, CurrencySchema, IntervalSchema, PLANS, PrepaidMonthsSchema, prepaidPrice } from '@jobprep/shared'
+import type { BillingRole, Currency, Interval, PrepaidMonths } from '@jobprep/shared'
 
 /**
  * Billing with Bachs. See docs/billing-setup.md for the settings to add.
@@ -17,7 +17,12 @@ import type { BillingRole, Interval, PrepaidMonths } from '@jobprep/shared'
 const BodySchema = z.discriminatedUnion('method', [
   z.object({ method: z.literal('card'), role: BillingRoleSchema, interval: IntervalSchema }),
   z.object({ method: z.literal('naira'), role: BillingRoleSchema, months: PrepaidMonthsSchema }),
+  z.object({ method: z.literal('prepaid'), role: BillingRoleSchema, months: PrepaidMonthsSchema, currency: CurrencySchema }),
 ])
+
+/** Which Bachs payment methods to offer for a currency. */
+const methodsFor = (currency: Currency, recurring: boolean) =>
+  currency === 'NGN' ? ['NGN_CARD', 'NGN_BANK_TRANSFER'] : recurring ? ['USD_CARD'] : [`${currency}_CARD`]
 
 const env = (k: string) => process.env[k]?.trim() || ''
 const baseUrl = () => (env('BACHS_BASE_URL') || 'https://sandbox-api.bachs.io').replace(/\/$/, '')
@@ -116,8 +121,13 @@ async function settleCheckout(supabase: SupabaseClient, checkoutId: string, log?
   const charge = chk.charge
   if (!['succeeded', 'accepted', 'overpaid'].includes(charge?.status)) return { state: 'pending', user }
 
-  const months = Number(String(chk.metadata?.plan ?? '').split(':')[1])
+  // plan looks like naira:1, naira:1:NGN or prepaid:3:USD (older checkouts have no currency, which means naira).
+  const [, monthsText, currencyText] = String(chk.metadata?.plan ?? '').split(':')
+  const months = Number(monthsText)
   if (!PrepaidMonthsSchema.safeParse(months).success) return { state: 'unknown', user }
+  const parsedCurrency = CurrencySchema.safeParse(currencyText ?? 'NGN')
+  if (!parsedCurrency.success) return { state: 'unknown', user }
+  const currency: Currency = parsedCurrency.data
 
   // We only switch a plan on for the money it costs. The price we meant is in metadata (set when we made the
   // checkout), so a Bachs product with the wrong naira price cannot hand out a plan for less.
@@ -125,14 +135,14 @@ async function settleCheckout(supabase: SupabaseClient, checkoutId: string, log?
   if (charge.status !== 'accepted') {
     const wanted = Number(chk.metadata?.amount)
     const paid = Number(charge.amount_paid ?? charge.amount)
-    if (charge.currency !== 'NGN' || !Number.isFinite(wanted) || !Number.isFinite(paid) || paid < wanted) {
+    if (charge.currency !== currency || !Number.isFinite(wanted) || !Number.isFinite(paid) || paid < wanted) {
       log?.warn({ checkoutId, currency: charge.currency, wanted: chk.metadata?.amount, paid: charge.amount_paid ?? charge.amount }, 'billing: payment does not match the plan price, not granting')
       return { state: 'unknown', user }
     }
   }
 
   const { error } = await supabase.rpc('grant_prepaid', {
-    p_user: user, p_role: role, p_months: months, p_checkout: checkoutId, p_customer: chk.customer?.id ?? null,
+    p_user: user, p_role: role, p_months: months, p_checkout: checkoutId, p_customer: chk.customer?.id ?? null, p_currency: currency,
   })
   return { state: error ? 'retry' : 'paid', user }
 }
@@ -214,13 +224,15 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       plan = `card:${interval}`
       amount = PLANS[role].usd[interval]
     } else {
+      // One-off plan in naira, dollars or pounds. Priced right here from the shared price list.
       const months: PrepaidMonths = body.data.months
-      amount = PLANS[role].ngn[months].toFixed(2)
-      const product = productId(role, `NGN_${months}`)
+      const currency: Currency = body.data.method === 'prepaid' ? body.data.currency : 'NGN'
+      amount = prepaidPrice(role, currency, months).toFixed(2)
+      const product = productId(role, `${currency}_${months}`)
       items = product
-        ? { product_cart: [{ product_id: product, quantity: 1 }], billing_currency: 'NGN' }
-        : { pricing: { currency: 'NGN', amount, price_type: 'fixed' } }
-      plan = `naira:${months}`
+        ? { product_cart: [{ product_id: product, quantity: 1 }], billing_currency: currency }
+        : { pricing: { currency, amount, price_type: 'fixed' } }
+      plan = `${currency === 'NGN' ? 'naira' : 'prepaid'}:${months}:${currency}`
     }
 
     // Reuse their Bachs customer if we have one, so repeat buyers are not created twice.
@@ -232,8 +244,8 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
     const made = await bachs('POST', '/v1/checkout-sessions', {
       ...items,
       customer: customerId ? { customer_id: customerId } : { email: user.email },
-      // Cards only can renew (USD). Naira is one-off by card or bank transfer.
-      payment_method_types: body.data.method === 'card' ? ['USD_CARD'] : ['NGN_CARD', 'NGN_BANK_TRANSFER'],
+      // Only the USD card plan renews. One-off plans are paid by card (or bank transfer, in naira).
+      payment_method_types: methodsFor(body.data.method === 'card' ? 'USD' : body.data.method === 'prepaid' ? body.data.currency : 'NGN', body.data.method === 'card'),
       // Bachs adds ?checkout_id=... itself, so keep this URL free of a query string.
       success_url: `${app_url}/app/billing`,
       cancel_url: `${app_url}/app/billing?checkout=cancelled`,
