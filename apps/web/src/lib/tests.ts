@@ -168,3 +168,4 @@ export const updateTestSettings = (id: string, title: string, duration: number |
 export const removeTestItem = (item: string) => rpc<void>('remove_test_item', { p_item: item })
 export const replaceTestItem = (item: string, custom: CustomQuestion | null = null) => rpc<void>('replace_test_item', { p_item: item, p_custom: custom })
 export const addTestItem = (test: string, custom: CustomQuestion | null = null) => rpc<void>('add_test_item', { p_test: test, p_custom: custom })
+export const deleteRecruiterTest = (test: string) => rpc<void>('delete_recruiter_test', { p_test: test })

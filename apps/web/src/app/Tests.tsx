@@ -11,7 +11,7 @@ import TemplateFilters from '../components/TemplateFilters'
 import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
-  finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
+  finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 
@@ -344,6 +344,14 @@ function RecruiterTests() {
   const use = useUseTemplate()
   const ours = (templates.data ?? []).filter((t) => t.mode === 'real' && t.ready)
   const [copied, setCopied] = useState('')
+  const queryClient = useQueryClient()
+  const [delError, setDelError] = useState('')
+  async function remove(t: { id: string; title: string; taken: number }) {
+    const warn = t.taken > 0 ? ` ${t.taken} candidate${t.taken === 1 ? '' : 's'} already took it and their results here will be lost.` : ''
+    if (!window.confirm(`Delete "${t.title}"? The link will stop working.${warn}`)) return
+    setDelError('')
+    try { await deleteRecruiterTest(t.id); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }) } catch { setDelError('Could not delete that test. Try again.') }
+  }
   async function copy(slug: string) { await navigator.clipboard?.writeText(linkFor(slug)).catch(() => undefined); setCopied(slug); setTimeout(() => setCopied(''), 1800) }
   return (
     <div className="space-y-6 fade-up">
@@ -351,6 +359,7 @@ function RecruiterTests() {
         <Head kicker="Tests" title="Your tests" text="Send the link to candidates. Their scores show up here." />
         <Link to="/app/tests/new" className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Create a test</Link>
       </div>
+      {delError && <p role="alert" className="font-semibold text-accent">{delError}</p>}
       {isLoading && <p className="text-muted">Loading…</p>}
       {data?.length === 0 && (
         <Card>
@@ -368,6 +377,7 @@ function RecruiterTests() {
             </Link>
             <Link to={`/app/tests/${t.id}/edit`} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:border-ink">Edit</Link>
             <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
+            <button type="button" onClick={() => void remove(t)} className="px-2 font-semibold text-muted hover:text-accent">Delete</button>
           </li>
         ))}
       </ul>
@@ -382,8 +392,15 @@ function RecruiterTests() {
             <Link to="/app/tests/pick" className="font-semibold underline">Browse all {ours.length} and filter</Link>
           </div>
           <TemplateError error={use.error} />
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
+            <li className="flex">
+              <Link to="/app/tests/pick" className="flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-ink p-6 text-center transition hover:bg-chip">
+                <span className="text-xl font-extrabold">View more</span>
+                <span className="mt-1 text-sm text-muted">{ours.length > 3 ? `${ours.length - 3} more tests` : 'Filter by role, level and skill'}</span>
+                <span aria-hidden className="mt-3 text-2xl">→</span>
+              </Link>
+            </li>
           </ul>
         </section>
       )}
