@@ -31,15 +31,15 @@ const AUDIENCES = [
 const STEPS = [
   {
     who: 'If you are hiring for a role',
-    items: ['Pick or send a test for the job', 'People take it', 'Shortlist the best candidates'],
+    items: ['Pick a template or create your test for the job', 'People take it', 'You shortlist only the best candidates'],
   },
   {
     who: 'If you are getting ready for a role',
-    items: ['Tell us the job you want', 'Practise questions and take tests', 'See what to fix, then try again'],
+    items: ['Tell us the job you want', 'Practise questions and take practise tests for it', 'Take real tests from recruiters when they post'],
   },
   {
     who: 'If you want to be seen for a role',
-    items: ['Take real tests for your role', 'Choose to share your score', 'Recruiters see you and get in touch'],
+    items: ['Take real tests for your role', 'Choose to share your score', 'Recruiters see you and reach out'],
   },
 ]
 
