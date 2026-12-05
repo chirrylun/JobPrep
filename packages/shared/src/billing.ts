@@ -21,9 +21,10 @@ export type PlanInfo = {
   /** US dollars, as decimal strings */
   usd: Record<Interval, string>
   /**
-   * Naira prices for 1, 3 and 12 months.
-   * PLACEHOLDERS, worked out at roughly 1,500 naira to the dollar. Set the real prices here AND as the NGN price
-   * on the matching Bachs products, so the page and the checkout always show the same amount.
+   * Naira prices for 1, 3 and 12 months. Naira checkouts are priced from these numbers directly, so this is the
+   * only place a naira price lives (nothing to keep in step on the Bachs side unless you set a product id).
+   * Recruiter: N120,000 a month; 3 and 12 months keep the earlier discounts (about 11% and 25% off).
+   * Seeker: still placeholders, worked out at roughly 1,500 naira to the dollar.
    */
   ngn: Record<PrepaidMonths, number>
   free: string[]
@@ -52,7 +53,7 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
   recruiter: {
     name: 'Pro',
     usd: { month: '20.00', year: '180.00' },
-    ngn: { 1: 30_000, 3: 80_000, 12: 270_000 },
+    ngn: { 1: 120_000, 3: 320_000, 12: 1_080_000 },
     free: [
       '1 test, with the first 5 results from your own link',
       'Full scores, ranking and contact for the people who take it',
@@ -61,8 +62,8 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     paid: [
       'Unlimited tests and candidates',
       'Full CV, work history and projects in Discover',
-      'Compare candidates side by side',
-      'Shortlists with notes, and export',
+      'Compare candidates side by side (coming soon)',
+      'Shortlists with notes, and export (coming soon)',
     ],
   },
 }

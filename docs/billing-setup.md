@@ -1,44 +1,78 @@
 # Billing setup (Bachs)
 
-Payments are **off** until `BILLING_ENABLED=true`. The 14-day no-card trial works without Bachs.
+Payments are **off** until `BILLING_ENABLED=true`. The 14-day no-card trial for job seekers works without Bachs.
 
-## API environment variables (Render or wherever the API runs)
+## What you need from Bachs
+
+1. A Bachs account. Test everything in the **sandbox** first (simulated money), then swap the key and URL to go live.
+2. In the Developer Portal, an **API key** with the `payments:write` and `customers:write` permissions (write includes read, which is what looking up a checkout needs). Sandbox keys start `sk_sandbox_`, live keys `sk_live_`.
+3. Naira payment methods switched on for your account: **NGN card** and **NGN bank transfer**. Naira checkouts only offer these two, and Bachs never adds a method your account does not already have.
+4. A **webhook endpoint** (steps below) and its **signing secret**.
+
+Naira plans need no products in Bachs. The price is taken from `packages/shared/src/billing.ts` when the checkout is created, so that file is the only place a naira price lives.
+
+## Environment variables
+
+API (Render or wherever it runs):
 
 | Variable | Value |
 | - | - |
 | `BILLING_ENABLED` | `true` |
 | `BACHS_SECRET_KEY` | `sk_sandbox_...` first, `sk_live_...` to go live |
+| `BACHS_WEBHOOK_SECRET` | the signing secret from the webhook endpoint |
 | `BACHS_BASE_URL` | `https://sandbox-api.bachs.io` (default) or `https://api.bachs.io` |
-| `APP_URL` | public https address of the web app, e.g. `https://jobprep.example.com` |
-| `BACHS_PRODUCT_<ROLE>_<PART>` | product ids, see below |
+| `APP_URL` | public https address of the web app, e.g. `https://jobprep.example.com` (no trailing path) |
 
-## Products to create in Bachs
+Already needed by the API: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` (include the web app address).
 
-Create each in USD, then add an NGN price under currency options. Prices must match `packages/shared/src/billing.ts`.
+Web app: `VITE_API_URL` must point at the API (the billing page calls it).
 
-Card (recurring, USD only):
-- `SEEKER_MONTH` $7 monthly, **14-day trial**; `SEEKER_YEAR` $59 yearly, 14-day trial
-- `SEEKER_MONTH_NOTRIAL`, `SEEKER_YEAR_NOTRIAL`: same prices, no trial (for people who already used theirs)
-- `RECRUITER_MONTH` $20 monthly; `RECRUITER_YEAR` $180 yearly (no trial)
-
-Naira (one-off, not recurring): `SEEKER_NGN_1`, `_3`, `_12` and `RECRUITER_NGN_1`, `_3`, `_12`, each with the NGN price from `billing.ts`.
-
-Example variable: `BACHS_PRODUCT_SEEKER_NGN_3=prod_...`.
-
-## Ask Bachs support first
-Subscriptions and trials are Limited Access. Without them, card checkouts fail with `SUBSCRIPTIONS_NOT_ENABLED` and the seeker products fail with `TRIALS_NOT_ENABLED`. Email support@bachs.io to switch both on. Recurring products must be priced in USD (`NGN_SUBSCRIPTIONS_NOT_AVAILABLE`) and your account must hold USD (`BASE_CURRENCY_NOT_HELD_BY_ORG`). `APP_URL` must be public https, so localhost will not work for success and cancel redirects.
+Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_NGN_<1|3|12>`, for example `BACHS_PRODUCT_RECRUITER_NGN_1`. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
 
 ## Webhook
 
-Add `https://<your-api>/billing/webhook` in Bachs and tick `checkout.completed`, `collection.succeeded`, `customer.subscription.created`, `invoice.paid`. The endpoint never trusts the body. It picks out the checkout or subscription id and asks Bachs for the real state.
+In the Bachs Developer Portal, add the endpoint `https://<your-api>/billing/webhook` and tick: `checkout.completed`, `collection.succeeded`. (For card plans also tick `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.) Copy its signing secret into `BACHS_WEBHOOK_SECRET`.
+
+- Every delivery is checked against the `X-Bachs-Signature-V2` header on the raw body (5 minute window). A bad signature gets a 400.
+- The body is still never trusted. The endpoint picks out the checkout or subscription id and asks Bachs for the real state.
+- If Bachs cannot be reached, or the database write fails, the endpoint answers 503 so Bachs sends the event again (up to 5 tries over about 80 minutes). Duplicates are ignored.
+- Rotating the secret: Bachs signs with both for 24 hours, and this endpoint accepts either, so update `BACHS_WEBHOOK_SECRET` any time in that window.
 
 ## How a plan gets switched on
-1. `/billing/checkout` creates a Bachs checkout carrying `user_id`, `role`, `plan` in metadata.
-2. After paying, Bachs sends the person to `/app/billing?checkout_id=...`. The page calls `/billing/confirm`, which fetches the checkout from Bachs and records it (`grant_prepaid` for naira, `sync_card_subscription` for cards). The webhook does the same, so renewals and failures are picked up too.
+1. `/billing/checkout` creates a Bachs checkout with `user_id`, `role`, `plan` and `amount` in its metadata.
+2. After paying, Bachs sends the person to `/app/billing?checkout_id=...`. The page calls `/billing/confirm`, which fetches the checkout from Bachs and records it (`grant_prepaid` for naira, `sync_card_subscription` for cards).
+3. The webhook does the same, so a person who pays by bank transfer and closes the tab still gets their plan.
+4. A naira plan is only granted if the money received is at least the `amount` in the checkout metadata, so a wrongly priced product cannot hand out a plan for less.
+
+A second payment before the plan ends adds time on top of what is left.
+
+## What each plan unlocks today (enforced in the database)
+
+Recruiter Pro: more than one test, every result per test (free shows the first 5), full candidate CVs in Discover.
+
+Seeker Plus: **nothing is restricted for free seekers yet**, so Plus does not unlock anything beyond what free seekers already get. Decide the free limits and add them before opening seeker payments.
+
+## Test in the sandbox
+1. Set the variables above with sandbox values and deploy the API. Open `https://<your-api>/billing/config`; it should say `{"enabled":true}`.
+2. Sign in as a recruiter, open Plans & billing, click pay, finish the checkout with a sandbox payment.
+3. You land back on the billing page and it says your plan is on. Check the `subscriptions` row has `source = prepaid`, `status = active`, and a `current_period_end` one month away.
+4. In the Bachs portal, resend the `collection.succeeded` event. Nothing should change or error (the plan is not granted twice).
+5. Pay a second time. `current_period_end` moves forward by another month from the old end date.
+
+## Refunds and cancelling a plan by hand
+A refund in Bachs does not switch the plan off by itself. Until that is automated, after refunding run:
+
+```sql
+update public.subscriptions set status = 'expired', current_period_end = now()
+ where user_id = '<user id>' and role = '<seeker or recruiter>';
+```
+
+## Going live
+Swap `BACHS_SECRET_KEY` for the live key and `BACHS_BASE_URL` for `https://api.bachs.io`, add the webhook endpoint again in the live portal (it has its own signing secret), and update `BACHS_WEBHOOK_SECRET`. Bachs also needs your account verified before it takes real money.
 
 ## Still to do
-- Cancel and change card: needs the Bachs update-subscription and customer-portal docs. Until then the page tells people to email support.
-- Verify the webhook signature once the signing scheme is known.
-- Confirm naira and annual prices.
+- Card plans (USD) are built in the API but the billing page only offers naira, one month at a time. They need subscriptions and trials turned on by Bachs support (`SUBSCRIPTIONS_NOT_ENABLED`, `TRIALS_NOT_ENABLED`) and USD recurring products.
+- Cancel and change card, through the Bachs customer portal.
+- Switch the plan off automatically on refunds and disputes.
 - Update Privacy and Terms pages before taking real payments.
 - Reminder email before a trial ends (the page promises none).
