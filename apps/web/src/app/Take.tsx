@@ -170,7 +170,12 @@ export function ResultView({ result }: { result: Result }) {
         {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
         {result.needs_review && ' Written answers are not in this score. A person reads those.'}
       </p>
-      {real && <Card className="mt-6"><p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p></Card>}
+      {real && (
+        <Card className="mt-6">
+          <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
+          {guest && <p className="mt-2 text-muted">They can see your name, your email if you gave one, and this score.</p>}
+        </Card>
+      )}
       {result.review && (
         <ol className="mt-8 space-y-4">
           {result.review.map((q, n) => {
@@ -221,12 +226,12 @@ function GuestCta() {
     <>
       <section className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8" aria-labelledby="keep-result">
         <Kicker>Keep this result</Kicker>
-        <h2 id="keep-result" className="mt-2 text-3xl leading-tight">Don't lose your score. Get seen by recruiters.</h2>
+        <h2 id="keep-result" className="mt-2 text-3xl leading-tight">Add more to what they see.</h2>
         <ul className="mt-5 space-y-3">
           {[
-            'Turn on visibility and recruiters who are hiring can find you.',
+            'Add your skills and projects. If you choose to be visible, the person who sent this test sees them next to the result you just sent.',
+            'Your score is saved to your account, so you can find it again.',
             'Practise on guided tests with the reason behind every answer.',
-            'Take more real tests and keep every score in one place.',
           ].map((t) => (
             <li key={t} className="flex gap-3 leading-snug"><span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />{t}</li>
           ))}

@@ -93,8 +93,12 @@ export default function TestLanding() {
               </ul>
               <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
                 Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score.
-                
               </p>
+              {!member && (
+                <p className="mt-3 max-w-xl px-1 text-sm text-muted">
+                  That is all they see if you take it as a guest. If you create a profile with your skills and projects, they can see those next to your score too.
+                </p>
+              )}
 
               <div className="mt-12 hidden border-t border-line pt-8 lg:block">
                 <WhyJobPrep member={member} />
