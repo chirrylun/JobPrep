@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 
 export type AvailableTest = {
   id: string; name: string; description: string; mode: 'practice' | 'real'; track: string; level: string
-  duration_minutes: number | null; pass_mark: number; questions: number; ready: boolean
+  duration_minutes: number | null; pass_mark: number; questions: number; ready: boolean; topics: string[]
 }
 export type AttemptRow = {
   id: string; title: string; mode: 'practice' | 'real'; status: string; percent: number | null; passed: boolean | null
@@ -57,6 +57,10 @@ const MESSAGES: Record<string, string> = {
   'sign up first': 'Create a free account to take practise tests.',
   'bad question': 'One of your questions is incomplete. Each needs a question, at least two answers and one marked correct.',
   'bad count': 'A test can have between 1 and 40 questions.',
+  locked: 'Someone has already started this test, so its questions can no longer change. You can still edit the title, time and pass mark.',
+  'last question': 'A test needs at least one question.',
+  'no other questions': 'We have no other questions at this level to use.',
+  'bad title': 'Give the test a title.',
 }
 export class TestError extends Error {}
 
@@ -154,3 +158,13 @@ export function takenByTemplate(rows: AttemptRow[]) {
   }
   return map
 }
+
+export type EditItem = { id: string; position: number; prompt: string; scenario: string; difficulty: number | null; topics: string[]; custom: boolean; options: { id: string; text: string; correct: boolean }[] }
+export type EditableTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; pass_mark: number; locked: boolean; items: EditItem[] }
+export const editKey = (id: string) => ['tests', 'edit', id] as const
+export const useEditableTest = (id: string) => useQuery({ queryKey: editKey(id), queryFn: () => rpc<EditableTest>('recruiter_test', { p_test: id }) })
+export const updateTestSettings = (id: string, title: string, duration: number | null, passMark: number) =>
+  rpc<void>('update_recruiter_test', { p_test: id, p_title: title, p_duration: duration, p_pass_mark: passMark })
+export const removeTestItem = (item: string) => rpc<void>('remove_test_item', { p_item: item })
+export const replaceTestItem = (item: string, custom: CustomQuestion | null = null) => rpc<void>('replace_test_item', { p_item: item, p_custom: custom })
+export const addTestItem = (test: string, custom: CustomQuestion | null = null) => rpc<void>('add_test_item', { p_test: test, p_custom: custom })

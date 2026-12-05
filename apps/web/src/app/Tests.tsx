@@ -7,6 +7,9 @@ import { Card, Kicker } from './Card'
 import ActivityPanel from './ActivityPanel'
 import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
+import TemplateFilters from '../components/TemplateFilters'
+import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import type { Filters } from '../components/templateFilter'
 import {
   finished, LAUNCHED_KEY, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
@@ -298,8 +301,48 @@ function RetakeSetting({ id, max }: { id: string; max: number }) {
   )
 }
 
+/** Create a test from one of our templates, then open it. */
+function useUseTemplate() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  async function go(t: AvailableTest) {
+    setBusy(t.id); setError('')
+    try {
+      const r = await launchTest(t.id, t.name)
+      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      navigate(`/app/tests/${r.id}`)
+    } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy('') }
+  }
+  return { busy, error, go }
+}
+
+function TemplateError({ error }: { error: string }) {
+  if (!error) return null
+  return error === 'FREE_LIMIT'
+    ? <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
+    : <p role="alert" className="font-semibold text-accent">{error}</p>
+}
+
+function TemplateCard({ t, busy, onUse }: { t: AvailableTest; busy: boolean; onUse: () => void }) {
+  return (
+    <li className="flex flex-col rounded-3xl border border-line bg-white p-6">
+      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
+      <h3 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h3>
+      {t.description && <p className="mt-2 line-clamp-3 flex-1 text-muted">{t.description}</p>}
+      {t.topics.length > 0 && <p className="mt-3 text-sm text-muted">{t.topics.slice(0, 4).join(' · ')}</p>}
+      <p className="mt-2 text-sm text-muted">{t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}</p>
+      <Button className="mt-4 w-full" disabled={!t.ready || busy} onClick={onUse}>{!t.ready ? 'Coming soon' : busy ? 'Creating…' : 'Use this test'}</Button>
+    </li>
+  )
+}
+
 function RecruiterTests() {
   const { data, isLoading } = useLaunchedTests()
+  const templates = useAvailableTests()
+  const use = useUseTemplate()
+  const ours = (templates.data ?? []).filter((t) => t.mode === 'real' && t.ready)
   const [copied, setCopied] = useState('')
   async function copy(slug: string) { await navigator.clipboard?.writeText(linkFor(slug)).catch(() => undefined); setCopied(slug); setTimeout(() => setCopied(''), 1800) }
   return (
@@ -323,51 +366,51 @@ function RecruiterTests() {
               <p className="truncate text-lg font-extrabold">{t.title}</p>
               <p className="text-sm text-muted">{t.taken} taken{t.average !== null ? ` · average ${t.average}%` : ''} · {when(t.created_at)}{t.listed ? ' · listed publicly' : ''}</p>
             </Link>
+            <Link to={`/app/tests/${t.id}/edit`} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:border-ink">Edit</Link>
             <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
           </li>
         ))}
       </ul>
+      {ours.length > 0 && (
+        <section className="space-y-4" aria-labelledby="tpl-h">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <Kicker>Ready-made</Kicker>
+              <h2 id="tpl-h" className="mt-1 text-2xl font-extrabold">Start from one of our tests</h2>
+              <p className="text-muted">Written by our team from real interviews. Pick one and send the link, or edit it first.</p>
+            </div>
+            <Link to="/app/tests/pick" className="font-semibold underline">Browse all {ours.length} and filter</Link>
+          </div>
+          <TemplateError error={use.error} />
+          <ul className="grid gap-4 md:grid-cols-3">
+            {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
 
 export function NewTestPage() {
   const account = useAccount()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { data, isLoading } = useAvailableTests()
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
+  const use = useUseTemplate()
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
-  const list = (data ?? []).filter((t) => t.mode === 'real')
-
-  async function go(t: AvailableTest) {
-    setBusy(t.id); setError('')
-    try {
-      const r = await launchTest(t.id, t.name)
-      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(`/app/tests/${r.id}`)
-    } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy('') }
-  }
+  const all = (data ?? []).filter((t) => t.mode === 'real')
+  const list = filterTemplates(all, filters)
 
   return (
     <div className="space-y-6 fade-up">
       <Link to="/app/tests/new" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Build your own instead</Link>
-      <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send." />
-      {error === 'FREE_LIMIT' && <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>}
-      {error && error !== 'FREE_LIMIT' && <p role="alert" className="font-semibold text-accent">{error}</p>}
+      <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send, and you can edit it afterwards." />
+      <TemplateError error={use.error} />
       {isLoading && <p className="text-muted">Loading…</p>}
-      {!isLoading && list.length === 0 && <Card><p className="text-lg text-muted">No tests are ready to send yet. Check back soon.</p></Card>}
+      {all.length > 0 && <TemplateFilters items={all} value={filters} onChange={setFilters} />}
+      {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No tests are ready to send yet. Check back soon.</p></Card>}
+      {all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">No tests match those filters. <button type="button" className="font-semibold underline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button></p></Card>}
       <ul className="grid gap-4 md:grid-cols-2">
-        {list.map((t) => (
-          <li key={t.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
-            <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
-            <h2 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h2>
-            {t.description && <p className="mt-2 flex-1 text-muted">{t.description}</p>}
-            <p className="mt-4 text-sm text-muted">{t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}</p>
-            <Button className="mt-4 w-full" disabled={!t.ready || busy === t.id} onClick={() => void go(t)}>{!t.ready ? 'Coming soon' : busy === t.id ? 'Creating…' : 'Use this test'}</Button>
-          </li>
-        ))}
+        {list.map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
       </ul>
     </div>
   )

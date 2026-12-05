@@ -1,4 +1,5 @@
 import BuildTest from './app/BuildTest'
+import EditTest from './app/EditTest'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Start from './pages/Start'
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="tests" element={<MyTestsPage />} />
         <Route path="tests/new" element={<BuildTest />} />
         <Route path="tests/pick" element={<NewTestPage />} />
+        <Route path="tests/:id/edit" element={<EditTest />} />
         <Route path="tests/:id" element={<TestResultsPage />} />
         <Route path="t/:slug" element={<OldTestLink />} />
         <Route path="take/:id" element={<TestRunner />} />
