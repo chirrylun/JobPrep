@@ -97,6 +97,7 @@ function Preview({ answers, steps }: { answers: Answers; steps: Step[] }) {
 
 export default function Start() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [draft, setDraft] = useState<Draft>(() => initialDraft(params.get('path')))
   const [carry, setCarry] = useState<string | null>(null)
   const [typing, setTyping] = useState(false)
@@ -110,6 +111,21 @@ export default function Start() {
     const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session && !session.user.is_anonymous)))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // Already have an account and clicked "I'm hiring" or "Get ready"? Don't ask the sign-up questions again.
+  // If that side of the account exists we just switch to it, otherwise the short in-app questions for it.
+  const pathParam = PathSchema.safeParse(params.get('path'))
+  const wantedPath = pathParam.success ? pathParam.data : null
+  useEffect(() => {
+    if (!signedIn || !wantedPath || !supabase) return
+    let live = true
+    void supabase.from('account_roles').select('role').then(({ data }) => {
+      if (!live || !data?.length) return // no roles yet: this is a new person finishing sign-up
+      const role = wantedPath === 'hire' ? 'recruiter' : 'seeker'
+      navigate(`/app/switch/${role}${role === 'recruiter' ? '?next=/app/tests/new' : ''}`, { replace: true })
+    })
+    return () => { live = false }
+  }, [signedIn, wantedPath, navigate])
 
   const { answers, stepId, done } = draft
   const steps = useMemo(() => activeSteps(answers), [answers])

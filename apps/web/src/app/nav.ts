@@ -20,5 +20,6 @@ export function navFor(account: Account): NavItem[] {
     { to: '/app/candidates', label: 'Candidates', icon: 'candidates' },
     // Every recruiter can browse job seekers. What they said at sign-up should not hide it.
     { to: '/app/discover', label: 'Discover', icon: 'discover' },
+    { to: '/app/profile', label: 'Profile', icon: 'profile' },
   ]
 }
