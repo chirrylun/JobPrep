@@ -6,6 +6,7 @@ import { LEVELS, TRACKS, input } from './consts'
 import { buildQuestion, newOption } from './draft'
 import type { Draft } from './draft'
 import Wizard from './Wizard'
+import Stars from '../components/Stars'
 import type { WizardStep } from './Wizard'
 
 const LEVEL_HINT: Record<Level, string> = {
@@ -28,7 +29,7 @@ function Preview({ d }: { d: Draft }) {
   return (
     <div className="rounded-3xl border border-line bg-white p-5">
       <div className="flex flex-wrap gap-2">
-        <Pill>{d.track}</Pill><Pill>{d.level}</Pill><Pill>{DIFFICULTY[d.difficulty - 1]?.title}</Pill>
+        <Pill>{d.track}</Pill><Pill>{d.level}</Pill><Pill><Stars level={d.difficulty} size={12} /></Pill>
         {topicList(d.topics).map((t) => <Pill key={t}>{t}</Pill>)}
       </div>
       {d.scenario.trim() && <p className="mt-4 rounded-2xl bg-chip p-3 text-sm text-muted">{d.scenario}</p>}
@@ -78,7 +79,7 @@ export default function QuestionWizard({
     },
     {
       key: 'difficulty', title: 'How hard should it be for that level?', canContinue: true,
-      body: <div className="grid gap-3">{DIFFICULTY.map((x) => <Choice key={x.v} selected={d.difficulty === x.v} onClick={() => set('difficulty', x.v)} title={x.title} hint={x.hint} />)}</div>,
+      body: <div className="grid gap-3">{DIFFICULTY.map((x) => <Choice key={x.v} selected={d.difficulty === x.v} onClick={() => set('difficulty', x.v)} title={x.title} hint={x.hint} badge={<Stars level={x.v} word={false} />} />)}</div>,
     },
     {
       key: 'topics', title: 'What is it about?', help: 'Topics help templates pick the right questions. Add a few.', canContinue: true,

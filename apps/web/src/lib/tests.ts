@@ -13,13 +13,13 @@ export type AttemptRow = {
 }
 export type TakeItem = {
   position: number; section_title: string; section_scenario: string; kind: 'mcq' | 'written' | 'code'
-  prompt: string; scenario: string; points: number; multi: boolean | null; options: { id: string; text: string }[] | null
+  prompt: string; scenario: string; points: number; difficulty?: number | null; multi: boolean | null; options: { id: string; text: string }[] | null
 }
 export type TakeAttempt =
   | { id: string; title: string; status: 'submitted' | 'expired'; mode: string }
   | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; expires_at: string | null; now: string; answers: Record<string, { selected?: string[]; text?: string }>; items: TakeItem[] }
 export type ReviewItem = {
-  position: number; kind: string; prompt: string; explanation: string | null; selected: string[] | null; text: string | null
+  position: number; kind: string; difficulty?: number | null; prompt: string; explanation: string | null; selected: string[] | null; text: string | null
   options: { id: string; text: string; correct: boolean; why: string }[] | null; model_answer: string | null
   key_points: { point: string }[] | null
 }
@@ -84,6 +84,7 @@ export const startFromLink = (slug: string, guest?: { name: string; email: strin
   rpc<string>('start_attempt', { p_slug: slug, p_retake: retake, ...(guest ? { p_name: guest.name, p_email: guest.email || null } : {}) })
 /** How many extra attempts each candidate gets on a test (0 to 9). */
 export const setTestRetakes = (test: string, retakes: number) => rpc<void>('set_test_retakes', { p_test: test, p_retakes: retakes })
+export const setTestAiTraining = (test: string, ok: boolean) => rpc<void>('set_test_ai_training', { p_test: test, p_ok: ok })
 export const setTestListed = (test: string, listed: boolean) => rpc<void>('set_test_listed', { p_test: test, p_listed: listed })
 
 export const useTestPreview = (slug: string) => useQuery({ queryKey: ['tests', 'preview', slug], queryFn: () => rpc<TestPreview>('test_preview', { p_slug: slug }), refetchOnMount: 'always' })
@@ -103,7 +104,7 @@ export function slugFrom(input: string): string {
 
 /* ---- Recruiters building their own test ---- */
 
-export type BankSummary = { total: number; difficulty: Record<'1' | '2' | '3', number>; topics: { topic: string; count: number }[] }
+export type BankSummary = { ready: boolean; topics: { topic: string }[] }
 export type SampleQuestion = { prompt: string; scenario: string; difficulty: number; topics: string[]; options: { id: string; text: string }[] }
 export type BuilderSlot = { count: number; difficulty?: number; topics?: string[] }
 

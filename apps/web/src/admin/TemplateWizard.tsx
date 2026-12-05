@@ -11,6 +11,7 @@ import { KIND_LABEL, LEVELS, TRACKS, csv, input } from './consts'
 import { blankSection, blankSlot } from './templateDraft'
 import type { TemplateDraft } from './templateDraft'
 import Wizard from './Wizard'
+import { starText } from '../lib/stars'
 import type { WizardStep } from './Wizard'
 
 /** How many published questions could fill this slot (not counting other slots). */
@@ -24,7 +25,7 @@ function available(slot: Slot, d: TemplateDraft, bank: QuestionRow[]) {
 }
 
 const slotText = (s: Slot) =>
-  `${s.count} × ${KIND_LABEL[s.kind]}${s.difficulty ? ` · difficulty ${s.difficulty}` : ''}${s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}`
+  `${s.count} × ${KIND_LABEL[s.kind]}${s.difficulty ? ` · ${starText(s.difficulty)}` : ''}${s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}`
 
 const BASE = 7 // name, description, mode, role, level, time, pass mark
 
@@ -145,7 +146,7 @@ export default function TemplateWizard({
                     {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                   <select aria-label="Difficulty" className={`${input} !w-auto`} value={slot.difficulty ?? ''} onChange={(e) => setSlot(i, j, { difficulty: e.target.value ? Number(e.target.value) : undefined })}>
-                    <option value="">Any difficulty</option><option value={1}>Easy</option><option value={2}>Medium</option><option value={3}>Hard</option>
+                    <option value="">Any difficulty</option><option value={1}>{starText(1)}</option><option value={2}>{starText(2)}</option><option value={3}>{starText(3)}</option>
                   </select>
                   <input aria-label="Topics" className={`${input} !w-44`} placeholder="topics (optional)" defaultValue={slot.topics?.join(', ') ?? ''}
                     onBlur={(e) => setSlot(i, j, { topics: csv(e.target.value) })} />

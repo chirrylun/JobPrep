@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import Stars from '../components/Stars'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestAiTraining, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
 import type { BuilderSlot, CustomQuestion } from '../lib/tests'
 import CustomQuestions from './CustomQuestions'
 import Wizard from '../admin/Wizard'
@@ -41,7 +42,6 @@ const MARKS = [50, 60, 70, 80]
 const RETAKES = [0, 1, 2, 3]
 const MIN_TIME = 5
 const MAX_TIME = 240
-const DIFF_LABEL = ['', 'Easy', 'Medium', 'Hard']
 
 const labelOf = <T,>(list: { value: T; label: string }[], v: T | null) => list.find((x) => x.value === v)?.label ?? ''
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
@@ -69,6 +69,7 @@ export default function BuildTest() {
   const [track, setTrack] = useState<Track | null>(suggestedTrack)
   const [level, setLevel] = useState<Level | null>(suggestedLevel)
   const [source, setSource] = useState<'ours' | 'mine' | 'both' | null>(null)
+  const [aiOk, setAiOk] = useState(false)
   const [custom, setCustom] = useState<CustomQuestion[]>([])
   const [editingOwn, setEditingOwn] = useState(false)
   const [listed, setListed] = useState(false)
@@ -88,7 +89,7 @@ export default function BuildTest() {
   const summary = useBankSummary(track, level)
   const samples = useSamples(track, level)
   const available = useBankCount(track, level, topics)
-  const have = available.data ?? summary.data?.total ?? 0
+  const have = available.data ?? 20
 
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
 
@@ -107,6 +108,7 @@ export default function BuildTest() {
     try {
       const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots, custom: useMine ? custom : [], listed })
       if (retakes > 0) await setTestRetakes(r.id, retakes).catch(() => undefined)
+      if (useMine && aiOk) await setTestAiTraining(r.id, true).catch(() => undefined)
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       navigate(`/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) {
@@ -161,21 +163,20 @@ export default function BuildTest() {
       key: 'samples',
       title: 'Here\'s the kind of question they\'ll get',
       help: 'A few real examples for this role and level. Answers are hidden, just like candidates see them.',
-      canContinue: (summary.data?.total ?? 0) > 0,
+      canContinue: Boolean(summary.data?.ready),
       nextLabel: 'Looks good',
-      body: summary.isLoading || samples.isLoading ? <p className="text-muted">Loading examples…</p> : (summary.data?.total ?? 0) === 0 ? (
+      body: summary.isLoading || samples.isLoading ? <p className="text-muted">Loading examples…</p> : !summary.data?.ready ? (
         <div className="rounded-2xl bg-accent-soft p-5">
           <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {track} questions yet.</p>
           <p className="mt-1 text-muted">Try another level, or <button type="button" className="font-semibold text-ink underline" onClick={() => navigate('/app/tests/pick')}>use one of our ready-made tests</button>.</p>
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm font-semibold text-muted">{summary.data?.total} questions to choose from at this level</p>
           {samples.data?.map((q, n) => (
             <article key={n} className="rounded-3xl border border-line bg-white p-5">
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">Example {n + 1}</span>
-                <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{DIFF_LABEL[q.difficulty]}</span>
+                <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted"><Stars level={q.difficulty} size={12} /></span>
                 {q.topics.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{t}</span>)}
               </div>
               {q.scenario && <p className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-relaxed text-muted">{q.scenario}</p>}
@@ -209,15 +210,15 @@ export default function BuildTest() {
                   return (
                     <button key={t.topic} type="button" aria-pressed={on} onClick={() => setTopics(on ? topics.filter((x) => x !== t.topic) : [...topics, t.topic])}
                       className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${on ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>
-                      {t.topic} <span className={on ? 'text-paper/60' : 'text-muted'}>{t.count}</span>
+                      {t.topic}
                     </button>
                   )
                 })}
               </div>
             </div>
           )}
-          <p className={`text-sm font-semibold ${tooMany ? 'text-accent' : 'text-muted'}`} aria-live="polite">
-            {available.isFetching ? 'Checking…' : tooMany ? `Only ${have} questions match. Pick fewer questions or more topics.` : `${have} questions match.`}
+          <p className="min-h-5 text-sm font-semibold text-accent" aria-live="polite">
+            {!available.isFetching && tooMany ? `We can't fill ${count} questions with ${topics.length ? 'just these topics' : 'this level yet'}. Pick fewer questions${topics.length ? ' or more topics' : ''}.` : ''}
           </p>
         </div>
       ),
@@ -225,9 +226,9 @@ export default function BuildTest() {
     useOurs && {
       key: 'mix',
       title: 'How hard should it be?',
-      help: `For ${labelOf(LEVELS, level).toLowerCase() || 'this'} level. If there aren't enough at one difficulty we fill in with the next closest.`,
+      help: `Compared with other ${(labelOf(LEVELS, level) || 'this').toLowerCase().replace(/-level$/, '')} level questions. If there aren't enough at one difficulty we fill in with the next closest.`,
       canContinue: true,
-      body: <div className="grid gap-3">{MIX.map((m) => <Choice key={m.value} selected={mix === m.value} onClick={() => { setMix(m.value); setI((n) => n + 1) }} title={m.label} hint={m.hint} />)}</div>,
+      body: <div className="grid gap-3">{MIX.map((m) => <Choice key={m.value} badge={m.value ? <Stars level={m.value} word={false} /> : undefined} selected={mix === m.value} onClick={() => { setMix(m.value); setI((n) => n + 1) }} title={m.label} hint={m.hint} />)}</div>,
     },
     useMine && {
       key: 'write',
@@ -313,6 +314,18 @@ export default function BuildTest() {
           <input autoFocus aria-label="Test name" maxLength={120} value={shownTitle}
             onChange={(e) => { setTitleTouched(true); setTitle(e.target.value) }}
             className="w-full rounded-2xl border border-line bg-white px-5 py-4 text-xl font-semibold outline-none focus:border-ink" />
+          {useMine && (
+            <div className="flex items-start justify-between gap-5 rounded-2xl border border-line bg-white p-5">
+              <div>
+                <p id="ai-ok-label" className="font-semibold leading-snug">Help JobPrep write better questions</p>
+                <p className="mt-1 text-sm text-muted">Let us use the questions and answers you wrote to train our AI to write new ones. Nothing about your company or your candidates is used. Your test works the same either way.</p>
+              </div>
+              <button type="button" role="switch" aria-checked={aiOk} aria-labelledby="ai-ok-label" onClick={() => setAiOk(!aiOk)}
+                className={`relative mt-0.5 h-8 w-14 shrink-0 rounded-full transition ${aiOk ? 'bg-leaf' : 'bg-muted/40'}`}>
+                <span className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${aiOk ? 'left-7' : 'left-1'}`} />
+              </button>
+            </div>
+          )}
           {error === 'FREE_LIMIT' ? (
             <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
           ) : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}

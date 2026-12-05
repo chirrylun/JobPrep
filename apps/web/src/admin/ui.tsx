@@ -16,7 +16,7 @@ export function Pill({ children, tone = 'plain' }: { children: ReactNode; tone?:
 }
 
 /** A big tappable answer, used in the step-by-step builders. */
-export function Choice({ selected, onClick, title, hint }: { selected: boolean; onClick: () => void; title: string; hint?: string }) {
+export function Choice({ selected, onClick, title, hint, badge }: { selected: boolean; onClick: () => void; title: string; hint?: string; badge?: ReactNode }) {
   return (
     <button
       type="button"
@@ -24,7 +24,7 @@ export function Choice({ selected, onClick, title, hint }: { selected: boolean; 
       onClick={onClick}
       className={`w-full rounded-2xl border px-5 py-4 text-left transition ${selected ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}
     >
-      <span className="block font-semibold">{title}</span>
+      <span className="flex items-center justify-between gap-3 font-semibold">{title}{badge}</span>
       {hint && <span className={`mt-0.5 block text-sm ${selected ? 'text-paper/70' : 'text-muted'}`}>{hint}</span>}
     </button>
   )

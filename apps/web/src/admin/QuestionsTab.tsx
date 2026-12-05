@@ -11,6 +11,7 @@ import QuestionWizard from './QuestionWizard'
 import { draftFrom, emptyDraft } from './draft'
 import type { Draft } from './draft'
 import { Pill } from './ui'
+import Stars from '../components/Stars'
 import { KIND_LABEL, LEVELS, TRACKS, input } from './consts'
 
 export default function QuestionsTab() {
@@ -108,7 +109,7 @@ export default function QuestionsTab() {
                 <Pill>{KIND_LABEL[r.kind]}</Pill>
                 <Pill>{r.track}</Pill>
                 <Pill>{r.level}</Pill>
-                <Pill>difficulty {r.difficulty}</Pill>
+                <Pill><Stars level={r.difficulty} size={12} /></Pill>
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>
               </div>
               <p className="mt-3 line-clamp-2 font-semibold leading-snug">{r.prompt}</p>

@@ -5,6 +5,7 @@ import { Button } from '../components/Button'
 import { Field } from './ui'
 import { KIND_LABEL, LEVELS, STATUSES, TRACKS, input } from './consts'
 import { buildQuestion, newOption } from './draft'
+import { starText } from '../lib/stars'
 import type { Draft } from './draft'
 
 export default function QuestionEditor({
@@ -59,9 +60,9 @@ export default function QuestionEditor({
         </Field>
         <Field label="Difficulty">
           <select className={input} value={d.difficulty} onChange={(e) => set('difficulty', Number(e.target.value))}>
-            <option value={1}>Easy</option>
-            <option value={2}>Medium</option>
-            <option value={3}>Hard</option>
+            <option value={1}>{starText(1)}</option>
+            <option value={2}>{starText(2)}</option>
+            <option value={3}>{starText(3)}</option>
           </select>
         </Field>
       </div>

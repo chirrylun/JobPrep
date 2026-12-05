@@ -6,6 +6,7 @@ import { Card } from '../app/Card'
 import { TESTS_KEY, deleteTest, listItems, listTests, shortfallsOf } from '../lib/admin'
 import type { TestRow } from '../lib/admin'
 import { Pill } from './ui'
+import Stars from '../components/Stars'
 import { KIND_LABEL } from './consts'
 
 function Detail({ test, onBack }: { test: TestRow; onBack: () => void }) {
@@ -40,7 +41,7 @@ function Detail({ test, onBack }: { test: TestRow; onBack: () => void }) {
               {head && it.section_title && <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-muted">{it.section_title}</p>}
               <div className="rounded-3xl border border-line bg-white p-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Pill>#{it.position}</Pill><Pill>{KIND_LABEL[it.snapshot.kind]}</Pill><Pill>difficulty {it.snapshot.difficulty}</Pill><Pill>{it.points} pt</Pill>
+                  <Pill>#{it.position}</Pill><Pill>{KIND_LABEL[it.snapshot.kind]}</Pill><Pill><Stars level={it.snapshot.difficulty} size={12} /></Pill><Pill>{it.points} pt</Pill>
                 </div>
                 <p className="mt-2 font-semibold leading-snug">{it.snapshot.prompt}</p>
               </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
+import Stars from '../components/Stars'
 import { Card, Kicker } from './Card'
 import AuthForm from '../components/AuthForm'
 import PublicTestCard from '../components/PublicTestCard'
@@ -126,7 +127,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <div className="flex items-center justify-between gap-4">
-        <div><Kicker>{attempt.title}</Kicker><p className="mt-1 text-sm text-muted">Question {index + 1} of {attempt.items.length}</p></div>
+        <div><Kicker>{attempt.title}</Kicker><p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">Question {index + 1} of {attempt.items.length}{attempt.items[index]?.difficulty ? <Stars level={attempt.items[index].difficulty ?? 2} /> : null}</p></div>
         {left !== null && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{mmss(left)}</p>}
       </div>
       <div className="mt-3 h-1.5 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={attempt.items.length} aria-valuenow={index + 1}>
@@ -178,7 +179,7 @@ export function ResultView({ result }: { result: Result }) {
             const ok = q.kind === 'mcq' && right === got
             return (
               <li key={q.position} className="rounded-3xl border border-line bg-white p-5">
-                <p className="text-sm font-bold text-muted">Question {n + 1}{q.kind === 'mcq' ? (ok ? ' · Correct' : ' · Not quite') : ''}</p>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-muted"><span>Question {n + 1}{q.kind === 'mcq' ? (ok ? ' · Correct' : ' · Not quite') : ''}</span>{q.difficulty ? <Stars level={q.difficulty} size={12} className="font-semibold" /> : null}</p>
                 <p className="mt-1 font-semibold leading-snug">{q.prompt}</p>
                 {q.options && (
                   <ul className="mt-3 space-y-2 text-sm">

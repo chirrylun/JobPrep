@@ -31,6 +31,8 @@ export function describeEvent(kind: string, meta: Record<string, unknown>): stri
     case 'test_archived': return `Archived a test ${title}`.trim()
     case 'test_listed': return `Listed a test publicly ${title}`.trim()
     case 'test_unlisted': return `Removed a test from the public list ${title}`.trim()
+    case 'ai_training_on': return `Let us train AI on their questions ${title}`.trim()
+    case 'ai_training_off': return `Stopped AI training on their questions ${title}`.trim()
     case 'guest_results_saved': return `Created an account and kept ${typeof meta.attempts === 'number' ? meta.attempts : 'their'} test result${meta.attempts === 1 ? '' : 's'} from before sign-up`
     case 'attempt_started': return `Started a test ${title}`.trim()
     case 'attempt_submitted': return `Finished a test ${title}${typeof meta.percent === 'number' ? ` (${meta.percent}%)` : ''}`.trim()
