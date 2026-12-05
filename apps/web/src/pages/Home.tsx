@@ -63,35 +63,50 @@ const FAQ = [
 ]
 
 function ExampleCard() {
+  const options = [
+    ['A', 'A <div> with a click on it', false],
+    ['B', 'A <button> element', true],
+    ['C', 'A <span> with a pointer cursor', false],
+  ] as const
   return (
-    <div className="rounded-3xl border border-line bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-        <span>Example test</span>
-        <span>Question 2 of 5</span>
+    <div className="rounded-[28px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(35,31,32,0.04),0_12px_32px_-12px_rgba(35,31,32,0.12)] sm:p-7">
+      <div className="flex items-center justify-between gap-3">
+        <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">Example test</span>
+        <span className="text-sm font-semibold text-muted">Question 2 of 5</span>
       </div>
-      <p className="mt-5 text-lg font-semibold leading-snug">
+      <div className="mt-4 flex gap-1.5" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < 2 ? 'bg-ink' : 'bg-chip-active/70'}`} />
+        ))}
+      </div>
+      <p className="mt-6 text-xl font-bold leading-snug tracking-tight sm:text-[22px]">
         A button needs to work with a keyboard, not just a mouse. What should you use?
       </p>
-      <div className="mt-5 space-y-2.5 text-sm">
-        {[
-          ['A', 'A <div> with a click on it', false],
-          ['B', 'A <button> element', true],
-          ['C', 'A <span> with a pointer cursor', false],
-        ].map(([k, t, ok]) => (
+      <div className="mt-6 space-y-2.5">
+        {options.map(([k, t, ok]) => (
           <div
-            key={k as string}
-            className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${
-              ok ? 'border-leaf bg-leaf-soft font-semibold' : 'border-line'
+            key={k}
+            className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 ${
+              ok ? 'border-leaf bg-leaf-soft' : 'border-line bg-paper'
             }`}
           >
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-chip text-xs font-bold">{k as string}</span>
-            <code className="font-sans">{t as string}</code>
+            <span
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                ok ? 'bg-leaf text-white' : 'bg-chip text-muted'
+              }`}
+            >
+              {ok ? '✓' : k}
+            </span>
+            <span className={`flex-1 text-[15px] ${ok ? 'font-semibold' : ''}`}>{t}</span>
           </div>
         ))}
       </div>
-      <p className="mt-4 rounded-xl bg-chip px-4 py-3 text-sm text-muted">
-        <strong className="text-ink">Why:</strong> a real button works with the keyboard and screen readers without extra work.
-      </p>
+      <div className="mt-5 flex gap-3 rounded-2xl bg-chip px-4 py-3.5 text-sm leading-relaxed">
+        <span className="w-1 shrink-0 rounded-full bg-leaf" aria-hidden="true" />
+        <p className="text-muted">
+          <strong className="text-ink">Why:</strong> a real button works with the keyboard and screen readers without extra work.
+        </p>
+      </div>
     </div>
   )
 }
@@ -104,28 +119,38 @@ function ExampleBoard() {
     ['4', 'Candidate D', 78],
   ] as const
   return (
-    <div className="rounded-3xl border border-line bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-        <span>Example: top scores</span>
-        <span>Frontend test</span>
+    <div className="rounded-[28px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(35,31,32,0.04),0_12px_32px_-12px_rgba(35,31,32,0.12)] sm:p-7">
+      <div className="flex items-center justify-between gap-3">
+        <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">Top scores</span>
+        <span className="rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold text-leaf">Frontend test</span>
       </div>
-      <ul className="mt-5 space-y-3">
+      <ul className="mt-5 divide-y divide-line">
         {rows.map(([n, name, score]) => (
-          <li key={n} className="flex items-center gap-3">
-            <span className="w-5 text-sm font-bold text-muted">{n}</span>
-            <div className="flex-1">
-              <div className="flex justify-between text-sm font-semibold">
-                <span>{name}</span>
-                <span>{score}%</span>
+          <li key={n} className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
+            <span
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${
+                n === '1' ? 'bg-ink text-paper' : 'bg-chip text-muted'
+              }`}
+              aria-label={`Rank ${n}`}
+            >
+              {n}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-[15px] font-semibold">{name}</span>
+                <span className="text-[15px] font-bold tabular-nums">{score}%</span>
               </div>
-              <div className="mt-1.5 h-2 rounded-full bg-chip">
-                <div className="h-2 rounded-full bg-leaf" style={{ width: `${score}%` }} />
+              <div className="mt-2 h-1.5 rounded-full bg-chip">
+                <div
+                  className={`h-1.5 rounded-full ${n === '1' ? 'bg-leaf' : 'bg-leaf/55'}`}
+                  style={{ width: `${score}%` }}
+                />
               </div>
             </div>
-          </li>
+                      </li>
         ))}
       </ul>
-      <p className="mt-5 text-sm text-muted">Names and scores used here are not real.</p>
+      <p className="mt-5 text-xs text-muted">Names and scores used here are not real.</p>
     </div>
   )
 }
@@ -191,7 +216,7 @@ export default function Home() {
 
         {/* See it */}
         <section className="border-y border-line bg-chip/50">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 lg:grid-cols-2">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 lg:grid-cols-[5fr_6fr] lg:gap-16">
             <Reveal>
             <div>
               <h2 className="text-4xl sm:text-5xl">Real interviews, and a score you can trust.</h2>
@@ -212,9 +237,9 @@ export default function Home() {
               </ul>
             </div>
             </Reveal>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-none">
               <Reveal delay={0.15}><ExampleCard /></Reveal>
-              <Reveal delay={0.3}><ExampleBoard /></Reveal>
+              <Reveal delay={0.3} className="sm:ml-10 lg:ml-12"><ExampleBoard /></Reveal>
             </div>
           </div>
         </section>
