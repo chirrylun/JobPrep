@@ -29,12 +29,12 @@ export type ResultRow = { attempt: string; percent: number | null; passed: boole
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
 export type TestPreview = {
   title: string; duration_minutes: number | null; track: string; level: string; pass_mark: number; company: string | null
-  questions: number; own: boolean; max_attempts: number; attempts_used: number
+  questions: number; own: boolean; max_attempts: number; attempts_used: number; difficulty: number | null
   attempt: { id: string; status: string; percent: number | null; passed: boolean | null; submitted_at: string | null } | null
 } | null
 export type MyAttempt = { id: string; status: string; percent: number | null; passed: boolean | null }
 export type PublicTest = {
-  slug: string; title: string; track: string; level: string; duration_minutes: number | null; created_at: string; company: string | null; questions: number
+  slug: string; title: string; track: string; level: string; duration_minutes: number | null; created_at: string; company: string | null; questions: number; difficulty?: number | null
   max_attempts?: number; attempts_used?: number; mine?: MyAttempt | null
 }
 /** A question a recruiter wrote themselves. */
