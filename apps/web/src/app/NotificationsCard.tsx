@@ -4,13 +4,14 @@ import { supabase } from '../lib/supabase'
 import { useToast } from '../components/toastContext'
 import { Card } from './Card'
 
-type Prefs = { new_tests: boolean; new_practice: boolean; profile_views: boolean }
+type Prefs = { new_tests: boolean; new_practice: boolean; profile_views: boolean; promos?: boolean }
 type Views = { pro: boolean; total: number; recent: { name: string; company: string | null; first_viewed_at: string; views: number }[] }
 
 const ROWS: { key: keyof Prefs; title: string; text: string }[] = [
   { key: 'new_tests', title: 'Tests from recruiters', text: 'When a recruiter lists a test that fits your role or skills.' },
   { key: 'new_practice', title: 'New practice', text: 'When we add a practice set that fits your role or skills.' },
   { key: 'profile_views', title: 'Profile views', text: 'The first time a recruiter looks at your profile.' },
+  { key: 'promos', title: 'Updates and offers', text: 'Reminders to finish your profile, news and the occasional offer.' },
 ]
 
 /** Email switches, and who has looked at the profile (names are for Pro). */
@@ -28,11 +29,13 @@ export default function NotificationsCard() {
 
   async function flip(key: keyof Prefs) {
     if (!prefs.data) return
-    const next = { ...prefs.data, [key]: !prefs.data[key] }
+    const next = { ...prefs.data, [key]: !(prefs.data[key] ?? true) }
     qc.setQueryData(['notification-prefs'], next)
-    const { error } = await supabase!.rpc('set_notification_prefs', {
-      p_new_tests: next.new_tests, p_new_practice: next.new_practice, p_profile_views: next.profile_views,
-    })
+    const { error } = key === 'promos'
+      ? await supabase!.rpc('set_promos', { p_on: next.promos ?? true })
+      : await supabase!.rpc('set_notification_prefs', {
+          p_new_tests: next.new_tests, p_new_practice: next.new_practice, p_profile_views: next.profile_views,
+        })
     if (error) {
       toast.error('Could not save that', 'Check your connection and try again.')
       void qc.invalidateQueries({ queryKey: ['notification-prefs'] })

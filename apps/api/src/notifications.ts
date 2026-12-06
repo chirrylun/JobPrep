@@ -67,7 +67,7 @@ export function buildEmail(rows: Row[], to: Target): { subject: string; html: st
   }
 }
 
-async function send(to: string, mail: ReturnType<typeof buildEmail>) {
+export async function send(to: string, mail: ReturnType<typeof buildEmail>) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.EMAIL_API_KEY}`, 'Content-Type': 'application/json' },
@@ -119,15 +119,20 @@ export function registerNotificationRoutes(app: FastifyInstance, supabase: Supab
   // The one-click link in every email. No sign-in needed; the token is the proof.
   app.get('/notifications/unsubscribe', async (req, reply) => {
     const { token, kind } = req.query as { token?: string; kind?: string }
-    const ok = token && /^[0-9a-f-]{36}$/i.test(token) && ['new_test', 'new_practice', 'profile_view', 'all'].includes(kind ?? 'all')
-      ? (await supabase.rpc('unsubscribe_by_token', { p_token: token, p_kind: kind ?? 'all' })).data
+    const ok = token && /^[0-9a-f-]{36}$/i.test(token) && ['new_test', 'new_practice', 'profile_view', 'all', 'promos'].includes(kind ?? 'all')
+      ? (kind === 'promos'
+          ? (await supabase.rpc('unsubscribe_marketing', { p_token: token })).data
+          : (await supabase.rpc('unsubscribe_by_token', { p_token: token, p_kind: kind ?? 'all' })).data)
       : false
     reply.type('text/html').send(shell(
       `<h2 style="margin:0 0 8px">${ok ? 'You are unsubscribed' : 'That link did not work'}</h2><p style="font-size:16px;line-height:1.5">${ok ? 'We will not send you these emails any more. You can turn them back on in your settings.' : 'It may be out of date. You can change your emails in your JobPrep settings.'}</p>${button(`${APP_URL()}/app`, 'Open JobPrep')}`, ''))
   })
   app.post('/notifications/unsubscribe', async (req, reply) => { // one-click POST from mail clients
     const { token, kind } = req.query as { token?: string; kind?: string }
-    if (token) await supabase.rpc('unsubscribe_by_token', { p_token: token, p_kind: kind ?? 'all' })
+    if (token && /^[0-9a-f-]{36}$/i.test(token)) {
+      if (kind === 'promos') await supabase.rpc('unsubscribe_marketing', { p_token: token })
+      else await supabase.rpc('unsubscribe_by_token', { p_token: token, p_kind: kind ?? 'all' })
+    }
     return reply.send({ ok: true })
   })
   // Manual or scheduled trigger (Render cron, a ping, etc.).

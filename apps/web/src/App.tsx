@@ -27,6 +27,7 @@ import Overview from './admin/Overview'
 import UsersPage from './admin/UsersPage'
 import UserDetail from './admin/UserDetail'
 import ImportPage from './admin/ImportPage'
+import MessagesPage from './admin/MessagesPage'
 import { QuestionsPage, TemplatesPage, TestsPage } from './admin/QuestionsPage'
 
 /** Old links pointed inside the app. Test links are public now. */
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="templates" element={<TemplatesPage />} />
         <Route path="tests" element={<TestsPage />} />
+        <Route path="messages" element={<MessagesPage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>

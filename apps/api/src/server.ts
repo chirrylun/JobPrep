@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { registerCvRoutes } from './cv'
 import { registerBillingRoutes } from './billing'
 import { registerNotificationRoutes } from './notifications'
+import { registerMarketing } from './marketing'
 
 const app = Fastify({ logger: true })
 
@@ -31,6 +32,7 @@ app.addHook('preHandler', async (req, reply) => {
 registerCvRoutes(app, supabase)
 registerBillingRoutes(app, supabase)
 registerNotificationRoutes(app, supabase)
+registerMarketing(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 
