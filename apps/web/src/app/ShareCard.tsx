@@ -62,7 +62,7 @@ export default function ShareCard({ attemptId, percent }: { attemptId: string; p
       <p className="mt-1 text-muted">Dare them to beat {percent}%, or just show them how you did.</p>
 
       <div className="mt-5">
-        <label htmlFor="share-name" className="text-sm font-semibold">Name on the card <span className="font-normal text-muted">first name is fine</span></label>
+        <label htmlFor="share-name" className="text-sm font-semibold">Name on the card <span className="font-normal text-muted"></span></label>
         <input id="share-name" maxLength={24} value={name} onChange={(e) => setTyped(e.target.value)} placeholder="Your name" className={`${input} mt-1.5 max-w-xs`} />
       </div>
 
