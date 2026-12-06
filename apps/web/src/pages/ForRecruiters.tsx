@@ -126,7 +126,7 @@ const PROBLEMS = [
     icon: <Icon><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" /></Icon>,
   },
   {
-    title: 'Engineers pulled in',
+    title: 'Valuable time lost',
     text: 'Your best people end up on calls that go nowhere.',
     icon: <Icon><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" /></Icon>,
   },
@@ -194,9 +194,8 @@ function TestMock() {
 /* ---------- Quality ---------- */
 
 const QUALITY = [
-  ['Best applicants first', 'The strongest sit at the top of your list.', false],
-  ['Same test for everyone', 'You compare like with like.', false],
-  ['Strengths and gaps', 'Strongest and weakest topics per person.', true],
+  ['Best applicants first', 'You get only the strongest applicants before reading a single cv.', false],
+  ['Strengths and weaknesses', 'You see their strengths and weaknesses before the first interview.', true],
   ['The right people hear about it', 'Matching candidates are emailed when you list a test.', false],
 ] as const
 
@@ -237,11 +236,10 @@ function CandidateMock() {
 
 const FREE = ['3 tests', 'First 5 results of each', 'Full scores, ranking and contact', 'A short preview in Discover']
 const PRO = [
-  'Unlimited tests and candidates',
-  'Every result on every test',
-  'Strongest and weakest topics per candidate',
-  'Full CVs, work history and projects',
-  'Find candidates who chose to be visible',
+  'Post unlimited tests and review unlimited candidates',
+  'See every result on every test',
+  'See all the strengths and weaknesses for each candidate',
+  'Review full CVs, work history and projects for every candidate',
 ]
 
 export default function ForRecruiters() {
@@ -261,10 +259,10 @@ export default function ForRecruiters() {
           <div>
             <p className={`${eyebrow} fade-up text-accent`}>For recruiters</p>
             <h1 className="fade-up mt-6 text-5xl sm:text-6xl lg:text-7xl">
-              Screen applicants<br /><span className="text-accent">before you read a CV.</span>
+              Screen applicants<br /><span className="text-accent">before you read a single CV.</span>
             </h1>
             <p className="fade-up mt-7 max-w-xl text-xl leading-relaxed text-muted" style={{ animationDelay: '0.1s' }}>
-              Put one test link in your job post. Applicants are ranked by how they do, best first, so you only read the CVs worth your time.
+              With just one test link in your job post, applicants are ranked by how they do, with the best first, so you only read the CVs worth your time.
             </p>
             <div className="fade-up mt-9 flex flex-wrap items-center gap-3" style={{ animationDelay: '0.2s' }}>
               <ButtonLink to={HIRE} >Start free as a recruiter</ButtonLink>
@@ -279,7 +277,7 @@ export default function ForRecruiters() {
         <section className="bg-chip">
           <div className="mx-auto max-w-6xl px-5 py-16 lg:py-24">
             <Reveal><Title top="The" bottom="Problem" /></Reveal>
-            <Reveal delay={0.1}><p className="mt-5 max-w-2xl text-lg leading-relaxed">Every opening brings a flood of CVs, and <span className="text-accent">no way to filter out the weak ones</span> before someone reads them.</p></Reveal>
+            <Reveal delay={0.1}><p className="mt-5 max-w-2xl text-lg leading-relaxed">Every job posting bring in a flood of CVs, and <span className="text-accent">no way to filter out the weak ones</span> before someone has  to read them.</p></Reveal>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {PROBLEMS.map((c, i) => (
                 <Reveal key={c.title} delay={0.1 + i * 0.12} className="h-full">
@@ -299,7 +297,7 @@ export default function ForRecruiters() {
           <div className="mx-auto grid max-w-6xl items-center gap-16 px-5 py-20 lg:grid-cols-2 lg:py-28">
             <div>
               <Reveal><Title top="The" bottom="Solution" /></Reveal>
-              <Reveal delay={0.1}><p className="mt-5 max-w-lg text-lg leading-relaxed">A short test is the first screen. <span className="text-accent">Only the people who do well reach you.</span></p></Reveal>
+              <Reveal delay={0.1}><p className="mt-5 max-w-lg text-lg leading-relaxed">Filter applicants with a test for the role as the first screen. <span className="text-accent">Only the people who do well are shortlisted.</span></p></Reveal>
               <ol className="mt-10 space-y-3">
                 {STEPS.map(([t, d], i) => (
                   <Reveal key={t} delay={0.15 + i * 0.12}>
