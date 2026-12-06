@@ -5,6 +5,8 @@ import { firstName } from '../onboarding/steps'
 import { Card, Kicker } from './Card'
 import { picked, text, weeklyGoal, words } from './facts'
 import { ProfileCard } from './StrengthCard'
+import TopicsPanel from './TopicsPanel'
+import { useMyTopics } from '../lib/candidates'
 import { finished, startPractice, takenByTemplate, TestError, useAvailableTests, useMyAttempts } from '../lib/tests'
 import type { AvailableTest } from '../lib/tests'
 
@@ -149,16 +151,21 @@ function Interview({ answers }: { answers: RoleRow }) {
 
 function Skills({ answers }: { answers: RoleRow }) {
   const skills = picked(answers.answers, 'skills')
+  const topics = useMyTopics().data
   return (
-    <Card title="Strongest and weakest topics">
-      {skills.length > 0 && (
-        <ul className="mb-3 flex flex-wrap gap-2">
-          {skills.map((s) => (
-            <li key={s} className="rounded-full bg-chip px-3.5 py-1.5 text-sm font-semibold">{s}</li>
-          ))}
-        </ul>
+    <Card title="Strongest and weakest topics" className="md:col-span-2">
+      {topics && topics.length > 0 ? <TopicsPanel topics={topics} practise /> : (
+        <>
+          {skills.length > 0 && (
+            <ul className="mb-3 flex flex-wrap gap-2">
+              {skills.map((s) => (
+                <li key={s} className="rounded-full bg-chip px-3.5 py-1.5 text-sm font-semibold">{s}</li>
+              ))}
+            </ul>
+          )}
+          <TopicsPanel topics={[]} />
+        </>
       )}
-      <p className="text-sm text-muted">After your first test, we'll show which of these you know best and which need work.</p>
     </Card>
   )
 }

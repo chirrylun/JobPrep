@@ -5,7 +5,8 @@ import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card, Kicker } from './Card'
 import ActivityPanel from './ActivityPanel'
-import { useMyActivity } from '../lib/candidates'
+import { useMyActivity, useMyTopics } from '../lib/candidates'
+import TopicsPanel from './TopicsPanel'
 import PublicTestCard from '../components/PublicTestCard'
 import TemplateFilters from '../components/TemplateFilters'
 import FilterBar, { Group, Segmented } from '../components/FilterBar'
@@ -173,6 +174,7 @@ function AttemptHistory({ mode, empty }: { mode?: 'practice' | 'real'; empty: Re
 export function ProgressPage() {
   const { data } = useMyAttempts()
   const activity = useMyActivity().data
+  const topics = useMyTopics().data
   const done = finished(data ?? [])
   const avg = done.length ? Math.round(done.reduce((s, a) => s + (a.percent ?? 0), 0) / done.length) : null
   const best = done.length ? Math.max(...done.map((a) => a.percent ?? 0)) : null
@@ -192,6 +194,7 @@ export function ProgressPage() {
           ))}
         </div>
       )}
+      {topics && topics.length > 0 && <Card title="Strongest and weakest topics"><TopicsPanel topics={topics} practise /></Card>}
       {activity && <Card title="How often you practise"><ActivityPanel data={activity} /></Card>}
       {recent.length > 1 && (
         <Card title="Last scores">
