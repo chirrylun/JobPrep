@@ -20,10 +20,10 @@ function Bars({ list, tone }: { list: TopicStat[]; tone: 'good' | 'weak' }) {
   )
 }
 
-/** Which topics someone answers best, and which need work. Needs 3 answered questions on a topic to count. */
+/** Best and weakest topics. A topic needs 3 answered questions to count. */
 export default function TopicsPanel({ topics, who = 'You', practise = false }: { topics: TopicStat[]; who?: string; practise?: boolean }) {
   if (topics.length === 0) {
-    return <p className="text-sm text-muted">{who === 'You' ? 'Finish a test and the topics you know best, and the ones that need work, show up here. A topic needs three answered questions to count.' : 'Not enough finished tests to tell yet.'}</p>
+    return <p className="text-sm text-muted">{who === 'You' ? 'Take a test to see what you know best.' : 'Not enough tests yet.'}</p>
   }
   const { strong, weak } = splitTopics(topics)
   return (
@@ -34,7 +34,7 @@ export default function TopicsPanel({ topics, who = 'You', practise = false }: {
       </div>
       <div>
         <p className="mb-3 text-xs font-bold uppercase tracking-wide text-accent">Needs work</p>
-        {weak.length > 0 ? <Bars list={weak} tone="weak" /> : <p className="text-sm text-muted">{who === 'You' ? 'Nothing stands out as weak yet. Nice.' : 'Nothing stands out as weak.'}</p>}
+        {weak.length > 0 ? <Bars list={weak} tone="weak" /> : <p className="text-sm text-muted">{who === 'You' ? 'Nothing weak yet.' : 'Nothing weak.'}</p>}
         {practise && weak.length > 0 && <p className="mt-3 text-sm"><Link to="/app/practise" className="font-semibold underline">Practise these</Link></p>}
       </div>
     </div>
