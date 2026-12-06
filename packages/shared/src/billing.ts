@@ -74,6 +74,7 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     ],
     paid: [
       'Unlimited tests and candidates',
+      'Strongest and weakest topics for every candidate',
       'Full CV, work history and projects in Discover',
       'Compare candidates side by side (coming soon)',
       'Shortlists with notes, and export (coming soon)',
