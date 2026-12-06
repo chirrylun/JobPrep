@@ -3,6 +3,7 @@ import EditTest from './app/EditTest'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Start from './pages/Start'
+import ForRecruiters from './pages/ForRecruiters'
 import Welcome from './pages/Welcome'
 import Login from './pages/Login'
 import Privacy from './pages/Privacy'
@@ -43,6 +44,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/start" element={<Start />} />
+      <Route path="/for-recruiters" element={<ForRecruiters />} />
       <Route path="/login" element={<Login />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />

@@ -64,6 +64,31 @@ html { scroll-behavior: smooth; }
   .fade-up, .dot, .toast-in { animation: none; }
 }
 
+/* Recruiter page: leaderboard rows slide in, bars fill, the button pulses */
+@keyframes lb-in {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(228, 87, 46, 0.45); }
+  70%, 100% { box-shadow: 0 0 0 16px rgba(228, 87, 46, 0); }
+}
+.lb-row { animation: lb-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bar-grow { transform-origin: left; animation: bar-grow 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.float-slow { animation: float-slow 5s ease-in-out infinite; }
+.pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .lb-row, .bar-grow, .float-slow, .pulse-ring { animation: none; }
+}
+
 /* Scroll-in animation: slide up and fade, one piece after another */
 .reveal {
   opacity: 0;
