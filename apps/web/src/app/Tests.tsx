@@ -8,6 +8,7 @@ import ActivityPanel from './ActivityPanel'
 import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
 import TemplateFilters from '../components/TemplateFilters'
+import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import Stars from '../components/Stars'
 import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
@@ -22,18 +23,6 @@ const Head = ({ kicker, title, text }: { kicker: string; title: string; text?: s
   <div><Kicker>{kicker}</Kicker><h1 className="mt-2 text-4xl sm:text-5xl">{title}</h1>{text && <p className="mt-2 max-w-xl text-lg text-muted">{text}</p>}</div>
 )
 const chip = 'rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide'
-
-/** Small segmented control used for filters. */
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap rounded-full bg-chip p-1">
-      {options.map(([v, l]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${value === v ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>{l}</button>
-      ))}
-    </div>
-  )
-}
 
 /** Seekers: practice tests from the admin, with a tag on the ones already taken. */
 export function PractisePage() {
@@ -67,12 +56,17 @@ export function PractisePage() {
     <div className="space-y-6 fade-up">
       <Head kicker="Practise" title="Practise tests" text="Real questions, a score, and the reason behind every answer. Retake them as often as you like." />
       {all.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, t.charAt(0).toUpperCase() + t.slice(1)])]} />}
-          <Segmented label="Difficulty" value={hard} onChange={setHard} options={[['all', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']]} />
-          <Segmented label="Show" value={show} onChange={setShow} options={[['all', 'All'], ['new', 'Not taken'], ['taken', `Taken (${taken.size})`]]} />
-          {taken.size > 0 && <Link to="/app/progress" className="ml-auto text-sm font-semibold underline">See your scores</Link>}
-        </div>
+        <FilterBar
+          active={hard !== 'all' ? [{ key: 'diff', label: { '1': 'Easy', '2': 'Medium', '3': 'Hard' }[hard] ?? hard, onRemove: () => setHard('all') }] : []}
+          onClear={() => setHard('all')}
+          lead={<>
+            {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, t.charAt(0).toUpperCase() + t.slice(1)])]} />}
+            <Segmented label="Show" value={show} onChange={setShow} options={[['all', 'All'], ['new', 'Not taken'], ['taken', `Taken (${taken.size})`]]} />
+          </>}
+          aside={taken.size > 0 ? <Link to="/app/progress" className="text-sm font-semibold underline">See your scores</Link> : undefined}
+        >
+          <Group label="Difficulty" value={hard} onChange={setHard} options={[['all', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']]} />
+        </FilterBar>
       )}
       {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
       {isLoading && <p className="text-muted">Loading…</p>}

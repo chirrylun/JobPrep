@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Card } from './Card'
-import { Chip, FilterRow, Head } from './filters'
+import { Head } from './filters'
+import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import CandidateProfile from './CandidateProfile'
 import { LEVEL, TRACK, useCandidates } from '../lib/candidates'
 import type { CandidateFilters } from '../lib/candidates'
@@ -47,21 +48,14 @@ export default function Candidates() {
 
           {!chosen && <p className="text-muted">Choose a test above to see its candidates.</p>}
 
-          {chosen && <div className="space-y-3 rounded-3xl border border-line bg-white p-4 sm:p-5">
-            <FilterRow label="Result">
-              <Chip on={f.result === 'all'} onClick={() => set({ result: 'all' })}>Everyone</Chip>
-              <Chip on={f.result === 'passed'} onClick={() => set({ result: 'passed' })}>Passed</Chip>
-              <Chip on={f.result === 'review'} onClick={() => set({ result: 'review' })}>Answers to read</Chip>
-            </FilterRow>
-            <FilterRow label="Score">
-              {[[0, 'Any'], [50, '50%+'], [70, '70%+'], [90, '90%+']].map(([v, l]) => <Chip key={v} on={f.min === v} onClick={() => set({ min: Number(v) })}>{l}</Chip>)}
-            </FilterRow>
-            <FilterRow label="Order">
-              <Chip on={f.sort === 'score'} onClick={() => set({ sort: 'score' })}>Best score</Chip>
-              <Chip on={f.sort === 'recent'} onClick={() => set({ sort: 'recent' })}>Newest</Chip>
-              {filtered && <button type="button" className="ml-auto text-sm font-semibold text-muted underline" onClick={() => setF({ test: f.test, result: 'all', min: 0, sort: f.sort })}>Clear filters</button>}
-            </FilterRow>
-          </div>}
+          {chosen && <FilterBar
+            active={f.min > 0 ? [{ key: 'min', label: `${f.min}%+ score`, onRemove: () => set({ min: 0 }) }] : []}
+            onClear={() => setF({ test: f.test, result: 'all', min: 0, sort: f.sort })}
+            lead={<Segmented label="Result" value={f.result} onChange={(result) => set({ result })} options={[['all', 'Everyone'], ['passed', 'Passed'], ['review', 'Answers to read']]} />}
+            aside={<Segmented label="Order" value={f.sort} onChange={(sort) => set({ sort })} options={[['score', 'Best score'], ['recent', 'Newest']]} />}
+          >
+            <Group label="Score" value={String(f.min)} onChange={(v) => set({ min: Number(v) })} options={[['0', 'Any'], ['50', '50%+'], ['70', '70%+'], ['90', '90%+']]} />
+          </FilterBar>}
 
           {chosen && isLoading && <p className="text-muted">Loading…</p>}
           {chosen && error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Card } from './Card'
 import { Button } from '../components/Button'
-import { Chip, FilterRow, Head } from './filters'
+import { Head } from './filters'
+import FilterBar, { Group, Segmented, SkillPicker } from '../components/FilterBar'
 import CandidateProfile from './CandidateProfile'
 import { LEVEL, TRACK, useDiscover, useFacets } from '../lib/candidates'
 import type { DiscoverFilters } from '../lib/candidates'
@@ -12,15 +13,11 @@ const PAGE = 18
 export default function Discover() {
   const [f, setF] = useState<DiscoverFilters>({ track: '', level: '', skills: [], min: 0, page: 0, mine: false })
   const [open, setOpen] = useState<string | null>(null)
-  const [all, setAll] = useState(false)
   const facets = useFacets(f.track).data?.skills ?? []
   const { data, isLoading, error, isFetching } = useDiscover(f)
   const set = (p: Partial<DiscoverFilters>) => setF((x) => ({ ...x, page: 0, ...p }))
   const toggle = (s: string) => set({ skills: f.skills.includes(s) ? f.skills.filter((x) => x !== s) : [...f.skills, s] })
   const filtered = f.track !== '' || f.level !== '' || f.skills.length > 0 || f.min > 0
-  // Picked skills always show, even if they fall off the top of the list.
-  const list = [...new Set([...f.skills, ...facets.map((s) => s.name)])]
-  const shown = all ? list : list.slice(0, 12)
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1
 
   return (
@@ -34,25 +31,19 @@ export default function Discover() {
         ))}
       </div>
 
-      <div className="space-y-3 rounded-3xl border border-line bg-white p-4 sm:p-5">
-        <FilterRow label="Role">
-          <Chip on={f.track === ''} onClick={() => set({ track: '', skills: [] })}>Any</Chip>
-          {Object.entries(TRACK).map(([v, l]) => <Chip key={v} on={f.track === v} onClick={() => set({ track: v, skills: [] })}>{l}</Chip>)}
-        </FilterRow>
-        <FilterRow label="Level">
-          <Chip on={f.level === ''} onClick={() => set({ level: '' })}>Any</Chip>
-          {Object.entries(LEVEL).map(([v, l]) => <Chip key={v} on={f.level === v} onClick={() => set({ level: v })}>{l}</Chip>)}
-        </FilterRow>
-        <FilterRow label="Skills">
-          {shown.length === 0 && <span className="text-sm text-muted">Skills show up here as people add them.</span>}
-          {shown.map((s) => <Chip key={s} on={f.skills.includes(s)} onClick={() => toggle(s)}>{s}</Chip>)}
-          {list.length > 12 && <button type="button" className="text-sm font-semibold underline" onClick={() => setAll(!all)}>{all ? 'Fewer' : `${list.length - 12} more`}</button>}
-        </FilterRow>
-        <FilterRow label="Score">
-          {[[0, 'Any'], [50, '50%+'], [70, '70%+'], [90, '90%+']].map(([v, l]) => <Chip key={v} on={f.min === v} onClick={() => set({ min: Number(v) })}>{l}</Chip>)}
-          {filtered && <button type="button" className="ml-auto text-sm font-semibold text-muted underline" onClick={() => setF({ track: '', level: '', skills: [], min: 0, page: 0, mine: f.mine })}>Clear filters</button>}
-        </FilterRow>
-      </div>
+      <FilterBar
+        active={[
+          ...(f.level ? [{ key: 'level', label: LEVEL[f.level] ?? f.level, onRemove: () => set({ level: '' }) }] : []),
+          ...f.skills.map((s) => ({ key: `s-${s}`, label: s, onRemove: () => toggle(s) })),
+          ...(f.min > 0 ? [{ key: 'min', label: `${f.min}%+ best score`, onRemove: () => set({ min: 0 }) }] : []),
+        ]}
+        onClear={() => setF({ track: '', level: '', skills: [], min: 0, page: 0, mine: f.mine })}
+        lead={<Segmented label="Role" value={f.track} onChange={(track) => set({ track, skills: [] })} options={[['', 'All roles'], ...Object.entries(TRACK) as [string, string][]]} />}
+      >
+        <Group label="Level" value={f.level} onChange={(level) => set({ level })} options={[['', 'Any'], ...Object.entries(LEVEL) as [string, string][]]} />
+        <SkillPicker skills={facets.map((s) => s.name)} value={f.skills} onChange={(skills) => set({ skills })} empty="Skills show up here as people add them." />
+        <Group label="Best test score" value={String(f.min)} onChange={(v) => set({ min: Number(v) })} options={[['0', 'Any'], ['50', '50%+'], ['70', '70%+'], ['90', '90%+']]} />
+      </FilterBar>
 
       {isLoading && <p className="text-muted">Loading…</p>}
       {error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
