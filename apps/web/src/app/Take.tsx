@@ -187,7 +187,6 @@ export function ResultView({ result }: { result: Result }) {
       {real && (
         <Card className="mt-6">
           <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
-          {guest && <p className="mt-2 text-muted">They can see your name, your email if you gave one, and this score.</p>}
         </Card>
       )}
       {result.review && (
