@@ -23,7 +23,7 @@ export function tier(p: number): { label: string; color: string; soft: string } 
   if (p >= 75) return { label: 'Great job', color: LEAF, soft: LEAF_SOFT }
   if (p >= 60) return { label: 'Good', color: INK, soft: CHIP }
   if (p >= 40) return { label: 'Good try', color: ACCENT, soft: ACCENT_SOFT }
-  return { label: 'Keep going', color: ACCENT, soft: ACCENT_SOFT }
+  return { label: 'You can do better', color: ACCENT, soft: ACCENT_SOFT }
 }
 const who = (s: Share) => s.name.trim() || 'Someone'
 const clip = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
