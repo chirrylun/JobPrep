@@ -26,7 +26,7 @@ export const shareLink = (code: string, k: KindOfShare) => (API ? `${API}/s/${co
 export const shareImage = (code: string, k: KindOfShare, size: 'og' | 'square' = 'og', download = false) =>
   API ? `${API}/share/${code}/image.png?k=${k}&size=${size}${download ? '&download=1' : ''}` : null
 
-export const tierOf = (p: number) => (p >= 90 ? 'Interview ready' : p >= 75 ? 'Sharp' : p >= 60 ? 'Solid' : p >= 40 ? 'Warming up' : 'Just getting started')
+export const tierOf = (p: number) => (p >= 90 ? 'Excellent' : p >= 75 ? 'Great job' : p >= 60 ? 'Good' : p >= 40 ? 'Good try' : 'Keep going')
 
 export const shareText = (s: NonNullable<SharePreview>, k: KindOfShare) =>
   k === 'c' ? `I scored ${s.percent}% on "${s.title}" on jobsprep. Think you can beat it?` : `I scored ${s.percent}% on "${s.title}" on jobsprep.`

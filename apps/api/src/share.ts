@@ -19,11 +19,11 @@ const ACCENT = '#e4572e', ACCENT_SOFT = '#fdece6', LEAF = '#2f7d5b', LEAF_SOFT =
 const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 
 export function tier(p: number): { label: string; color: string; soft: string } {
-  if (p >= 90) return { label: 'Interview ready', color: LEAF, soft: LEAF_SOFT }
-  if (p >= 75) return { label: 'Sharp', color: LEAF, soft: LEAF_SOFT }
-  if (p >= 60) return { label: 'Solid', color: INK, soft: CHIP }
-  if (p >= 40) return { label: 'Warming up', color: ACCENT, soft: ACCENT_SOFT }
-  return { label: 'Just getting started', color: ACCENT, soft: ACCENT_SOFT }
+  if (p >= 90) return { label: 'Excellent', color: LEAF, soft: LEAF_SOFT }
+  if (p >= 75) return { label: 'Great job', color: LEAF, soft: LEAF_SOFT }
+  if (p >= 60) return { label: 'Good', color: INK, soft: CHIP }
+  if (p >= 40) return { label: 'Good try', color: ACCENT, soft: ACCENT_SOFT }
+  return { label: 'Keep going', color: ACCENT, soft: ACCENT_SOFT }
 }
 const who = (s: Share) => s.name.trim() || 'Someone'
 const clip = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
