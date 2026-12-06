@@ -310,3 +310,26 @@ export async function fetchTemplateDifficulties(): Promise<Record<string, number
   if (error) throw error
   return (data ?? {}) as Record<string, number | null>
 }
+
+/* ---- Shares and challenges ---- */
+
+export type ShareStats = {
+  shares: number; shares_7d: number; challenges: number; results: number; sent: number; channels: Record<string, number>
+  plays: number; plays_guests: number; finished: number; beaten: number; signed_up: number
+}
+export type ShareRow = {
+  code: string; name: string; percent: number; created_at: string; title: string; mode: 'practice' | 'real'; user_id: string
+  sharer: string; sharer_guest: boolean; challenged: number; shown: number; sent: number; plays: number; beaten: number
+}
+export const SHARE_STATS_KEY = ['admin', 'share-stats'] as const
+export const SHARES_KEY = ['admin', 'shares'] as const
+export async function fetchShareStats(): Promise<ShareStats> {
+  const { data, error } = await db().rpc('admin_share_stats')
+  if (error) throw error
+  return data as ShareStats
+}
+export async function fetchShares(page: number): Promise<{ total: number; rows: ShareRow[] }> {
+  const { data, error } = await db().rpc('admin_shares', { p_page: page })
+  if (error) throw error
+  return data as { total: number; rows: ShareRow[] }
+}

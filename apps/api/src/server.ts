@@ -6,8 +6,9 @@ import { registerCvRoutes } from './cv'
 import { registerBillingRoutes } from './billing'
 import { registerNotificationRoutes } from './notifications'
 import { registerMarketing } from './marketing'
+import { registerShareRoutes } from './share'
 
-const app = Fastify({ logger: true })
+const app = Fastify({ logger: true, trustProxy: true })
 
 const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
   .split(',')
@@ -21,7 +22,7 @@ const supabase = createClient(
 
 // Every route except /health needs a valid Supabase access token
 app.addHook('preHandler', async (req, reply) => {
-  if (req.method === 'OPTIONS' || req.url === '/health' || req.url === '/billing/webhook' || req.url === '/billing/config' || req.url.startsWith('/notifications/')) return
+  if (req.method === 'OPTIONS' || req.url === '/health' || req.url === '/billing/webhook' || req.url === '/billing/config' || req.url.startsWith('/notifications/') || req.url.startsWith('/s/') || req.url.startsWith('/share/')) return
   const token = req.headers.authorization?.replace('Bearer ', '')
   if (!token) return reply.code(401).send({ error: 'Missing token' })
   const { data, error } = await supabase.auth.getUser(token)
@@ -33,6 +34,7 @@ registerCvRoutes(app, supabase)
 registerBillingRoutes(app, supabase)
 registerNotificationRoutes(app, supabase)
 registerMarketing(app, supabase)
+registerShareRoutes(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 

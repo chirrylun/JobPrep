@@ -7,6 +7,8 @@ import { Card, Kicker } from './Card'
 import AuthForm from '../components/AuthForm'
 import PublicTestCard from '../components/PublicTestCard'
 import { prepareGuestClaim, useSessionKind } from '../lib/guest'
+import ShareCard from './ShareCard'
+import { useAttemptChallenge } from '../lib/share'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
 
@@ -118,7 +120,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
     return () => events.forEach((n) => document.removeEventListener(n, stop))
   }, [result])
 
-  if (result) return <ResultView result={result} />
+  if (result) return <ResultView result={result} attemptId={id} />
 
   const item = attempt.items[index]
   const answered = (n: number) => { const a = answers[String(n)]; return Boolean(a?.selected?.length || a?.text?.trim()) }
@@ -170,10 +172,10 @@ function ResultLoader({ id }: { id: string }) {
   const r = useQuery({ queryKey: ['tests', 'result', id], queryFn: () => rpc<Result>('get_result', { p_attempt: id }) })
   if (r.isLoading) return <p className="text-muted">Loading…</p>
   if (!r.data) return <Navigate to="/" replace />
-  return <ResultView result={r.data} />
+  return <ResultView result={r.data} attemptId={id} />
 }
 
-export function ResultView({ result }: { result: Result }) {
+export function ResultView({ result, attemptId }: { result: Result; attemptId?: string }) {
   const real = result.mode === 'real'
   const guest = useSessionKind() === 'guest'
   return (
@@ -189,6 +191,8 @@ export function ResultView({ result }: { result: Result }) {
           <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
         </Card>
       )}
+      {attemptId && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
       {result.review && (
         <ol className="mt-8 space-y-4">
           {result.review.map((q, n) => {
@@ -259,5 +263,21 @@ function GuestCta() {
         </section>
       )}
     </>
+  )
+}
+
+/** When this test was started from a friend's challenge: how you did against their score. */
+function ChallengeBanner({ attemptId, percent }: { attemptId: string; percent: number }) {
+  const c = useAttemptChallenge(attemptId).data
+  if (!c) return null
+  const who = c.name.trim() || 'them'
+  const won = percent > c.percent, tied = percent === c.percent
+  return (
+    <div role="status" className="mt-6 rounded-3xl bg-chip px-5 py-4">
+      <p className="text-lg font-extrabold">
+        {won ? `You beat ${who}'s ${c.percent}%.` : tied ? `You matched ${who}'s ${c.percent}%.` : `${who === 'them' ? 'They' : who} scored ${c.percent}%. You scored ${percent}%.`}
+      </p>
+      <p className="mt-0.5 text-muted">{won ? 'You can send it on to someone else.' : tied ? 'Same score.' : 'You can take it again from their link.'}</p>
+    </div>
   )
 }

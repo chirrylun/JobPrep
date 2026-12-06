@@ -12,12 +12,14 @@ import AppHome from './app/Home'
 import Placeholder from './app/Placeholder'
 import Candidates from './app/Candidates'
 import Discover from './app/Discover'
+import SharesPage from './admin/SharesPage'
 import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
 import { MyTestsPage, NewTestPage, PractisePage, ProgressPage, TestResultsPage } from './app/Tests'
 import { TestRunner } from './app/Take'
+import ShareLanding from './pages/ShareLanding'
 import TestLanding from './pages/TestLanding'
 import TakeShell from './pages/TakeShell'
 import AdminLayout from './admin/AdminLayout'
@@ -46,6 +48,8 @@ export default function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/t/:slug" element={<TestLanding />} />
+      <Route path="/c/:code" element={<ShareLanding kind="c" />} />
+      <Route path="/r/:code" element={<ShareLanding kind="r" />} />
       <Route path="/take/:id" element={<TakeShell />} />
 
       <Route path="/app/switch/:role" element={<SwitchRole />} />
@@ -74,6 +78,7 @@ export default function App() {
         <Route index element={<Overview />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="guests" element={<GuestsPage />} />
+        <Route path="shares" element={<SharesPage />} />
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="templates" element={<TemplatesPage />} />
