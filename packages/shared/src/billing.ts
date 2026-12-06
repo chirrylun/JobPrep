@@ -68,7 +68,7 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     usdOnce: { 1: 80, 3: 215, 12: 720 },
     gbpOnce: { 1: 60, 3: 160, 12: 540 },
     free: [
-      '1 test, with the first 5 results from your own link',
+      '3 tests, with the first 5 results of each from your own link',
       'Full scores, ranking and contact for the people who take it',
       'A short preview of candidates in Discover',
     ],

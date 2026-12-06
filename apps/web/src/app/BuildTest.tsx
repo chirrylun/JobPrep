@@ -327,7 +327,7 @@ export default function BuildTest() {
             </div>
           )}
           {error === 'FREE_LIMIT' ? (
-            <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 1 test. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
+            <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 3 tests. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
           ) : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}
         </div>
       ),
