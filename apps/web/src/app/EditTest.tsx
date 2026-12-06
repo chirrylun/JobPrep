@@ -76,6 +76,7 @@ function Questions({ test }: { test: EditableTest }) {
           <Button variant="ghost" disabled={busy !== '' || test.items.length >= 40} onClick={() => setAdding(!adding)}>Write your own</Button>
         </div>}
       </div>
+      <p className="text-sm text-muted">Each candidate gets their own set: our questions are drawn fresh for every person at the same topic and difficulty as the ones below, so answers can't be passed around. Your own questions are the same for everyone.</p>
       {locked && <p className="rounded-2xl bg-chip p-4 text-sm font-semibold">Someone has already started this test, so the questions are locked to keep everyone's scores fair. To change them, make a new test.</p>}
       {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
       {adding && !locked && (
