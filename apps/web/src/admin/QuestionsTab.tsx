@@ -22,6 +22,8 @@ export default function QuestionsTab() {
   const [track, setTrack] = useState('')
   const [level, setLevel] = useState('')
   const [status, setStatus] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [deleting, setDeleting] = useState(false)
 
   const save = useMutation({
     mutationFn: ({ id, q }: { id: string | null; q: Parameters<typeof saveQuestion>[1] }) => saveQuestion(id, q),
@@ -75,6 +77,48 @@ export default function QuestionsTab() {
   }
 
   const rows = (data ?? []).filter((r) => (!track || r.track === track) && (!level || r.level === level) && (!status || r.status === status))
+  // Only questions that are on screen can be deleted in bulk, so a filter never hides a deletion.
+  const picked = rows.filter((r) => selected.has(r.id))
+  const allPicked = rows.length > 0 && picked.length === rows.length
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAll() {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (allPicked) rows.forEach((r) => next.delete(r.id))
+      else rows.forEach((r) => next.add(r.id))
+      return next
+    })
+  }
+
+  async function removePicked() {
+    const ids = picked.map((r) => r.id)
+    if (ids.length === 0) return
+    const word = ids.length === 1 ? 'question' : 'questions'
+    if (!window.confirm(`Delete ${ids.length} ${word}? Tests already generated keep their copy. This cannot be undone.`)) return
+    setDeleting(true)
+    const results: { id: string; err: string | null | undefined }[] = []
+    // A few at a time, so a long list does not flood the server.
+    for (let n = 0; n < ids.length; n += 10) {
+      const batch = await Promise.all(ids.slice(n, n + 10).map(async (id) => ({ id, err: (await deleteQuestion(id)) as string | null | undefined })))
+      results.push(...batch)
+    }
+    setDeleting(false)
+    const failed = results.filter((r) => r.err)
+    const done = results.length - failed.length
+    setSelected(new Set(failed.map((r) => r.id)))
+    if (done > 0) toast.success(`${done} ${done === 1 ? 'question' : 'questions'} deleted`)
+    if (failed.length > 0) toast.error(`${failed.length} could not be deleted`, failed[0].err ?? '')
+    await qc.invalidateQueries({ queryKey: QUESTIONS_KEY })
+  }
 
   return (
     <div className="space-y-4">
@@ -101,10 +145,29 @@ export default function QuestionsTab() {
         <Card><p className="text-muted">{data.length === 0 ? 'No questions yet. Add the first one.' : 'Nothing matches those filters.'}</p></Card>
       )}
 
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
+            <input type="checkbox" className="h-4 w-4 accent-ink" checked={allPicked} onChange={toggleAll} />
+            {allPicked ? 'Clear selection' : `Select all ${rows.length}`}
+          </label>
+          {picked.length > 0 && (
+            <>
+              <span className="text-sm text-muted">{picked.length} selected</span>
+              <button type="button" disabled={deleting} onClick={() => void removePicked()}
+                className="ml-auto rounded-full border border-accent px-4 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40">
+                {deleting ? 'Deleting…' : `Delete ${picked.length}`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <ul className="space-y-3">
         {rows.map((r) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => open(r)} className="block w-full rounded-3xl border border-line bg-white p-5 text-left transition hover:border-ink">
+          <li key={r.id} className="flex items-start gap-3">
+            <input type="checkbox" aria-label="Select question" className="mt-6 h-4 w-4 shrink-0 accent-ink" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
+            <button type="button" onClick={() => open(r)} className="block min-w-0 flex-1 rounded-3xl border border-line bg-white p-5 text-left transition hover:border-ink">
               <div className="flex flex-wrap items-center gap-2">
                 <Pill>{KIND_LABEL[r.kind]}</Pill>
                 <Pill>{r.track}</Pill>
