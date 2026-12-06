@@ -393,16 +393,13 @@ function RecruiterTests() {
             <Link to="/app/tests/pick" className="font-semibold underline">Browse all {ours.length} and filter</Link>
           </div>
           <TemplateError error={use.error} />
-          <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
-            {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} className="w-[82%] shrink-0 snap-start md:w-auto" />)}
-            <li className="flex w-[82%] shrink-0 snap-start md:w-auto">
-              <Link to="/app/tests/pick" className="flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-ink p-6 text-center transition hover:bg-chip">
-                <span className="text-xl font-extrabold">View more</span>
-                <span className="mt-1 text-sm text-muted">{ours.length > 3 ? `${ours.length - 3} more tests` : 'Filter by role, level and skill'}</span>
-                <span aria-hidden className="mt-3 text-2xl">→</span>
-              </Link>
-            </li>
+          <ul className="grid gap-4 md:grid-cols-3">
+            {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
           </ul>
+          <Link to="/app/tests/pick" className="flex items-center justify-between gap-3 rounded-full border border-dashed border-ink px-6 py-3.5 font-semibold transition hover:bg-chip">
+            <span>View more{ours.length > 3 ? ` · ${ours.length - 3} more tests` : ' · filter by role, level and skill'}</span>
+            <span aria-hidden className="text-xl">→</span>
+          </Link>
         </section>
       )}
     </div>
