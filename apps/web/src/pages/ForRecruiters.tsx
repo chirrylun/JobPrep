@@ -8,7 +8,9 @@ import { ButtonLink } from '../components/Button'
 import { PLANS, TRIAL_DAYS } from '../../../../packages/shared/src/index'
 
 const HIRE = '/start?path=hire'
-const eyebrow = 'text-sm font-bold uppercase tracking-[0.14em]'
+const eyebrow = 'inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold normal-case tracking-normal'
+const card = 'rounded-[28px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(35,31,32,0.04),0_12px_32px_-12px_rgba(35,31,32,0.12)] sm:p-7'
+const kicker = 'text-xs font-bold uppercase tracking-wide text-muted'
 const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`
 
 /** True once the element has scrolled into view. Everything shows straight away without IntersectionObserver. */
@@ -47,14 +49,14 @@ function CountUp({ to, delay = 0, run = true }: { to: number; delay?: number; ru
 /** Big two-tone heading: first line ink, second line orange. */
 function Title({ top, bottom, className = '' }: { top: string; bottom: string; className?: string }) {
   return (
-    <h2 className={`text-5xl sm:text-7xl ${className}`}>
+    <h2 className={`text-4xl sm:text-5xl ${className}`}>
       {top}<br /><span className="text-accent">{bottom}</span>
     </h2>
   )
 }
 
 const Icon = ({ children }: { children: ReactNode }) => (
-  <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 )
 
 const Check = () => (
@@ -75,34 +77,37 @@ const BOARD = [
 
 function Leaderboard() {
   const row = (r: (typeof BOARD)[number], i: number) => {
-    const top = i === 0
     const out = i >= 3
     const delay = 0.5 + i * 0.28
     return (
-      <div key={r.name} className={`lb-row flex items-center gap-3 rounded-2xl px-3 py-3 sm:gap-4 sm:px-4 ${top ? 'bg-accent-soft' : ''} ${out ? 'opacity-55' : ''}`} style={{ animationDelay: `${delay}s` }}>
-        <span className={`w-6 text-xl font-extrabold ${top ? 'text-accent' : 'text-muted'}`}>{i + 1}</span>
-        <span className="w-24 truncate text-base font-semibold sm:w-32 sm:text-lg">{r.name}</span>
-        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-line">
-          <span className={`bar-grow block h-full rounded-full ${top ? 'bg-accent' : 'bg-leaf'}`} style={{ width: `${r.pct}%`, animationDelay: `${delay + 0.1}s` }} />
-        </span>
-        <span className="w-12 text-right text-lg font-bold tabular-nums"><CountUp to={r.pct} delay={delay + 0.1} />%</span>
-      </div>
+      <li key={r.name} className={`lb-row flex items-center gap-4 py-3.5 ${out ? 'opacity-55' : ''}`} style={{ animationDelay: `${delay}s` }}>
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${i === 0 ? 'bg-ink text-paper' : 'bg-chip text-muted'}`} aria-label={`Rank ${i + 1}`}>{i + 1}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-[15px] font-semibold">{r.name}</span>
+            <span className="text-[15px] font-bold tabular-nums"><CountUp to={r.pct} delay={delay + 0.1} />%</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-chip">
+            <div className={`bar-grow h-1.5 rounded-full ${i === 0 ? 'bg-leaf' : 'bg-leaf/55'}`} style={{ width: `${r.pct}%`, animationDelay: `${delay + 0.1}s` }} />
+          </div>
+        </div>
+      </li>
     )
   }
   return (
-    <div className="relative">
-      <div className="absolute -right-6 -top-6 h-48 w-48 rounded-full bg-accent-soft sm:-right-12 sm:-top-10 sm:h-72 sm:w-72" aria-hidden="true" />
-      <div className="relative rounded-[2rem] border border-line bg-white p-5 shadow-[0_30px_60px_-30px_rgba(35,31,32,0.25)] sm:p-7" role="img" aria-label="Sample results for a backend developer test, ranked from 94 percent down to 37 percent">
-        <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-          <p className="text-lg font-extrabold">Backend developer</p>
-          <p className="text-sm text-muted">Sample results</p>
-        </div>
-        {BOARD.slice(0, 3).map((r, i) => row(r, i))}
-        <div className="lb-row my-2 flex items-center gap-3 px-3 text-xs font-bold uppercase tracking-[0.14em] text-muted" style={{ animationDelay: '1.4s' }}>
-          <span className="h-px flex-1 border-t border-dashed border-muted/50" />Not shortlisted<span className="h-px flex-1 border-t border-dashed border-muted/50" />
-        </div>
-        {BOARD.slice(3).map((r, i) => row(r, i + 3))}
+    <div className={card} role="group" aria-label="Sample results for a backend developer test, ranked best first">
+      <div className="flex items-center justify-between gap-3">
+        <span className="rounded-full bg-chip px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">Top scores</span>
+        <span className="rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold text-leaf">Backend test</span>
       </div>
+      <ul className="mt-4 divide-y divide-line">
+        {BOARD.slice(0, 3).map((r, i) => row(r, i))}
+        <li className="lb-row flex items-center gap-3 py-3 text-[11px] font-bold uppercase tracking-wider text-muted" style={{ animationDelay: '1.4s' }}>
+          <span className="flex-1 border-t border-dashed border-muted/50" />Not shortlisted<span className="flex-1 border-t border-dashed border-muted/50" />
+        </li>
+        {BOARD.slice(3).map((r, i) => row(r, i + 3))}
+      </ul>
+      <p className="mt-4 text-xs text-muted">Names and scores used here are not real.</p>
     </div>
   )
 }
@@ -135,26 +140,51 @@ const STEPS = [
   ['Start from the top', 'Results come back ranked, best first.'],
 ]
 
-function JobPostMock() {
+const OPTIONS = ['200 OK', '201 Created', '204 No Content']
+
+/** What an applicant sees: the real test screen, in small. */
+function TestMock() {
+  const [ref, seen] = useInView<HTMLDivElement>(0.4)
+  const [left, setLeft] = useState(18 * 60 + 42)
+  useEffect(() => {
+    if (!seen) return
+    const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000)
+    return () => clearInterval(t)
+  }, [seen])
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   return (
-    <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
-      <div className="rounded-[1.75rem] border border-line bg-white p-6 shadow-[0_30px_60px_-30px_rgba(35,31,32,0.25)]">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-ink text-sm font-extrabold text-paper">AC</span>
-          <div><p className="font-bold leading-tight">Backend Developer</p><p className="text-sm text-muted">Acme Pay · Lagos</p></div>
+    <div ref={ref} className="relative mx-auto w-full max-w-md">
+      <div className={card} aria-hidden="true">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className={kicker}>Backend developer test</p>
+            <p className="mt-1 text-sm text-muted">Question 2 of 5</p>
+          </div>
+          <p className="rounded-full bg-chip px-4 py-1.5 text-lg font-extrabold tabular-nums">{mmss}</p>
         </div>
-        <p className="mt-5 text-muted">We are hiring a developer to build and run our payments APIs. Take a short test to apply.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="rounded-full bg-chip px-3 py-1 text-sm font-semibold">Node.js</span>
-          <span className="rounded-full bg-chip px-3 py-1 text-sm font-semibold">SQL</span>
-          <span className="rounded-full bg-chip px-3 py-1 text-sm font-semibold">APIs</span>
+        <div className="mt-3 h-1.5 rounded-full bg-chip">
+          <div className="h-1.5 rounded-full bg-ink transition-all duration-700" style={{ width: seen ? '40%' : '20%' }} />
         </div>
-        <div className="mt-6 flex gap-3">
-          <span className="flex-1 rounded-full bg-chip py-3 text-center font-semibold">View details</span>
-          <span className="pulse-ring flex-1 rounded-full bg-accent py-3 text-center font-semibold text-white">Take the test</span>
+        <h3 className="mt-6 text-xl font-extrabold leading-snug tracking-tight">Which status code should an API return when a new record is created?</h3>
+        <div className="mt-5 space-y-2.5">
+          {OPTIONS.map((o, i) => {
+            const on = i === 1 && seen
+            return (
+              <div key={o} className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 transition-colors duration-500 ${on ? 'border-ink bg-chip' : 'border-line bg-white'}`} style={{ transitionDelay: on ? '1.1s' : '0s' }}>
+                <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition-colors duration-500 ${on ? 'border-ink' : 'border-muted/60'}`} style={{ transitionDelay: on ? '1.1s' : '0s' }}>
+                  <span className={`h-2 w-2 rounded-full bg-ink transition-opacity duration-500 ${on ? 'opacity-100' : 'opacity-0'}`} style={{ transitionDelay: on ? '1.1s' : '0s' }} />
+                </span>
+                <span className="leading-snug">{o}</span>
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-6 flex items-center gap-3">
+          <span className="inline-flex rounded-full border border-line bg-white px-6 py-3 text-base font-semibold">Back</span>
+          <span className="pulse-ring inline-flex rounded-full bg-ink px-6 py-3 text-base font-semibold text-paper">Next</span>
         </div>
       </div>
-      <div className="float-slow absolute -bottom-6 -left-4 rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-paper sm:-left-10">
+      <div className="float-slow absolute -bottom-5 -left-3 rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper sm:-left-8" aria-hidden="true">
         jobsprep.online/t/backend-dev
       </div>
     </div>
@@ -179,18 +209,18 @@ const TOPICS = [
 function CandidateMock() {
   const [ref, seen] = useInView<HTMLDivElement>(0.35)
   return (
-    <div ref={ref} className="rounded-[2rem] border border-line bg-white p-6 shadow-[0_30px_60px_-30px_rgba(35,31,32,0.25)] sm:p-8" role="img" aria-label="Sample candidate. Strongest: Node.js 96 percent, SQL 90 percent. Weakest: Testing 52 percent.">
+    <div ref={ref} className={card} role="img" aria-label="Sample candidate. Strongest: Node.js 96 percent, SQL 90 percent. Weakest: Testing 52 percent.">
       <div className="flex items-start justify-between gap-3">
-        <div><p className="text-3xl font-extrabold tracking-tight">Amaka O.</p><p className="mt-1 text-muted">Backend developer</p></div>
+        <div><p className="text-2xl font-extrabold tracking-tight">Amaka O.</p><p className="mt-1 text-muted">Backend developer</p></div>
         <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">Pro</span>
       </div>
       {(['Strongest', 'Weakest'] as const).map((label) => (
         <div key={label} className="mt-6">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-muted">{label}</p>
+          <p className={`mb-2 ${kicker}`}>{label}</p>
           {TOPICS.filter((t) => t.weak === (label === 'Weakest')).map((t, i) => (
             <div key={t.name} className="flex items-center gap-4 py-2">
               <span className="w-20 font-semibold sm:w-24">{t.name}</span>
-              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-line">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip">
                 <span className={`block h-full rounded-full transition-transform duration-1000 ease-out ${t.weak ? 'bg-accent' : 'bg-leaf'}`} style={{ width: `${t.pct}%`, transformOrigin: 'left', transform: seen ? 'scaleX(1)' : 'scaleX(0)', transitionDelay: `${0.15 + i * 0.15}s` }} />
               </span>
               <span className="w-12 text-right font-bold tabular-nums">{t.pct}%</span>
@@ -227,18 +257,18 @@ export default function ForRecruiters() {
 
       <main>
         {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-28">
+        <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-16 pt-10 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
           <div>
             <p className={`${eyebrow} fade-up text-accent`}>For recruiters</p>
-            <h1 className="fade-up mt-5 text-6xl sm:text-8xl">
+            <h1 className="fade-up mt-6 text-5xl sm:text-6xl lg:text-7xl">
               Screen applicants<br /><span className="text-accent">before you read a CV.</span>
             </h1>
-            <p className="fade-up mt-7 max-w-xl text-xl leading-snug text-muted sm:text-2xl" style={{ animationDelay: '0.1s' }}>
+            <p className="fade-up mt-7 max-w-xl text-xl leading-relaxed text-muted" style={{ animationDelay: '0.1s' }}>
               Put one test link in your job post. Applicants are ranked by how they do, best first, so you only read the CVs worth your time.
             </p>
             <div className="fade-up mt-9 flex flex-wrap items-center gap-3" style={{ animationDelay: '0.2s' }}>
-              <ButtonLink to={HIRE} className="!px-8 !py-4 !text-lg">Start free as a recruiter</ButtonLink>
-              <a href="#how" className="rounded-full px-5 py-4 text-lg font-semibold hover:bg-chip">See how it works</a>
+              <ButtonLink to={HIRE} >Start free as a recruiter</ButtonLink>
+              <a href="#how" className="rounded-full px-5 py-3 text-base font-semibold hover:bg-chip">See how it works</a>
             </div>
             <p className="fade-up mt-4 text-sm text-muted" style={{ animationDelay: '0.3s' }}>No card needed. {TRIAL_DAYS}-day Pro trial when you want more.</p>
           </div>
@@ -247,16 +277,16 @@ export default function ForRecruiters() {
 
         {/* Problem */}
         <section className="bg-chip">
-          <div className="mx-auto max-w-6xl px-5 py-20 lg:py-28">
+          <div className="mx-auto max-w-6xl px-5 py-16 lg:py-24">
             <Reveal><Title top="The" bottom="Problem" /></Reveal>
-            <Reveal delay={0.1}><p className="mt-7 max-w-2xl text-xl leading-snug sm:text-2xl">Every opening brings a flood of CVs, and <span className="text-accent">no way to filter out the weak ones</span> before someone reads them.</p></Reveal>
+            <Reveal delay={0.1}><p className="mt-5 max-w-2xl text-lg leading-relaxed">Every opening brings a flood of CVs, and <span className="text-accent">no way to filter out the weak ones</span> before someone reads them.</p></Reveal>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {PROBLEMS.map((c, i) => (
                 <Reveal key={c.title} delay={0.1 + i * 0.12} className="h-full">
-                  <div className="h-full rounded-[1.75rem] bg-ink p-8 text-paper transition hover:-translate-y-1">
+                  <div className="h-full rounded-[28px] bg-ink p-7 text-paper transition hover:-translate-y-1">
                     <span className="text-accent">{c.icon}</span>
-                    <h3 className="mt-10 text-sm font-bold uppercase tracking-[0.14em] text-paper">{c.title}</h3>
-                    <p className="mt-3 text-xl leading-snug text-paper/80">{c.text}</p>
+                    <h3 className="mt-8 text-xl font-extrabold text-paper">{c.title}</h3>
+                    <p className="mt-2 text-lg leading-relaxed text-paper/75">{c.text}</p>
                   </div>
                 </Reveal>
               ))}
@@ -269,19 +299,19 @@ export default function ForRecruiters() {
           <div className="mx-auto grid max-w-6xl items-center gap-16 px-5 py-20 lg:grid-cols-2 lg:py-28">
             <div>
               <Reveal><Title top="The" bottom="Solution" /></Reveal>
-              <Reveal delay={0.1}><p className="mt-7 max-w-lg text-xl leading-snug sm:text-2xl">A short test is the first screen. <span className="text-accent">Only the people who do well reach you.</span></p></Reveal>
+              <Reveal delay={0.1}><p className="mt-5 max-w-lg text-lg leading-relaxed">A short test is the first screen. <span className="text-accent">Only the people who do well reach you.</span></p></Reveal>
               <ol className="mt-10 space-y-3">
                 {STEPS.map(([t, d], i) => (
                   <Reveal key={t} delay={0.15 + i * 0.12}>
-                    <li className="flex items-start gap-5 rounded-3xl bg-chip p-5 sm:p-6">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-lg font-extrabold text-white">{i + 1}</span>
-                      <div><h3 className="text-xl font-bold">{t}</h3><p className="mt-1 text-lg text-muted">{d}</p></div>
+                    <li className="flex items-start gap-5 rounded-3xl bg-chip p-5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-paper">{i + 1}</span>
+                      <div><h3 className="text-xl font-extrabold">{t}</h3><p className="mt-1 text-lg text-muted">{d}</p></div>
                     </li>
                   </Reveal>
                 ))}
               </ol>
             </div>
-            <Reveal delay={0.2}><JobPostMock /></Reveal>
+            <Reveal delay={0.2}><TestMock /></Reveal>
           </div>
         </section>
 
@@ -290,11 +320,11 @@ export default function ForRecruiters() {
           <div className="mx-auto grid max-w-6xl items-center gap-16 px-5 py-20 lg:grid-cols-[1fr_1fr] lg:py-28">
             <div>
               <Reveal><Title top="Quality" bottom="you can see." /></Reveal>
-              <ul className="mt-10">
+              <ul className="mt-8">
                 {QUALITY.map(([t, d, pro], i) => (
                   <Reveal key={t} delay={0.1 + i * 0.1}>
-                    <li className="border-t border-ink/15 py-6">
-                      <h3 className="text-2xl font-bold tracking-tight">{t}</h3>
+                    <li className="border-t border-ink/15 py-5">
+                      <h3 className="text-xl font-extrabold">{t}</h3>
                       <p className="mt-1.5 text-lg text-muted">{pro && <span className="font-bold text-accent">Pro. </span>}{d}</p>
                     </li>
                   </Reveal>
@@ -306,12 +336,12 @@ export default function ForRecruiters() {
         </section>
 
         {/* Plans */}
-        <section className="mx-auto max-w-6xl px-5 py-20 lg:py-28">
-          <Reveal><Title top="Start free." bottom="Go Pro when you need more." className="!text-5xl sm:!text-6xl" /></Reveal>
+        <section className="mx-auto max-w-6xl px-5 py-16 lg:py-24">
+          <Reveal><Title top="Start free." bottom="Go Pro when you need more." /></Reveal>
           <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr]">
             <Reveal delay={0.1}>
-              <div className="rounded-[2rem] border border-line p-8">
-                <h3 className="text-4xl font-extrabold">Free</h3>
+              <div className="rounded-[28px] border border-line p-7">
+                <h3 className="text-3xl font-extrabold">Free</h3>
                 <p className="mt-2 text-lg text-muted">Try it on a real role.</p>
                 <ul className="mt-6 space-y-3 text-lg">
                   {FREE.map((f) => <li key={f} className="flex gap-3 text-muted"><Check />{f}</li>)}
@@ -320,19 +350,19 @@ export default function ForRecruiters() {
               </div>
             </Reveal>
             <Reveal delay={0.2}>
-              <div className="rounded-[2rem] bg-ink p-8 text-paper sm:p-10">
+              <div className="rounded-[28px] bg-ink p-7 text-paper sm:p-9">
                 <div className="flex flex-wrap items-end justify-between gap-4">
-                  <h3 className="text-5xl font-extrabold text-paper">Pro</h3>
+                  <h3 className="text-3xl font-extrabold text-paper">Pro</h3>
                   <div className="sm:text-right">
-                    <p className="text-3xl font-extrabold tracking-tight text-accent">{naira(p[1])} <span className="text-lg font-semibold text-paper/70">a month</span></p>
+                    <p className="text-2xl font-extrabold tracking-tight text-accent">{naira(p[1])} <span className="text-base font-semibold text-paper/70">a month</span></p>
                     <p className="mt-1 text-paper/70">{TRIAL_DAYS}-day free trial</p>
                   </div>
                 </div>
-                <ul className="mt-8 space-y-4 text-xl">
+                <ul className="mt-7 space-y-3.5 text-lg">
                   {PRO.map((f) => <li key={f} className="flex gap-3"><Check />{f}</li>)}
                 </ul>
                 <p className="mt-6 text-sm text-paper/60">{naira(p[3])} for 3 months · {naira(p[12])} for 12 months</p>
-                <ButtonLink to={HIRE} className="mt-8 w-full !bg-accent !text-white hover:!bg-[#cf4a24] sm:w-auto sm:!px-10">Start {TRIAL_DAYS}-day free trial</ButtonLink>
+                <ButtonLink to={HIRE} className="mt-8 w-full !bg-accent !text-white hover:!bg-[#cf4a24] sm:w-auto">Start {TRIAL_DAYS}-day free trial</ButtonLink>
               </div>
             </Reveal>
           </div>
@@ -341,11 +371,11 @@ export default function ForRecruiters() {
         {/* Close */}
         <section className="px-3 pb-12 sm:px-5">
           <Reveal>
-            <div className="mx-auto max-w-6xl rounded-[2rem] bg-accent-soft px-6 py-16 text-center sm:px-12 sm:py-24">
+            <div className="mx-auto max-w-6xl rounded-[28px] bg-accent-soft px-6 py-14 text-center sm:px-12 sm:py-20">
               <p className={`${eyebrow} text-accent`}>Next step</p>
-              <h2 className="mx-auto mt-5 max-w-3xl text-balance text-5xl sm:text-7xl">Pick a role. <span className="text-accent">Create the test.</span></h2>
-              <p className="mx-auto mt-6 max-w-xl text-xl text-muted">Create your first test free and put the link in your next job post.</p>
-              <ButtonLink to={HIRE} className="mt-9 !px-10 !py-4 !text-lg">Start hiring</ButtonLink>
+              <h2 className="mx-auto mt-6 max-w-3xl text-balance text-4xl sm:text-5xl">Pick a role. <span className="text-accent">Create the test.</span></h2>
+              <p className="mx-auto mt-5 max-w-xl text-lg text-muted">Create your first test free and put the link in your next job post.</p>
+              <ButtonLink to={HIRE} className="mt-8">Start hiring</ButtonLink>
               <p className="mt-5 text-sm text-muted">Already have an account? <Link to="/login" className="font-semibold text-ink underline">Log in</Link></p>
             </div>
           </Reveal>
