@@ -9,3 +9,8 @@ Each makes one share per attempt (`shares`), with a short code. The name on the 
 - Recruiter tests can only be shared when listed. Closed tests show "This test is closed".
 
 Setup: set `VITE_API_URL` on the web app and `API_PUBLIC_URL` and `APP_URL` on the API. Without `VITE_API_URL` the plain `/c/<code>` link is shared and chats will not show the picture.
+
+## Links on your own domain
+`apps/web/vercel.json` forwards `/s/*`, `/share/*/image.png` and `/notifications/*` on the site to the API, so a share link reads `https://jobsprep.online/s/<code>`.
+On the API (Render) set `API_PUBLIC_URL=https://jobsprep.online` and `APP_URL=https://jobsprep.online`, so the preview tags, pictures and email unsubscribe links all use the site address.
+If the API address changes, update it in `apps/web/vercel.json`.

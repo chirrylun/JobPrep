@@ -21,10 +21,15 @@ export const useAttemptChallenge = (attempt: string | undefined) =>
 export const createShare = (attempt: string, name: string) => rpc<NonNullable<SharePreview>>('create_share', { p_attempt: attempt, p_name: name })
 export const joinChallenge = (code: string, attempt: string) => rpc<void>('join_challenge', { p_code: code, p_attempt: attempt }).catch(() => undefined)
 
-/** The link people send. Goes through the API when there is one, so chats show the picture. */
-export const shareLink = (code: string, k: KindOfShare) => (API ? `${API}/s/${code}?k=${k}` : `${window.location.origin}/${k}/${code}`)
+// On the live site, links and pictures go through the site's own address (Vercel forwards /s and /share to the API),
+// so people see jobsprep.online and never the API's address. Anywhere else they go straight to the API.
+const onSite = () => /(^|\.)jobsprep\.online$/.test(window.location.hostname)
+const base = () => (onSite() ? window.location.origin : API)
+
+/** The link people send. Goes through the API so chats show the picture. */
+export const shareLink = (code: string, k: KindOfShare) => (base() ? `${base()}/s/${code}?k=${k}` : `${window.location.origin}/${k}/${code}`)
 export const shareImage = (code: string, k: KindOfShare, size: 'og' | 'square' = 'og', download = false) =>
-  API ? `${API}/share/${code}/image.png?k=${k}&size=${size}${download ? '&download=1' : ''}` : null
+  base() ? `${base()}/share/${code}/image.png?k=${k}&size=${size}${download ? '&download=1' : ''}` : null
 
 export const tierOf = (p: number) => (p >= 90 ? 'Excellent' : p >= 75 ? 'Great job' : p >= 60 ? 'Good' : p >= 40 ? 'Good try' : 'You can do better')
 
