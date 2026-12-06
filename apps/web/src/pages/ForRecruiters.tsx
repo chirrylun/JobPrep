@@ -184,9 +184,6 @@ function TestMock() {
           <span className="pulse-ring inline-flex rounded-full bg-ink px-6 py-3 text-base font-semibold text-paper">Next</span>
         </div>
       </div>
-      <div className="float-slow absolute -bottom-5 -left-3 rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper sm:-left-8" aria-hidden="true">
-        jobsprep.online/t/backend-dev
-      </div>
     </div>
   )
 }
