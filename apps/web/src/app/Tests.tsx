@@ -326,9 +326,9 @@ function TemplateError({ error }: { error: string }) {
     : <p role="alert" className="font-semibold text-accent">{error}</p>
 }
 
-function TemplateCard({ t, busy, onUse }: { t: AvailableTest; busy: boolean; onUse: () => void }) {
+function TemplateCard({ t, busy, onUse, className = '' }: { t: AvailableTest; busy: boolean; onUse: () => void; className?: string }) {
   return (
-    <li className="flex flex-col rounded-3xl border border-line bg-white p-6">
+    <li className={`flex flex-col rounded-3xl border border-line bg-white p-6 ${className}`}>
       <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}</div>
       <h3 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h3>
       {t.description && <p className="mt-2 line-clamp-3 flex-1 text-muted">{t.description}</p>}
@@ -393,9 +393,9 @@ function RecruiterTests() {
             <Link to="/app/tests/pick" className="font-semibold underline">Browse all {ours.length} and filter</Link>
           </div>
           <TemplateError error={use.error} />
-          <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
-            <li className="flex">
+          <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
+            {ours.slice(0, 3).map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} className="w-[82%] shrink-0 snap-start md:w-auto" />)}
+            <li className="flex w-[82%] shrink-0 snap-start md:w-auto">
               <Link to="/app/tests/pick" className="flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-ink p-6 text-center transition hover:bg-chip">
                 <span className="text-xl font-extrabold">View more</span>
                 <span className="mt-1 text-sm text-muted">{ours.length > 3 ? `${ours.length - 3} more tests` : 'Filter by role, level and skill'}</span>
