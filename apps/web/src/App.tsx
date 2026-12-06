@@ -18,6 +18,7 @@ import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
 import { MyTestsPage, NewTestPage, PractisePage, ProgressPage, TestResultsPage } from './app/Tests'
 import { TestRunner } from './app/Take'
+import ShareLanding from './pages/ShareLanding'
 import TestLanding from './pages/TestLanding'
 import TakeShell from './pages/TakeShell'
 import AdminLayout from './admin/AdminLayout'
@@ -46,6 +47,8 @@ export default function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/t/:slug" element={<TestLanding />} />
+      <Route path="/c/:code" element={<ShareLanding kind="c" />} />
+      <Route path="/r/:code" element={<ShareLanding kind="r" />} />
       <Route path="/take/:id" element={<TakeShell />} />
 
       <Route path="/app/switch/:role" element={<SwitchRole />} />
