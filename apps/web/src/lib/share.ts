@@ -36,3 +36,7 @@ const KEY = 'jobprep.challenge.v1'
 export const rememberChallenge = (code: string) => { try { sessionStorage.setItem(KEY, code) } catch { /* ignore */ } }
 export const takeChallengeCode = (): string | null => { try { return sessionStorage.getItem(KEY) } catch { return null } }
 export const forgetChallenge = () => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } }
+
+/** Tell us what was done with a share (for the admin overview). Never blocks or fails the person. */
+export const logShare = (code: string, kind: KindOfShare, channel: 'create' | 'native' | 'copy' | 'whatsapp' | 'x' | 'linkedin' | 'image') =>
+  rpc<void>('log_share_event', { p_code: code, p_kind: kind === 'c' ? 'challenge' : 'result', p_channel: channel }).catch(() => undefined)

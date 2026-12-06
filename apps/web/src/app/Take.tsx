@@ -186,14 +186,14 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
         {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
         {result.needs_review && ' Written answers are not in this score. A person reads those.'}
       </p>
-      {attemptId && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
-      {attemptId && result.status === 'submitted' && <ShareCard attemptId={attemptId}  percent={result.percent ?? 0} />}
       {real && (
         <Card className="mt-6">
           <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
-          {guest && <p className="mt-2 text-muted">They can see your name, your email if you gave one, and this score.</p>}
+          {guest ? <p className="mt-2 text-muted">They can see your name, your email if you gave one, and this score.</p> : <p className="mt-2 text-muted">They can see your score and your answers, and your profile if you have turned on visibility.</p>}
         </Card>
       )}
+      {attemptId && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
       {result.review && (
         <ol className="mt-8 space-y-4">
           {result.review.map((q, n) => {
@@ -274,11 +274,11 @@ function ChallengeBanner({ attemptId, percent }: { attemptId: string; percent: n
   const who = c.name.trim() || 'them'
   const won = percent > c.percent, tied = percent === c.percent
   return (
-    <div role="status" className={`mt-6 rounded-3xl px-5 py-4 ${won ? 'bg-leaf-soft' : 'bg-chip'}`}>
-      <p className={`text-lg font-extrabold ${won ? 'text-leaf' : ''}`}>
+    <div role="status" className="mt-6 rounded-3xl bg-chip px-5 py-4">
+      <p className="text-lg font-extrabold">
         {won ? `You beat ${who}'s ${c.percent}%.` : tied ? `You matched ${who}'s ${c.percent}%.` : `${who === 'them' ? 'They' : who} scored ${c.percent}%. You scored ${percent}%.`}
       </p>
-      <p className="mt-0.5 text-muted">{won ? 'Send it back and let them try to win it back.' : tied ? 'A tie. Someone has to take the rematch.' : 'So close? Take it again when you are ready.'}</p>
+      <p className="mt-0.5 text-muted">{won ? 'You can send it on to someone else.' : tied ? 'Same score.' : 'You can take it again from their link.'}</p>
     </div>
   )
 }

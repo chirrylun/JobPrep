@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
-import ScoreRing from '../components/ScoreRing'
 import { firstName } from '../onboarding/steps'
 import { useAccountState } from '../lib/useAccount'
-import { createShare, shareImage, shareLink, shareText, tierOf, useShareState } from '../lib/share'
+import { createShare, logShare, shareImage, shareLink, shareText, useShareState } from '../lib/share'
 import type { KindOfShare, SharePreview } from '../lib/share'
 import { Card, Kicker } from './Card'
 
@@ -36,10 +35,11 @@ export default function ShareCard({ attemptId, percent }: { attemptId: string; p
       const s = await createShare(attemptId, name.trim())
       try { localStorage.setItem(NAME_KEY, name.trim()) } catch { /* private mode */ }
       setMade(s)
+      void logShare(s.code, k, 'create')
       void qc.invalidateQueries({ queryKey: ['share-state', attemptId] })
       const url = shareLink(s.code, k)
       if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
-        try { await navigator.share({ title: s.title, text: shareText(s, k), url }) } catch { /* closed the sheet */ }
+        try { await navigator.share({ title: s.title, text: shareText(s, k), url }); void logShare(s.code, k, 'native') } catch { /* closed the sheet */ }
       }
     } catch {
       setError('Could not make your link. Please try again.')
@@ -52,19 +52,14 @@ export default function ShareCard({ attemptId, percent }: { attemptId: string; p
   const text = share ? shareText(share, k) : ''
   const img = share ? shareImage(share.code, k) : null
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { window.prompt('Copy this link', url) }
+    try { await navigator.clipboard.writeText(url); setCopied(true); if (share) void logShare(share.code, k, 'copy'); setTimeout(() => setCopied(false), 1800) } catch { window.prompt('Copy this link', url) }
   }
 
   return (
     <Card className="mt-6">
       <Kicker>Share</Kicker>
-      <div className="mt-4 flex items-center gap-5">
-        <ScoreRing percent={percent} size={96} />
-        <div className="min-w-0">
-          <p className="text-xl font-extrabold leading-tight">{tierOf(percent)}</p>
-          <p className="mt-1 text-muted">Send it to a friend and see if they can beat {percent}%.</p>
-        </div>
-      </div>
+      <h2 className="mt-2 text-2xl leading-tight">Send your score to a friend</h2>
+      <p className="mt-1 text-muted">Dare them to beat {percent}%, or just show them how you did.</p>
 
       <div className="mt-5">
         <label htmlFor="share-name" className="text-sm font-semibold">Name on the card <span className="font-normal text-muted">first name is fine</span></label>
@@ -85,10 +80,10 @@ export default function ShareCard({ attemptId, percent }: { attemptId: string; p
             <Button variant="ghost" className="!px-5 !py-2.5" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a className={link} target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`}>WhatsApp</a>
-            <a className={link} target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`}>X</a>
-            <a className={link} target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>LinkedIn</a>
-            {shareImage(share.code, k, 'square', true) && <a className={link} href={shareImage(share.code, k, 'square', true)!} download>Save image</a>}
+            <a className={link} target="_blank" rel="noreferrer" onClick={() => void logShare(share.code, k, 'whatsapp')} href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`}>WhatsApp</a>
+            <a className={link} target="_blank" rel="noreferrer" onClick={() => void logShare(share.code, k, 'x')} href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`}>X</a>
+            <a className={link} target="_blank" rel="noreferrer" onClick={() => void logShare(share.code, k, 'linkedin')} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>LinkedIn</a>
+            {shareImage(share.code, k, 'square', true) && <a className={link} onClick={() => void logShare(share.code, k, 'image')} href={shareImage(share.code, k, 'square', true)!} download>Save image</a>}
           </div>
           {share.plays > 0 && (
             <p className="text-sm font-semibold text-leaf">
