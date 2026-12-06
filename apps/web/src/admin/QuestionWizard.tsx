@@ -189,6 +189,7 @@ export default function QuestionWizard({
       }
       error={error}
       onCancel={onCancel}
+      quickSave={editing ? { label: 'Save changes', busy: saving, onSave: save } : undefined}
       lastActions={
         <>
           <Button type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save question'}</Button>

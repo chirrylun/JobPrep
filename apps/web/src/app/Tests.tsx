@@ -8,7 +8,7 @@ import ActivityPanel from './ActivityPanel'
 import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
 import TemplateFilters from '../components/TemplateFilters'
-import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import { DIFFICULTY_LABEL, NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
   finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
@@ -46,11 +46,13 @@ export function PractisePage() {
   const mine = (Array.isArray(track) ? track[0] : track) ?? ''
   const [role, setRole] = useState<string>('all')
   const [show, setShow] = useState<'all' | 'new' | 'taken'>('all')
+  const [hard, setHard] = useState('all')
   const taken = takenByTemplate(attempts)
   const all = (data ?? []).filter((t) => t.mode === 'practice')
   const tracks = [...new Set(all.map((t) => t.track))]
   const list = all
     .filter((t) => role === 'all' || t.track === role)
+    .filter((t) => hard === 'all' || String(t.difficulty ?? '') === hard)
     .filter((t) => show === 'all' || (show === 'taken' ? taken.has(t.id) : !taken.has(t.id)))
     // Your role first, then ones you haven't taken.
     .sort((a, b) => Number(b.track === mine) - Number(a.track === mine) || Number(taken.has(a.id)) - Number(taken.has(b.id)))
@@ -66,6 +68,7 @@ export function PractisePage() {
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, t.charAt(0).toUpperCase() + t.slice(1)])]} />}
+          <Segmented label="Difficulty" value={hard} onChange={setHard} options={[['all', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']]} />
           <Segmented label="Show" value={show} onChange={setShow} options={[['all', 'All'], ['new', 'Not taken'], ['taken', `Taken (${taken.size})`]]} />
           {taken.size > 0 && <Link to="/app/progress" className="ml-auto text-sm font-semibold underline">See your scores</Link>}
         </div>
@@ -73,7 +76,7 @@ export function PractisePage() {
       {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
       {isLoading && <p className="text-muted">Loading…</p>}
       {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No practice tests yet. New ones are on the way.</p></Card>}
-      {!isLoading && all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">{show === 'taken' ? "You haven't taken any of these yet." : "You've taken them all. Nice work. Retake one to beat your score."}</p></Card>}
+      {!isLoading && all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">{hard !== 'all' ? 'No practice tests at that difficulty yet.' : show === 'taken' ? "You haven't taken any of these yet." : "You've taken them all. Nice work. Retake one to beat your score."}</p></Card>}
       <ul className="grid gap-4 md:grid-cols-2">
         {list.map((t) => {
           const resume = attempts.find((a) => a.status === 'in_progress' && a.template_id === t.id)
@@ -81,7 +84,7 @@ export function PractisePage() {
           return (
             <li key={t.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>
+                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}>{DIFFICULTY_LABEL[t.difficulty]}</span>}
                 {done && <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken{done.times > 1 ? ` ${done.times}×` : ''}</span>}
                 {!done && resume && <span className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">In progress</span>}
               </div>
@@ -328,7 +331,7 @@ function TemplateError({ error }: { error: string }) {
 function TemplateCard({ t, busy, onUse }: { t: AvailableTest; busy: boolean; onUse: () => void }) {
   return (
     <li className="flex flex-col rounded-3xl border border-line bg-white p-6">
-      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span></div>
+      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}>{DIFFICULTY_LABEL[t.difficulty]}</span>}</div>
       <h3 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h3>
       {t.description && <p className="mt-2 line-clamp-3 flex-1 text-muted">{t.description}</p>}
       {t.topics.length > 0 && <p className="mt-3 text-sm text-muted">{t.topics.slice(0, 4).join(' · ')}</p>}
