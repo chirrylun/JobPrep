@@ -9,7 +9,8 @@ import TemplateWizard from './TemplateWizard'
 import { emptyTemplate } from './templateDraft'
 import type { TemplateDraft } from './templateDraft'
 import TemplateFilters from '../components/TemplateFilters'
-import { DIFFICULTY_LABEL, NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import Stars from '../components/Stars'
+import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 
 const topicsOf = (r: TemplateRow): string[] =>
@@ -53,7 +54,7 @@ export default function TemplatesTab() {
               <div className="flex flex-wrap items-center gap-2">
                 <Pill>{r.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{r.track}</Pill><Pill>{r.level}</Pill>
                 <Pill>{r.duration_minutes ? `${r.duration_minutes} min` : 'No timer'}</Pill>
-                {difficulty && <Pill>{DIFFICULTY_LABEL[difficulty]}</Pill>}
+                {difficulty && <Pill><Stars level={difficulty} size={12} /></Pill>}
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>
               </div>
               <p className="mt-3 font-semibold">{r.name}</p>

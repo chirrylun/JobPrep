@@ -8,7 +8,8 @@ import ActivityPanel from './ActivityPanel'
 import { useMyActivity } from '../lib/candidates'
 import PublicTestCard from '../components/PublicTestCard'
 import TemplateFilters from '../components/TemplateFilters'
-import { DIFFICULTY_LABEL, NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import Stars from '../components/Stars'
+import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
   finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
@@ -84,7 +85,7 @@ export function PractisePage() {
           return (
             <li key={t.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}>{DIFFICULTY_LABEL[t.difficulty]}</span>}
+                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}
                 {done && <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken{done.times > 1 ? ` ${done.times}×` : ''}</span>}
                 {!done && resume && <span className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">In progress</span>}
               </div>
@@ -331,7 +332,7 @@ function TemplateError({ error }: { error: string }) {
 function TemplateCard({ t, busy, onUse }: { t: AvailableTest; busy: boolean; onUse: () => void }) {
   return (
     <li className="flex flex-col rounded-3xl border border-line bg-white p-6">
-      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}>{DIFFICULTY_LABEL[t.difficulty]}</span>}</div>
+      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}</div>
       <h3 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h3>
       {t.description && <p className="mt-2 line-clamp-3 flex-1 text-muted">{t.description}</p>}
       {t.topics.length > 0 && <p className="mt-3 text-sm text-muted">{t.topics.slice(0, 4).join(' · ')}</p>}

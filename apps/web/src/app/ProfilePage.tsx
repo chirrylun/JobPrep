@@ -6,6 +6,7 @@ import CvSection from './CvSection'
 import GithubImport from './GithubImport'
 import PortfolioSection from './PortfolioSection'
 import RecruiterView from './RecruiterView'
+import NotificationsCard from './NotificationsCard'
 import ProfileDetails from './ProfileDetails'
 import StrengthCard from './StrengthCard'
 import VisibilitySwitch from './VisibilitySwitch'
@@ -44,6 +45,7 @@ export default function ProfilePage() {
         <div className="space-y-5 lg:sticky lg:top-24">
           <StrengthCard answers={row} userId={account.userId} showEditLink />
           <ProfileDetails answers={a} />
+          <NotificationsCard />
         </div>
       </div>
     </div>
