@@ -24,7 +24,7 @@ export type ReviewItem = {
   key_points: { point: string }[] | null
 }
 export type Result = { status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null }
-export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; listed: boolean; taken: number; average: number | null; max_attempts: number }
+export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; listed: boolean; taken: number; average: number | null; max_attempts: number; allow_sharing?: boolean }
 export type ResultRow = { attempt: string; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number; attempts?: number }
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
 export type TestPreview = {
@@ -89,6 +89,7 @@ export const startFromLink = (slug: string, guest?: { name: string; email: strin
 /** How many extra attempts each candidate gets on a test (0 to 9). */
 export const setTestRetakes = (test: string, retakes: number) => rpc<void>('set_test_retakes', { p_test: test, p_retakes: retakes })
 export const setTestAiTraining = (test: string, ok: boolean) => rpc<void>('set_test_ai_training', { p_test: test, p_ok: ok })
+export const setTestSharing = (test: string, on: boolean) => rpc<void>('set_test_sharing', { p_test: test, p_on: on })
 export const setTestListed = (test: string, listed: boolean) => rpc<void>('set_test_listed', { p_test: test, p_listed: listed })
 
 export const useTestPreview = (slug: string) => useQuery({ queryKey: ['tests', 'preview', slug], queryFn: () => rpc<TestPreview>('test_preview', { p_slug: slug }), refetchOnMount: 'always' })

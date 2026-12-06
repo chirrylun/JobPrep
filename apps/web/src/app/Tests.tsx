@@ -14,7 +14,7 @@ import Stars from '../components/Stars'
 import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
-  finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
+  finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 
@@ -277,6 +277,27 @@ function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
   )
 }
 
+/** Let candidates share their result and challenge others to this test. Off by default. */
+function ShareSwitch({ id, on }: { id: string; on: boolean }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function flip() {
+    setBusy(true); setError('')
+    try { await setTestSharing(id, !on); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }) } catch { setError('Could not change that. Try again.') }
+    setBusy(false)
+  }
+  return (
+    <div>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={() => void flip()} className="mt-1 h-5 w-5 accent-black" />
+        <span><span className="font-semibold">Let candidates share their result</span><span className="block text-sm text-muted">{on ? 'After the test, candidates can share their score and challenge friends to beat it. Friends take this same test.' : 'Off. Candidates cannot share their result or invite others to take this test.'}</span></span>
+      </label>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-accent">{error}</p>}
+    </div>
+  )
+}
+
 /** How many times each candidate may retake this test. */
 function RetakeSetting({ id, max }: { id: string; max: number }) {
   const queryClient = useQueryClient()
@@ -454,6 +475,7 @@ export function TestResultsPage() {
       )}
       {test && <Card title="Who can find it"><ListSwitch id={test.id} listed={test.listed} /></Card>}
       {test && <Card title="Retakes"><RetakeSetting id={test.id} max={test.max_attempts ?? 1} /></Card>}
+      {test && <Card title="Sharing"><ShareSwitch id={test.id} on={Boolean(test.allow_sharing)} /></Card>}
       {results.isLoading && <p className="text-muted">Loading…</p>}
       {r && r.total === 0 && <Card><p className="text-lg text-muted">No one has finished this test yet.</p></Card>}
       {r && r.rows.length > 0 && (
