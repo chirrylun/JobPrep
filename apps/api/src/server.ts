@@ -4,6 +4,7 @@ import cors from '@fastify/cors'
 import { createClient } from '@supabase/supabase-js'
 import { registerCvRoutes } from './cv'
 import { registerBillingRoutes } from './billing'
+import { registerNotificationRoutes } from './notifications'
 
 const app = Fastify({ logger: true })
 
@@ -19,7 +20,7 @@ const supabase = createClient(
 
 // Every route except /health needs a valid Supabase access token
 app.addHook('preHandler', async (req, reply) => {
-  if (req.method === 'OPTIONS' || req.url === '/health' || req.url === '/billing/webhook' || req.url === '/billing/config') return
+  if (req.method === 'OPTIONS' || req.url === '/health' || req.url === '/billing/webhook' || req.url === '/billing/config' || req.url.startsWith('/notifications/')) return
   const token = req.headers.authorization?.replace('Bearer ', '')
   if (!token) return reply.code(401).send({ error: 'Missing token' })
   const { data, error } = await supabase.auth.getUser(token)
@@ -29,6 +30,7 @@ app.addHook('preHandler', async (req, reply) => {
 
 registerCvRoutes(app, supabase)
 registerBillingRoutes(app, supabase)
+registerNotificationRoutes(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 
