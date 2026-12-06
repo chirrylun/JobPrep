@@ -7,7 +7,8 @@ import ActivityPanel from './ActivityPanel'
 export default function CandidateProfile({ id }: { id: string }) {
   const { data, isLoading } = usePreview(id, true)
   const activity = useCandidateActivity(id).data
-  const topics = useCandidateTopics(id).data
+  const topicData = useCandidateTopics(id).data
+  const topics = topicData?.topics
   if (isLoading) return <p className="text-sm text-muted">Loading…</p>
   if (!data) return <p className="text-sm text-muted">This person has hidden their profile.</p>
   const hidden = data.hidden
@@ -28,6 +29,9 @@ export default function CandidateProfile({ id }: { id: string }) {
         </p>
       )}
       {topics && topics.length > 0 && <div className="border-t border-line pt-4"><p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Strongest and weakest topics</p><TopicsPanel topics={topics} who="This person" /></div>}
+      {topicData && !topicData.full && (topicData.count ?? 0) > 0 && (
+        <p className="rounded-xl bg-chip px-3 py-2 text-sm font-semibold text-muted">Their strongest and weakest topics are on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link></p>
+      )}
       {activity && <div className="border-t border-line pt-4"><ActivityPanel data={activity} who="This person" /></div>}
     </div>
   )

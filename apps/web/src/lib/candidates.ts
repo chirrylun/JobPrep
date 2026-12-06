@@ -56,7 +56,7 @@ export const useCandidateActivity = (id: string) =>
 export type TopicStat = { topic: string; asked: number; right: number; percent: number }
 export const useMyTopics = () => useQuery({ queryKey: ['topics', 'me'], queryFn: () => rpc<TopicStat[]>('my_topics'), refetchOnMount: 'always' })
 export const useCandidateTopics = (id: string) =>
-  useQuery({ queryKey: ['topics', id], queryFn: () => rpc<TopicStat[]>('candidate_topics', { p_candidate: id }) })
+  useQuery({ queryKey: ['topics', id], queryFn: () => rpc<{ full: boolean; topics: TopicStat[]; count?: number }>('candidate_topics', { p_candidate: id }) })
 
 /** Best topics first, weakest last. A topic at 90% or more is never called weak. */
 export function splitTopics(all: TopicStat[]): { strong: TopicStat[]; weak: TopicStat[] } {
