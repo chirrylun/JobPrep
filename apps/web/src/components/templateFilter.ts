@@ -2,7 +2,7 @@ export type Filters = { track: string; level: string; skills: string[]; difficul
 export const NO_FILTERS: Filters = { track: '', level: '', skills: [], difficulty: '', mode: '' }
 export type Filterable = { track: string; level: string; topics: string[]; difficulty?: number | null; mode?: string }
 
-export const TRACKS: [string, string][] = [['', 'Any role'], ['frontend', 'Frontend'], ['backend', 'Backend']]
+export const TRACKS: [string, string][] = [['', 'Any role'], ['frontend', 'Frontend'], ['backend', 'Backend'], ['data-analyst', 'Data analyst']]
 export const LEVELS: [string, string][] = [['', 'Any level'], ['entry', 'Entry'], ['junior', 'Junior'], ['mid', 'Mid-level'], ['senior', 'Senior'], ['lead', 'Lead']]
 export const DIFFICULTIES: [string, string][] = [['', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']]
 export const MODES: [string, string][] = [['', 'Any'], ['practice', 'Practise'], ['real', 'Real test']]

@@ -145,6 +145,18 @@ export async function deleteTemplate(id: string): Promise<string | null> {
   return error ? error.message : null
 }
 
+// Change the status of many templates at once. Done in chunks so a long selection stays within URL limits.
+export async function setTemplatesStatus(ids: string[], status: Status): Promise<{ done: number; error: string | null }> {
+  let done = 0
+  for (let n = 0; n < ids.length; n += 100) {
+    const chunk = ids.slice(n, n + 100)
+    const { error, count } = await db().from('test_templates').update({ status, updated_at: new Date().toISOString() }, { count: 'exact' }).in('id', chunk)
+    if (error) return { done, error: error.message }
+    done += count ?? chunk.length
+  }
+  return { done, error: null }
+}
+
 /* ---- Generated tests ---- */
 
 export type TestRow = {

@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -61,7 +62,7 @@ export function PractisePage() {
           active={hard !== 'all' ? [{ key: 'diff', label: { '1': 'Easy', '2': 'Medium', '3': 'Hard' }[hard] ?? hard, onRemove: () => setHard('all') }] : []}
           onClear={() => setHard('all')}
           lead={<>
-            {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, t.charAt(0).toUpperCase() + t.slice(1)])]} />}
+            {tracks.length > 1 && <Segmented label="Role" value={role} onChange={setRole} options={[['all', 'All roles'], ...tracks.map((t): [string, string] => [t, trackName(t)])]} />}
             <Segmented label="Show" value={show} onChange={setShow} options={[['all', 'All'], ['new', 'Not taken'], ['taken', `Taken (${taken.size})`]]} />
           </>}
           aside={taken.size > 0 ? <Link to="/app/progress" className="text-sm font-semibold underline">See your scores</Link> : undefined}
@@ -80,7 +81,7 @@ export function PractisePage() {
           return (
             <li key={t.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}
+                <span className={chip}>{trackName(t.track)}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}
                 {done && <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-leaf">✓ Taken{done.times > 1 ? ` ${done.times}×` : ''}</span>}
                 {!done && resume && <span className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent">In progress</span>}
               </div>
@@ -350,7 +351,7 @@ function TemplateError({ error }: { error: string }) {
 function TemplateCard({ t, busy, onUse, className = '' }: { t: AvailableTest; busy: boolean; onUse: () => void; className?: string }) {
   return (
     <li className={`flex flex-col rounded-3xl border border-line bg-white p-6 ${className}`}>
-      <div className="flex flex-wrap gap-2"><span className={chip}>{t.track}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}</div>
+      <div className="flex flex-wrap gap-2"><span className={chip}>{trackName(t.track)}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty && <span className={chip}><Stars level={t.difficulty} size={12} /></span>}</div>
       <h3 className="mt-4 text-2xl font-extrabold leading-tight">{t.name}</h3>
       {t.description && <p className="mt-2 line-clamp-3 flex-1 text-muted">{t.description}</p>}
       {t.topics.length > 0 && <p className="mt-3 text-sm text-muted">{t.topics.slice(0, 4).join(' · ')}</p>}

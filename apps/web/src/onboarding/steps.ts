@@ -73,6 +73,7 @@ const PATHS: Option[] = [
 const TRACKS: Option[] = [
   { value: 'frontend', label: 'Frontend', hint: 'The parts of an app people see and tap' },
   { value: 'backend', label: 'Backend', hint: 'The engine that works behind the scenes' },
+  { value: 'data-analyst', label: 'Data analyst', hint: 'Finding answers in numbers, with SQL, spreadsheets and charts' },
 ]
 
 const LEVELS: Option[] = [
@@ -97,6 +98,11 @@ const SKILLS: Record<string, string[]> = {
     'State management (Redux, Zustand)', 'React Native', 'Responsive design', 'Accessibility', 'Testing',
     'Speed & performance', 'Design systems', 'Vite & build tools', 'Git & GitHub', 'REST & GraphQL APIs',
     'Supabase', 'Firebase', 'MongoDB', 'AI coding tools (Cursor, Copilot, Claude Code)', 'Prompting AI to build features',
+  ],
+  'data-analyst': [
+    'Excel or Google Sheets', 'Formulas (XLOOKUP, SUMIFS)', 'Pivot tables', 'Power Query', 'SQL', 'PostgreSQL or MySQL',
+    'Power BI', 'Tableau', 'Looker Studio', 'Python (pandas)', 'R', 'Data cleaning', 'Statistics', 'A/B testing',
+    'Dashboards', 'Data storytelling', 'Google Analytics', 'Git & GitHub', 'AI tools for analysis',
   ],
   backend: [
     'Node.js', 'Express or Fastify', 'NestJS', 'Python', 'Django or FastAPI', 'Java', 'Spring Boot', 'Go', 'PHP & Laravel', 'C# & .NET',
@@ -151,6 +157,7 @@ const COMPANY: Option[] = [
 const HIRE_FOR: Option[] = [
   { value: 'frontend', label: 'Frontend developers' },
   { value: 'backend', label: 'Backend developers' },
+  { value: 'data-analyst', label: 'Data analysts' },
   { value: 'other', label: 'Something else' },
 ]
 
@@ -216,7 +223,9 @@ export const STEPS: Step[] = [
     reply: (v) =>
       one(v) === 'frontend'
         ? 'Frontend, so everything people see and click.'
-        : 'Backend, so the part that runs behind the scenes.',
+        : one(v) === 'backend'
+          ? 'Backend, so the part that runs behind the scenes.'
+          : 'Data analyst, so finding answers in numbers.',
   },
   {
     id: 'level',
@@ -424,7 +433,7 @@ export const STEPS: Step[] = [
     options: () => HIRE_FOR,
     reply: (v) =>
       many(v).includes('other')
-        ? "We only have frontend and backend for now, but tell us what else you need."
+        ? "We have frontend, backend and data analyst tests for now, but tell us what else you need."
         : 'Okay, we have tests for those.',
   },
   {

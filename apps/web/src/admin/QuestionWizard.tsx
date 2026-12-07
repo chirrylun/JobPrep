@@ -20,6 +20,7 @@ const DIFFICULTY = [
 const TOPIC_IDEAS: Record<Track, string[]> = {
   frontend: ['hooks', 'state', 'rendering', 'forms', 'accessibility', 'css', 'performance', 'testing'],
   backend: ['apis', 'databases', 'auth', 'caching', 'queues', 'testing', 'security', 'performance'],
+  'data-analyst': ['sql', 'excel', 'dashboards', 'statistics', 'data-cleaning', 'visualisation', 'ab-testing', 'metrics'],
 }
 
 const topicList = (s: string) => s.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)

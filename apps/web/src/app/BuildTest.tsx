@@ -10,13 +10,14 @@ import CustomQuestions from './CustomQuestions'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
+import type { Track } from '../../../../packages/shared/src/index'
 
-type Track = 'frontend' | 'backend'
 type Level = 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
 
-const TRACKS: { value: Track; label: string; hint: string }[] = [
-  { value: 'frontend', label: 'Frontend developer', hint: 'Builds the parts of an app people see and tap' },
-  { value: 'backend', label: 'Backend developer', hint: 'Builds the servers, data and APIs behind the scenes' },
+const TRACKS: { value: Track; label: string; hint: string; test: string }[] = [
+  { value: 'frontend', label: 'Frontend developer', hint: 'Builds the parts of an app people see and tap', test: 'frontend developer test' },
+  { value: 'backend', label: 'Backend developer', hint: 'Builds the servers, data and APIs behind the scenes', test: 'backend developer test' },
+  { value: 'data-analyst', label: 'Data analyst', hint: 'Finds answers in data with SQL, spreadsheets and charts', test: 'data analyst test' },
 ]
 const LEVELS: { value: Level; label: string; hint: string }[] = [
   { value: 'entry', label: 'Entry', hint: 'Looking for a first job' },
@@ -61,7 +62,7 @@ export default function BuildTest() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const answers = account?.roles.recruiter?.answers ?? {}
-  const suggestedTrack = (['frontend', 'backend'] as const).find((t) => first(answers.hireFor) === t) ?? null
+  const suggestedTrack = TRACKS.map((t) => t.value).find((t) => first(answers.hireFor) === t) ?? null
   const suggestedLevel = (LEVELS.map((l) => l.value) as string[]).includes(first(answers.hireLevel) ?? '') ? (first(answers.hireLevel) as Level) : null
 
   const [i, setI] = useState(0)
@@ -93,7 +94,7 @@ export default function BuildTest() {
 
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
 
-  const autoTitle = [labelOf(LEVELS, level), track ? `${track} developer test` : 'test'].filter(Boolean).join(' ')
+  const autoTitle = [labelOf(LEVELS, level), track ? (TRACKS.find((t) => t.value === track)?.test ?? `${track} test`) : 'test'].filter(Boolean).join(' ')
   const shownTitle = titleTouched ? title : autoTitle
   const timeOk = timeText === '' || (Number(timeText) >= MIN_TIME && Number(timeText) <= MAX_TIME)
   const retakeOk = true
@@ -167,7 +168,7 @@ export default function BuildTest() {
       nextLabel: 'Looks good',
       body: summary.isLoading || samples.isLoading ? <p className="text-muted">Loading examples…</p> : !summary.data?.ready ? (
         <div className="rounded-2xl bg-accent-soft p-5">
-          <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {track} questions yet.</p>
+          <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {labelOf(TRACKS, track).toLowerCase()} questions yet.</p>
           <p className="mt-1 text-muted">Try another level, or <button type="button" className="font-semibold text-ink underline" onClick={() => navigate('/app/tests/pick')}>use one of our ready-made tests</button>.</p>
         </div>
       ) : (
@@ -194,7 +195,7 @@ export default function BuildTest() {
     useOurs && {
       key: 'questions',
       title: 'How many questions?',
-      help: 'About a minute and a half each. 10 is a good start.',
+      help: 'This is the total number of questions in the test, about a minute and a half each. 10 is a good start.',
       canContinue: Boolean(count) && !tooMany,
       body: (
         <div className="space-y-7">
@@ -351,12 +352,12 @@ export default function BuildTest() {
         <div className="rounded-3xl border border-line bg-white p-6">
           <p className={`text-xl font-extrabold leading-tight tracking-tight ${i >= 1 ? '' : 'text-muted/60'}`}>{i >= 1 ? shownTitle : 'Your test'}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {track && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-paper">{track}</span>}
+            {track && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-paper">{labelOf(TRACKS, track)}</span>}
             {level && <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{labelOf(LEVELS, level)}</span>}
           </div>
           <dl className="mt-5 space-y-2.5 text-sm">
             {[
-              ['Questions', at(qStep) && total > 0 ? `${total} multiple choice${qText && source === 'both' ? ` (${qText})` : ''}` : '—'],
+              ['Questions', at(qStep) && total > 0 ? `${total} question${total === 1 ? '' : 's'}${qText && source === 'both' ? ` (${qText})` : ''}` : '—'],
               ...(useOurs ? [
                 ['Topics', at('questions') ? (topics.length ? topics.join(', ') : 'A bit of everything') : '—'],
                 ['Difficulty', at('mix') ? labelOf(MIX, mix) : '—'],
