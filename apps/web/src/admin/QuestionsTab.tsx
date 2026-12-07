@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -142,7 +143,7 @@ export default function QuestionsTab() {
       <div className="flex flex-wrap items-center gap-3">
         <select aria-label="Role" className={`${input} !w-auto`} value={track} onChange={(e) => setTrack(e.target.value)}>
           <option value="">All roles</option>
-          {TRACKS.map((t) => <option key={t}>{t}</option>)}
+          {TRACKS.map((t) => <option key={t} value={t}>{trackName(t)}</option>)}
         </select>
         <select aria-label="Level" className={`${input} !w-auto`} value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">All levels</option>
@@ -196,7 +197,7 @@ export default function QuestionsTab() {
             <button type="button" onClick={() => open(r)} className="block min-w-0 flex-1 rounded-3xl border border-line bg-white p-5 text-left transition hover:border-ink">
               <div className="flex flex-wrap items-center gap-2">
                 <Pill>{KIND_LABEL[r.kind]}</Pill>
-                <Pill>{r.track}</Pill>
+                <Pill>{trackName(r.track)}</Pill>
                 <Pill>{r.level}</Pill>
                 <Pill><Stars level={r.difficulty} size={12} /></Pill>
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>

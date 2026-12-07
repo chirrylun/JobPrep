@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useState } from 'react'
 import { McqBodySchema } from '../../../../packages/shared/src/index'
 import type { Level, McqOption, QuestionInput, Status, Track } from '../../../../packages/shared/src/index'
@@ -50,7 +51,7 @@ export default function QuestionEditor({
         </Field>
         <Field label="Role">
           <select className={input} value={d.track} onChange={(e) => set('track', e.target.value as Track)}>
-            {TRACKS.map((t) => <option key={t} value={t}>{t}</option>)}
+            {TRACKS.map((t) => <option key={t} value={t}>{trackName(t)}</option>)}
           </select>
         </Field>
         <Field label="Level">

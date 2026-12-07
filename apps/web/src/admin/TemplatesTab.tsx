@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
@@ -147,7 +148,7 @@ export default function TemplatesTab() {
             <input type="checkbox" aria-label="Select template" className="mt-6 h-4 w-4 shrink-0 accent-ink" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
             <button type="button" onClick={() => setEditing({ id: r.id, draft: fromRow(r) })} className="block min-w-0 flex-1 rounded-3xl border border-line bg-white p-5 text-left transition hover:border-ink">
               <div className="flex flex-wrap items-center gap-2">
-                <Pill>{r.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{r.track}</Pill><Pill>{r.level}</Pill>
+                <Pill>{r.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{trackName(r.track)}</Pill><Pill>{r.level}</Pill>
                 <Pill>{r.duration_minutes ? `${r.duration_minutes} min` : 'No timer'}</Pill>
                 {difficulty && <Pill><Stars level={difficulty} size={12} /></Pill>}
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Level, QuestionInput, Status, Track } from '../../../../packages/shared/src/index'
+import { trackName } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { Choice, Pill } from './ui'
 import { LEVELS, TRACKS, input } from './consts'
@@ -30,7 +31,7 @@ function Preview({ d }: { d: Draft }) {
   return (
     <div className="rounded-3xl border border-line bg-white p-5">
       <div className="flex flex-wrap gap-2">
-        <Pill>{d.track}</Pill><Pill>{d.level}</Pill><Pill><Stars level={d.difficulty} size={12} /></Pill>
+        <Pill>{trackName(d.track)}</Pill><Pill>{d.level}</Pill><Pill><Stars level={d.difficulty} size={12} /></Pill>
         {topicList(d.topics).map((t) => <Pill key={t}>{t}</Pill>)}
       </div>
       {d.scenario.trim() && <p className="mt-4 rounded-2xl bg-chip p-3 text-sm text-muted">{d.scenario}</p>}
@@ -72,7 +73,7 @@ export default function QuestionWizard({
   const steps: WizardStep[] = [
     {
       key: 'role', title: 'Who is this question for?', help: 'Pick the kind of work.', canContinue: true,
-      body: <div className="grid gap-3 sm:grid-cols-2">{TRACKS.map((t) => <Choice key={t} selected={d.track === t} onClick={() => set('track', t as Track)} title={t === 'frontend' ? 'Frontend' : 'Backend'} />)}</div>,
+      body: <div className="grid gap-3 sm:grid-cols-2">{TRACKS.map((t) => <Choice key={t} selected={d.track === t} onClick={() => set('track', t as Track)} title={trackName(t)} />)}</div>,
     },
     {
       key: 'level', title: 'What level is it aimed at?', canContinue: true,

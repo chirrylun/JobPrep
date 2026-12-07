@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -101,7 +102,7 @@ export default function ImportPage() {
                 <span className="w-12 shrink-0 text-muted">Row {r.row}</span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-semibold">{r.ok ? r.q.prompt : r.prompt || '(no question)'}</span>
-                  {r.ok && <span className="mt-0.5 block text-muted">{r.q.track} · {r.q.level} · <Stars level={r.q.difficulty} size={12} />{r.q.topics.length ? ` · ${r.q.topics.join(', ')}` : ''}</span>}
+                  {r.ok && <span className="mt-0.5 block text-muted">{trackName(r.q.track)} · {r.q.level} · <Stars level={r.q.difficulty} size={12} />{r.q.topics.length ? ` · ${r.q.topics.join(', ')}` : ''}</span>}
                   {!r.ok && <span className="mt-0.5 block font-semibold text-accent">{r.error}</span>}
                 </span>
                 {r.ok ? (dup ? <Pill>Skipped, already there</Pill> : <Pill tone="good">{r.q.status}</Pill>) : <Pill tone="warn">Fix</Pill>}

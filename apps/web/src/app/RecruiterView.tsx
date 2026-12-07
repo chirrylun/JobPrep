@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import type { Account } from '../lib/account'
 import { firstName } from '../onboarding/steps'
 import { useCv, useProjects } from '../lib/profile'
@@ -38,7 +39,7 @@ export default function RecruiterView({ account }: { account: Account }) {
       <div className="space-y-3 rounded-2xl bg-paper p-5">
         <div>
           <p className="text-xl font-extrabold leading-tight tracking-tight">{firstName(a) || 'You'}</p>
-          <p className="mt-1 text-muted">{[cv?.headline || role || (track && `${track} developer`), level, place].filter(Boolean).join(' · ')}</p>
+          <p className="mt-1 text-muted">{[cv?.headline || role || (track && (track === 'data-analyst' ? 'Data analyst' : `${trackName(track)} developer`)), level, place].filter(Boolean).join(' · ')}</p>
         </div>
 
         {summary && <p className="text-sm leading-relaxed">{summary.length <= 140 ? summary : `${summary.slice(0, 140)}…`}</p>}

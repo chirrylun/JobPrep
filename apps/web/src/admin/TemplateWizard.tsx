@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { TemplateInputSchema } from '../../../../packages/shared/src/index'
+import { TemplateInputSchema, trackName } from '../../../../packages/shared/src/index'
 import type { Level, Section, Slot, Status, Track } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useToast } from '../components/toastContext'
@@ -36,7 +36,7 @@ function Preview({ d, bank, focus }: { d: TemplateDraft; bank: QuestionRow[]; fo
       <p className={`text-lg font-bold leading-snug ${d.name.trim() ? '' : 'text-muted'}`}>{d.name.trim() || 'Your template name'}</p>
       {d.description.trim() && <p className="mt-1 text-sm text-muted">{d.description}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Pill>{d.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{d.track}</Pill><Pill>{d.level}</Pill>
+        <Pill>{d.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{trackName(d.track)}</Pill><Pill>{d.level}</Pill>
         <Pill>{d.duration ? `${d.duration} min` : 'No timer'}</Pill><Pill>Pass at {d.passMark}%</Pill>
       </div>
       <ol className="mt-4 space-y-3">
@@ -101,7 +101,7 @@ export default function TemplateWizard({
     },
     {
       key: 'role', title: 'Which kind of work is it for?', canContinue: true,
-      body: <div className="grid gap-3 sm:grid-cols-2">{TRACKS.map((t) => <Choice key={t} selected={d.track === t} onClick={() => set('track', t as Track)} title={t === 'frontend' ? 'Frontend' : 'Backend'} />)}</div>,
+      body: <div className="grid gap-3 sm:grid-cols-2">{TRACKS.map((t) => <Choice key={t} selected={d.track === t} onClick={() => set('track', t as Track)} title={trackName(t)} />)}</div>,
     },
     {
       key: 'level', title: 'And which level?', canContinue: true,

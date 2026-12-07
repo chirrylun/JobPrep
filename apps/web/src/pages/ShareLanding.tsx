@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Logo from '../components/Logo'
@@ -99,7 +100,7 @@ export default function ShareLanding({ kind }: { kind: KindOfShare }) {
 
               <p className="mt-8 text-xl font-bold leading-snug">{s.title}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <span className={chip}>{s.track}</span><span className={chip}>{LEVEL[s.level] ?? s.level}</span>
+                <span className={chip}>{trackName(s.track)}</span><span className={chip}>{LEVEL[s.level] ?? s.level}</span>
                 {s.difficulty ? <span className={chip}><Stars level={s.difficulty} size={12} /></span> : null}
               </div>
               <ul className="mt-6 space-y-3 text-lg">

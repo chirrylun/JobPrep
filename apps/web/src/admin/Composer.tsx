@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { EmailBlocksSchema } from '../../../../packages/shared/src/index'
@@ -114,7 +115,7 @@ export default function Composer({ id, onClose }: { id: string | null; onClose: 
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <select className={input} value={track} onChange={(e) => setTrack(e.target.value)} aria-label="Kind of work">
                   <option value="">Any kind of work</option>
-                  {TRACKS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {TRACKS.map((t) => <option key={t} value={t}>{trackName(t)}</option>)}
                 </select>
                 <select className={input} value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Level">
                   <option value="">Any level</option>

@@ -1,3 +1,4 @@
+import { trackName } from '../../../../packages/shared/src/index'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
@@ -22,7 +23,7 @@ function Detail({ test, onBack, counts }: { test: TestRow; onBack: () => void; c
       <Card>
         <h2 className="text-2xl leading-tight">{test.title}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Pill>{test.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{test.track}</Pill><Pill>{test.level}</Pill>
+          <Pill>{test.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{trackName(test.track)}</Pill><Pill>{test.level}</Pill>
           <Pill>{test.duration_minutes ? `${test.duration_minutes} min` : 'No timer'}</Pill><Pill>pass {test.pass_mark}%</Pill>
           <Pill>{people(counts?.takers ?? 0)}</Pill><Pill>{times(counts?.takes ?? 0)}</Pill>
         </div>
@@ -128,7 +129,7 @@ export default function TestsTab() {
               <button type="button" onClick={() => setOpen(t)} className="min-w-0 flex-1 text-left">
                 <p className="truncate font-semibold">{t.title}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Pill>{t.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{t.track}</Pill><Pill>{t.level}</Pill>
+                  <Pill>{t.mode === 'real' ? 'Real' : 'Practise'}</Pill><Pill>{trackName(t.track)}</Pill><Pill>{t.level}</Pill>
                   <Pill>{t.test_items.length} questions</Pill>
                   <Pill>{people(counts[t.id]?.takers ?? 0)}</Pill><Pill>{times(counts[t.id]?.takes ?? 0)}</Pill>
                   {short && <Pill tone="warn">incomplete</Pill>}
