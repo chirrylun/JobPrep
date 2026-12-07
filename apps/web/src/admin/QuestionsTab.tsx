@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { useToast } from '../components/toastContext'
 import { Card } from '../app/Card'
-import { QUESTIONS_KEY, deleteQuestion, listQuestions, saveQuestion, toQuestionInput } from '../lib/admin'
+import { QUESTIONS_KEY, deleteQuestion, listQuestions, saveQuestion, setQuestionsStatus, toQuestionInput } from '../lib/admin'
 import type { QuestionRow } from '../lib/admin'
 import QuestionEditor from './QuestionEditor'
 import QuestionWizard from './QuestionWizard'
@@ -24,6 +24,8 @@ export default function QuestionsTab() {
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [deleting, setDeleting] = useState(false)
+  const [moveTo, setMoveTo] = useState('')
+  const [moving, setMoving] = useState(false)
 
   const save = useMutation({
     mutationFn: ({ id, q }: { id: string | null; q: Parameters<typeof saveQuestion>[1] }) => saveQuestion(id, q),
@@ -99,6 +101,21 @@ export default function QuestionsTab() {
     })
   }
 
+  async function movePicked() {
+    if (moveTo !== 'draft' && moveTo !== 'published' && moveTo !== 'archived') return
+    const ids = picked.filter((r) => r.status !== moveTo).map((r) => r.id)
+    if (ids.length === 0) return toast.error('Nothing to change', `The selected questions are already ${moveTo}.`)
+    if (!window.confirm(`Mark ${ids.length} ${ids.length === 1 ? 'question' : 'questions'} as ${moveTo}?`)) return
+    setMoving(true)
+    const { done, error } = await setQuestionsStatus(ids, moveTo)
+    setMoving(false)
+    if (done > 0) toast.success(`${done} ${done === 1 ? 'question' : 'questions'} marked ${moveTo}`)
+    if (error) return toast.error('Some could not be updated', error)
+    setSelected(new Set())
+    setMoveTo('')
+    await qc.invalidateQueries({ queryKey: QUESTIONS_KEY })
+  }
+
   async function removePicked() {
     const ids = picked.map((r) => r.id)
     if (ids.length === 0) return
@@ -154,7 +171,16 @@ export default function QuestionsTab() {
           {picked.length > 0 && (
             <>
               <span className="text-sm text-muted">{picked.length} selected</span>
-              <button type="button" disabled={deleting} onClick={() => void removePicked()}
+              <select aria-label="Change status of selected" className={`${input} !w-auto`} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+                <option value="">Change status…</option>
+                <option value="published">Mark as published</option>
+                <option value="draft">Mark as draft</option>
+                <option value="archived">Mark as archived</option>
+              </select>
+              {moveTo && (
+                <Button onClick={() => void movePicked()} disabled={moving}>{moving ? 'Updating…' : 'Apply'}</Button>
+              )}
+              <button type="button" disabled={deleting || moving} onClick={() => void removePicked()}
                 className="ml-auto rounded-full border border-accent px-4 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40">
                 {deleting ? 'Deleting…' : `Delete ${picked.length}`}
               </button>

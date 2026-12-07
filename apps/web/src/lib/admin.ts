@@ -77,6 +77,18 @@ export async function deleteQuestion(id: string): Promise<string | null> {
   return error ? error.message : null
 }
 
+// Change the status of many questions at once. Done in chunks so a long selection stays within URL limits.
+export async function setQuestionsStatus(ids: string[], status: Status): Promise<{ done: number; error: string | null }> {
+  let done = 0
+  for (let n = 0; n < ids.length; n += 100) {
+    const chunk = ids.slice(n, n + 100)
+    const { error, count } = await db().from('question_bank').update({ status }, { count: 'exact' }).in('id', chunk)
+    if (error) return { done, error: error.message }
+    done += count ?? chunk.length
+  }
+  return { done, error: null }
+}
+
 /* ---- Templates ---- */
 
 export type TemplateRow = {
