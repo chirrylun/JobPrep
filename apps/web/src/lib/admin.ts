@@ -204,6 +204,33 @@ export async function deleteTest(id: string): Promise<string | null> {
   return error ? error.message : null
 }
 
+// Delete many tests at once. Done in chunks so a long selection stays within URL limits.
+export async function deleteTests(ids: string[]): Promise<{ done: number; error: string | null }> {
+  let done = 0
+  for (let n = 0; n < ids.length; n += 100) {
+    const chunk = ids.slice(n, n + 100)
+    const { error, count } = await db().from('tests').delete({ count: 'exact' }).in('id', chunk)
+    if (error) return { done, error: error.message }
+    done += count ?? chunk.length
+  }
+  return { done, error: null }
+}
+
+export type TestTotals = { takers: number; takes: number; repeats: number; takers_7d: number; takes_7d: number }
+export type TestCounts = Record<string, { takers: number; takes: number }>
+export const TEST_TOTALS_KEY = ['admin', 'test-totals'] as const
+export const TEST_COUNTS_KEY = ['admin', 'test-counts'] as const
+export async function fetchTestTotals(): Promise<TestTotals> {
+  const { data, error } = await db().rpc('admin_test_totals')
+  if (error) throw error
+  return data as TestTotals
+}
+export async function fetchTestCounts(): Promise<TestCounts> {
+  const { data, error } = await db().rpc('admin_test_counts')
+  if (error) throw error
+  return data as TestCounts
+}
+
 export type ItemRow = {
   id: string
   position: number

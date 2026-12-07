@@ -4,6 +4,7 @@ import { Card } from './Card'
 import { Head } from './filters'
 import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import CandidateProfile from './CandidateProfile'
+import BulkEmail from './BulkEmail'
 import { LEVEL, TRACK, useCandidates } from '../lib/candidates'
 import type { CandidateFilters } from '../lib/candidates'
 import { useLaunchedTests } from '../lib/tests'
@@ -15,12 +16,21 @@ export default function Candidates() {
   const [params, setParams] = useSearchParams()
   const [f, setF] = useState<CandidateFilters>({ test: params.get('test') ?? '', result: 'all', min: 0, sort: 'score' })
   const [open, setOpen] = useState<string | null>(null)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [composing, setComposing] = useState(false)
   const tests = useLaunchedTests().data ?? []
   const { data, isLoading, error } = useCandidates(f)
   const set = (p: Partial<CandidateFilters>) => setF((x) => ({ ...x, ...p }))
-  const pick = (id: string) => { setOpen(null); setF({ test: id, result: 'all', min: 0, sort: 'score' }); setParams(id ? { test: id } : {}) }
+  const pick = (id: string) => { setOpen(null); setPicked(new Set()); setComposing(false); setF({ test: id, result: 'all', min: 0, sort: 'score' }); setParams(id ? { test: id } : {}) }
   const chosen = tests.find((t) => t.id === f.test)
   const filtered = f.result !== 'all' || f.min > 0
+  const rows = chosen ? data?.rows ?? [] : []
+  // One address per person, even if they took the test twice.
+  const reachable = [...new Map(rows.filter((x) => x.email).map((x) => [x.email!.toLowerCase(), { email: x.email!.toLowerCase(), name: x.name, attempt: x.attempt }])).values()]
+  const chosenPeople = reachable.filter((r) => picked.has(r.email))
+  const allPicked = reachable.length > 0 && chosenPeople.length === reachable.length
+  const toggle = (email: string) => setPicked((p) => { const n = new Set(p); if (n.has(email)) n.delete(email); else n.add(email); return n })
+  const toggleAll = () => setPicked(allPicked ? new Set() : new Set(reachable.map((r) => r.email)))
 
   return (
     <div className="fade-up space-y-6">
@@ -63,10 +73,20 @@ export default function Candidates() {
             <Card><p className="text-lg text-muted">{filtered ? 'No one matches those filters.' : 'No one has finished this test yet. Share its link to get started.'}</p></Card>
           )}
 
+          {reachable.length > 0 && (
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm font-semibold">
+              <input type="checkbox" className="h-4 w-4 accent-ink" checked={allPicked} onChange={toggleAll} />
+              {allPicked ? 'Clear selection' : `Select all ${reachable.length} with an email`}
+            </label>
+          )}
+
           <ol className="space-y-3">
-            {chosen && data?.rows.map((x) => (
-              <li key={x.attempt} className="rounded-3xl border border-line bg-white p-5">
+            {rows.map((x) => (
+              <li key={x.attempt} className={`rounded-3xl border bg-white p-5 transition ${x.email && picked.has(x.email.toLowerCase()) ? 'border-ink' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center gap-4">
+                  <input type="checkbox" aria-label={x.email ? `Select ${x.name}` : `${x.name} has no email`} disabled={!x.email}
+                    title={x.email ? undefined : 'No email given'} className="h-4 w-4 shrink-0 accent-ink disabled:opacity-30"
+                    checked={!!x.email && picked.has(x.email.toLowerCase())} onChange={() => x.email && toggle(x.email.toLowerCase())} />
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-extrabold">{x.name}
                       {x.passed && <span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-semibold text-leaf">Passed</span>}
@@ -98,6 +118,18 @@ export default function Candidates() {
               <p className="mt-1 text-muted">The free plan shows the first 5 results of each test. <Link to="/app/billing" className="font-semibold text-ink underline">Upgrade to see everyone</Link>.</p></Card>
           )}
         </>
+      )}
+
+      {chosenPeople.length > 0 && (
+        <div className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-ink py-2 pl-5 pr-2 text-paper shadow-lg">
+          <span className="text-sm font-semibold">{chosenPeople.length} selected</span>
+          <button type="button" onClick={() => setPicked(new Set())} className="text-sm text-paper/70 underline hover:text-paper">Clear</button>
+          <button type="button" onClick={() => setComposing(true)} className="rounded-full bg-paper px-5 py-2 text-sm font-semibold text-ink hover:opacity-90">Email them</button>
+        </div>
+      )}
+      {composing && chosenPeople.length > 0 && (
+        <BulkEmail recipients={chosenPeople} subject={chosen ? `${chosen.title}` : ''} onClose={() => setComposing(false)}
+          onRemove={(email) => { toggle(email); if (chosenPeople.length === 1) setComposing(false) }} />
       )}
     </div>
   )

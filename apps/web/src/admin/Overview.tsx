@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Card } from '../app/Card'
-import { OVERVIEW_KEY, fetchOverview } from '../lib/admin'
+import { OVERVIEW_KEY, TEST_TOTALS_KEY, fetchOverview, fetchTestTotals } from '../lib/admin'
 import { Pill, Stat } from './ui'
 import Conversion from './Conversion'
 import { ROLE_LABEL, describeEvent, timeAgo } from './format'
 
 export default function Overview() {
   const { data, isLoading, error } = useQuery({ queryKey: OVERVIEW_KEY, queryFn: fetchOverview, refetchInterval: 60_000 })
+  const totals = useQuery({ queryKey: TEST_TOTALS_KEY, queryFn: fetchTestTotals, refetchInterval: 60_000 }).data
   if (isLoading) return <p className="text-muted">Loading…</p>
   if (error || !data) return <p role="alert" className="font-semibold text-accent">Could not load the overview.</p>
 
@@ -31,9 +32,9 @@ export default function Overview() {
         <Stat label="Published questions" value={data.questions} />
       </section>
       <section aria-label="Tests taken" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Tests finished" value={data.member_tests + data.guest_tests} hint={`${data.member_tests} by members, ${data.guest_tests} by guests`} />
-        <Stat label="Guests" value={data.guests} hint={`${data.guests_7d} new this week`} />
-        <Stat label="Guest tests" value={data.guest_tests} hint={`${data.guest_tests_7d} finished this week`} />
+        <Stat label="People who took tests" value={totals?.takers ?? '…'} hint={totals ? `${totals.takers_7d} this week · members and guests` : 'members and guests'} />
+        <Stat label="Times tests were taken" value={totals?.takes ?? '…'} hint={totals ? `${totals.repeats} were repeat takes · ${totals.takes_7d} this week` : 'repeat takes included'} />
+        <Stat label="Guests" value={data.guests} hint={`${data.guests_7d} new this week, ${data.guest_tests} tests`} />
         <Link to="/admin/guests" className="rounded-3xl border border-line bg-white p-4 transition hover:bg-chip sm:p-5">
           <p className="text-sm font-semibold text-muted">Guest details</p>
           <p className="mt-2 text-lg font-extrabold leading-tight">See who took a test without an account</p>
