@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { CURRENCIES, PLANS, TRIAL_DAYS, formatPrice, prepaidPrice } from '../../../../packages/shared/src/index'
+import { BUSINESS_PLAN, CURRENCIES, PLANS, TRIAL_DAYS, formatPrice, prepaidPrice } from '../../../../packages/shared/src/index'
 import type { BillingRole, Currency } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
@@ -48,6 +48,7 @@ export default function BillingPage() {
   const account = useAccount()
   const role: BillingRole = account?.active ?? 'seeker'
   const plan = PLANS[role]
+  const isRecruiter = role === 'recruiter'
   const billing = useBilling()
   const enabled = useBillingConfig().data === true
   const queryClient = useQueryClient()
@@ -55,6 +56,8 @@ export default function BillingPage() {
 
   const row = billing.data?.find((r) => r.role === role)
   const live = Boolean(row?.entitled)
+  // Business is not on sale yet, but an account given it by hand (or bought earlier) should still see it as theirs.
+  const onBusiness = live && isRecruiter && row?.tier === 'business'
   const onTrial = live && row?.status === 'trialing'
   const trialAvailable = role === 'seeker' && !row
   const cardPlan = row?.source === 'card' && live
@@ -102,7 +105,7 @@ export default function BillingPage() {
 
   async function pay() {
     setBusy(true); setMessage('')
-    const r = await startCheckout(currency === 'NGN' ? { method: 'naira', role, months: 1 } : { method: 'prepaid', role, months: 1, currency })
+    const r = await startCheckout(currency === 'NGN' ? { method: 'naira', role, months: 1, ...(isRecruiter ? { tier: 'pro' as const } : {}) } : { method: 'prepaid', role, months: 1, currency, ...(isRecruiter ? { tier: 'pro' as const } : {}) })
     if (r.url) { window.location.assign(r.url); return }
     setMessage(r.error ?? 'We could not start the payment.'); setBusy(false)
   }
@@ -121,13 +124,14 @@ export default function BillingPage() {
   }
 
   const price = formatPrice(currency, prepaidPrice(role, currency, 1))
+  const businessPrice = formatPrice(currency, currency === 'NGN' ? BUSINESS_PLAN.ngn[1] : currency === 'USD' ? BUSINESS_PLAN.usdOnce[1] : BUSINESS_PLAN.gbpOnce[1])
   const payLabel = !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
 
   return (
     <div className="mx-auto max-w-4xl">
       <header>
         <h1 className="text-4xl leading-tight sm:text-5xl">Plans &amp; billing</h1>
-        <p className="mt-3 text-lg text-muted">{standing(row, plan.name)}</p>
+        <p className="mt-3 text-lg text-muted">{standing(row, onBusiness ? BUSINESS_PLAN.name : plan.name)}</p>
       </header>
 
       <div className="mt-6 flex flex-wrap items-center gap-3" role="group" aria-label="Currency">
@@ -148,7 +152,7 @@ export default function BillingPage() {
       {message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">{message}</p>}
       {cancelled && !message && <p role="status" className="mt-6 rounded-2xl bg-chip px-5 py-3 font-medium">No problem. You were not charged.</p>}
 
-      <div className="mt-10 grid gap-5 md:grid-cols-2">
+      <div className={`mt-10 grid gap-5 ${isRecruiter ? 'lg:grid-cols-3 md:grid-cols-2' : 'md:grid-cols-2'}`}>
         {/* Free */}
         <section className="flex flex-col rounded-3xl border border-line bg-white p-7">
           <div className="flex items-center justify-between">
@@ -167,7 +171,7 @@ export default function BillingPage() {
         <section className="flex flex-col rounded-3xl bg-ink p-7 text-paper shadow-lg">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-extrabold">{plan.name}</h2>
-            {live
+            {live && !onBusiness
               ? <span className="rounded-full bg-leaf px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">Your plan</span>
               : trialAvailable && <span className="rounded-full bg-paper/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">{TRIAL_DAYS} days free</span>}
           </div>
@@ -205,6 +209,26 @@ export default function BillingPage() {
             </div>
           )}
         </section>
+
+        {/* Business: not on sale yet */}
+        {isRecruiter && (
+          <section className="flex flex-col rounded-3xl border border-line bg-white p-7" aria-label="Business plan, coming soon">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-extrabold">{BUSINESS_PLAN.name}</h2>
+              <span className="rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">{onBusiness ? 'Your plan' : 'Coming soon'}</span>
+            </div>
+            <p className="mt-5 flex items-baseline gap-1.5">
+              <span className="text-5xl font-extrabold tracking-tight">{businessPrice}</span>
+              <span className="text-muted">/ month</span>
+            </p>
+            <p className="mt-1 text-sm text-muted">For teams that hire all the time</p>
+            <div className="my-6 h-px bg-line" />
+            <ul className="flex-1 space-y-3.5">
+              {BUSINESS_PLAN.paid.map((t) => <li key={t} className="flex gap-3 leading-snug"><Check />{t}</li>)}
+            </ul>
+            <p className="mt-8 rounded-full bg-chip px-5 py-3 text-center font-semibold text-muted">{onBusiness ? 'You have Business' : 'Not open yet'}</p>
+          </section>
+        )}
       </div>
 
       <p className="mt-8 text-sm text-muted">

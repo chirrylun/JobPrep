@@ -27,7 +27,7 @@ Already needed by the API: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_OR
 
 Web app: `VITE_API_URL` must point at the API (the billing page calls it).
 
-Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_<NGN|USD|GBP>_<1|3|12>`, for example `BACHS_PRODUCT_RECRUITER_NGN_1`. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
+Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_<NGN|USD|GBP>_<1|3|12>`, for example `BACHS_PRODUCT_SEEKER_NGN_1`. Recruiter products carry the tier: `BACHS_PRODUCT_RECRUITER_PRO_NGN_1`. The auto-renewing USD card plans always need a product: `BACHS_PRODUCT_RECRUITER_PRO_MONTH` and `..._PRO_YEAR` (Pro is $40 a month, $360 a year). The old `BACHS_PRODUCT_RECRUITER_MONTH` was the $80 plan, which is now Business, so it is no longer used. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
 
 ## Webhook
 
@@ -48,7 +48,16 @@ A second payment before the plan ends adds time on top of what is left.
 
 ## What each plan unlocks today (enforced in the database)
 
-Recruiter Pro: more than one test, every result per test (free shows the first 5), full candidate CVs in Discover.
+Recruiter tiers (`subscriptions.tier`, read through `_recruiter_tier()`):
+
+| | Free | Pro (N60,000 a month) | Business (N120,000, coming soon) |
+| - | - | - | - |
+| Live tests | 3 | 10 | unlimited |
+| Results per test | first 5 | all | all |
+| Full CVs in Discover | short preview | 25 a month (Lagos calendar month) | unlimited |
+| Topic strengths per candidate | no | yes | yes |
+
+Business cannot be bought yet: `/billing/checkout` answers 409 for it. Subscriptions from before tiers existed are treated as Business. Opening the same CV again in a month, or the CV of anyone who took one of your tests, does not use up a CV. Compare, shortlists, CSV export and team seats are not built yet and are shown as coming soon.
 
 Seeker Plus: **nothing is restricted for free seekers yet**, so Plus does not unlock anything beyond what free seekers already get. Decide the free limits and add them before opening seeker payments.
 

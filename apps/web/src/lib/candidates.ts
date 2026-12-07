@@ -38,6 +38,9 @@ export type Preview = {
   experience?: { title?: string; company?: string; period?: string }[] | null; education?: unknown[] | null
   links?: string[] | null; projects?: { title: string; description: string | null; url: string | null }[]
   hidden?: { skills: number; experience: number; education: number; projects: number }
+  /** Pro recruiters: how many full CVs they have opened this month. `capped` means this one stayed short because the limit is used up. */
+  quota?: { used: number; limit: number; resets: string } | null
+  capped?: boolean
 }
 export const usePreview = (id: string, enabled: boolean) =>
   useQuery({ queryKey: ['candidate', id], queryFn: () => rpc<Preview | null>('candidate_preview', { p_candidate: id }), enabled })

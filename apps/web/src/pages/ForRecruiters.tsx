@@ -5,7 +5,7 @@ import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import Reveal from '../components/Reveal'
 import { ButtonLink } from '../components/Button'
-import { PLANS, TRIAL_DAYS } from '../../../../packages/shared/src/index'
+import { BUSINESS_PLAN, PLANS, PRO_CV_OPENS, PRO_TEST_LIMIT, TRIAL_DAYS } from '../../../../packages/shared/src/index'
 
 const HIRE = '/start?path=hire'
 const eyebrow = 'inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold normal-case tracking-normal'
@@ -236,10 +236,16 @@ function CandidateMock() {
 
 const FREE = ['3 tests', 'First 5 results of each', 'Full scores, ranking and contact', 'A short preview in Discover']
 const PRO = [
-  'Post unlimited tests and review unlimited candidates',
+  `Run up to ${PRO_TEST_LIMIT} tests at once`,
   'See every result on every test',
-  'See all the strengths and weaknesses for each candidate',
-  'Review full CVs, work history and projects for every candidate',
+  'See the strengths and weaknesses of each candidate',
+  `Open up to ${PRO_CV_OPENS} full CVs a month, with work history and projects`,
+]
+const BUSINESS = [
+  'Everything in Pro',
+  'Unlimited tests',
+  'Unlimited full CVs',
+  'Team seats and priority support',
 ]
 
 export default function ForRecruiters() {
@@ -336,7 +342,7 @@ export default function ForRecruiters() {
         {/* Plans */}
         <section className="mx-auto max-w-6xl px-5 py-16 lg:py-24">
           <Reveal><Title top="Start free." bottom="Go Pro when you need more." /></Reveal>
-          <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr_0.8fr]">
             <Reveal delay={0.1}>
               <div className="rounded-[28px] border border-line p-7">
                 <h3 className="text-3xl font-extrabold">Free</h3>
@@ -361,6 +367,18 @@ export default function ForRecruiters() {
                 </ul>
                 <p className="mt-6 text-sm text-paper/60">{naira(p[3])} for 3 months · {naira(p[12])} for 12 months</p>
                 <ButtonLink to={HIRE} className="mt-8 w-full !bg-accent !text-white hover:!bg-[#cf4a24] sm:w-auto">Start {TRIAL_DAYS}-day free trial</ButtonLink>
+              </div>
+            </Reveal>
+            <Reveal delay={0.3}>
+              <div className="rounded-[28px] border border-line p-7">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-3xl font-extrabold">{BUSINESS_PLAN.name}</h3>
+                  <span className="rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">Coming soon</span>
+                </div>
+                <p className="mt-2 text-lg text-muted">For teams that hire all the time. {naira(BUSINESS_PLAN.ngn[1])} a month.</p>
+                <ul className="mt-6 space-y-3 text-lg">
+                  {BUSINESS.map((f) => <li key={f} className="flex gap-3 text-muted"><Check />{f}</li>)}
+                </ul>
               </div>
             </Reveal>
           </div>

@@ -12,6 +12,7 @@ import PublicTestCard from '../components/PublicTestCard'
 import TemplateFilters from '../components/TemplateFilters'
 import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import Stars from '../components/Stars'
+import LimitNotice from './LimitNotice'
 import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
@@ -343,8 +344,8 @@ function useUseTemplate() {
 
 function TemplateError({ error }: { error: string }) {
   if (!error) return null
-  return error === 'FREE_LIMIT'
-    ? <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 3 tests. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
+  return error === 'FREE_LIMIT' || error === 'PRO_LIMIT'
+    ? <LimitNotice error={error} />
     : <p role="alert" className="font-semibold text-accent">{error}</p>
 }
 

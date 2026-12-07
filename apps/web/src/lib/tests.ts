@@ -48,6 +48,7 @@ const MESSAGES: Record<string, string> = {
   'bad retakes': 'Retakes can be between 0 and 9.',
   'this is your own test': 'This is your own test. Share the link with candidates instead.',
   'free limit': 'FREE_LIMIT',
+  'pro limit': 'PRO_LIMIT',
   'not enough questions': 'There are not enough questions for that mix yet. Try fewer questions or fewer topics.',
   'no questions yet': 'This test has no questions yet. Please check back soon.',
   'test not found': 'We could not find that test.',

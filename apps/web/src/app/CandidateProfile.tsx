@@ -3,6 +3,8 @@ import { useCandidateActivity, useCandidateTopics, usePreview } from '../lib/can
 import TopicsPanel from './TopicsPanel'
 import ActivityPanel from './ActivityPanel'
 
+const resetDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : 'the 1st')
+
 /** The profile a recruiter can open under a candidate. Free plans see a short version. */
 export default function CandidateProfile({ id }: { id: string }) {
   const { data, isLoading } = usePreview(id, true)
@@ -25,8 +27,13 @@ export default function CandidateProfile({ id }: { id: string }) {
       {data.full && data.links?.map((l) => <a key={l} href={l} target="_blank" rel="noreferrer" className="block truncate underline">{l}</a>)}
       {!data.full && more > 0 && (
         <p className="rounded-xl bg-chip px-3 py-2 font-semibold text-muted">
-          {more} more detail{more === 1 ? '' : 's'} (experience, projects, all skills) on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link>
+          {data.capped
+            ? <>You have opened all {data.quota?.limit} full CVs for this month. They reset on {resetDate(data.quota?.resets)}. Business has no limit (coming soon).</>
+            : <>{more} more detail{more === 1 ? '' : 's'} (experience, projects, all skills) on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link></>}
         </p>
+      )}
+      {data.full && data.quota && (
+        <p className="text-xs text-muted">{data.quota.used} of {data.quota.limit} full CVs opened this month.</p>
       )}
       {topics && topics.length > 0 && <div className="border-t border-line pt-4"><p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Strongest and weakest topics</p><TopicsPanel topics={topics} who="This person" /></div>}
       {topicData && !topicData.full && (topicData.count ?? 0) > 0 && (

@@ -2,8 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { BillingRoleSchema, CurrencySchema, IntervalSchema, PLANS, PrepaidMonthsSchema, prepaidPrice } from '@jobprep/shared'
-import type { BillingRole, Currency, Interval, PrepaidMonths } from '@jobprep/shared'
+import { BillingRoleSchema, CurrencySchema, IntervalSchema, PLANS, PrepaidMonthsSchema, RecruiterTierSchema, prepaidPrice } from '@jobprep/shared'
+import type { BillingRole, Currency, Interval, PrepaidMonths, RecruiterTier } from '@jobprep/shared'
 
 /**
  * Billing with Bachs. See docs/billing-setup.md for the settings to add.
@@ -15,9 +15,9 @@ import type { BillingRole, Currency, Interval, PrepaidMonths } from '@jobprep/sh
  * trusting the redirect or the webhook body). The webhook and the confirm route both work as "a hint, then ask Bachs".
  */
 const BodySchema = z.discriminatedUnion('method', [
-  z.object({ method: z.literal('card'), role: BillingRoleSchema, interval: IntervalSchema }),
-  z.object({ method: z.literal('naira'), role: BillingRoleSchema, months: PrepaidMonthsSchema }),
-  z.object({ method: z.literal('prepaid'), role: BillingRoleSchema, months: PrepaidMonthsSchema, currency: CurrencySchema }),
+  z.object({ method: z.literal('card'), role: BillingRoleSchema, interval: IntervalSchema, tier: RecruiterTierSchema.optional() }),
+  z.object({ method: z.literal('naira'), role: BillingRoleSchema, months: PrepaidMonthsSchema, tier: RecruiterTierSchema.optional() }),
+  z.object({ method: z.literal('prepaid'), role: BillingRoleSchema, months: PrepaidMonthsSchema, currency: CurrencySchema, tier: RecruiterTierSchema.optional() }),
 ])
 
 /** Which Bachs payment methods to offer for a currency. */
@@ -28,9 +28,19 @@ const env = (k: string) => process.env[k]?.trim() || ''
 const baseUrl = () => (env('BACHS_BASE_URL') || 'https://sandbox-api.bachs.io').replace(/\/$/, '')
 const enabled = () => env('BILLING_ENABLED') === 'true' && Boolean(env('BACHS_SECRET_KEY') && env('APP_URL'))
 
-/** BACHS_PRODUCT_SEEKER_MONTH, ..._YEAR, ..._NGN_3 and so on. Returns '' when it is not set. */
-function productId(role: BillingRole, part: string) {
-  return env(`BACHS_PRODUCT_${role.toUpperCase()}_${part}`)
+/**
+ * BACHS_PRODUCT_SEEKER_MONTH, ..._YEAR, ..._NGN_3 and so on. Returns '' when it is not set.
+ * Recruiter products carry the tier in the name: BACHS_PRODUCT_RECRUITER_PRO_MONTH, ..._BUSINESS_YEAR.
+ * (The old BACHS_PRODUCT_RECRUITER_MONTH was the $80 plan, which is now Business, so it is never used for Pro.)
+ */
+function productId(role: BillingRole, part: string, tier?: RecruiterTier) {
+  return env(role === 'recruiter' ? `BACHS_PRODUCT_RECRUITER_${(tier ?? 'pro').toUpperCase()}_${part}` : `BACHS_PRODUCT_${role.toUpperCase()}_${part}`)
+}
+
+/** The tier on a checkout or subscription. Anything bought before tiers existed was the old Pro, which is now Business. */
+const tierOf = (meta: unknown): RecruiterTier => {
+  const t = RecruiterTierSchema.safeParse((meta as { tier?: unknown } | null | undefined)?.tier)
+  return t.success ? t.data : 'business'
 }
 
 type Json = Record<string, any>
@@ -79,6 +89,7 @@ async function syncSubscription(
     p_cancel_at_end: Boolean(sub.cancel_at_period_end),
     p_customer: sub.customer?.customer_id ?? null,
     p_sub: sub.id,
+    p_tier: role === 'recruiter' ? tierOf(sub.metadata) : null,
   })
   return error ? 'error' : 'ok'
 }
@@ -143,6 +154,7 @@ async function settleCheckout(supabase: SupabaseClient, checkoutId: string, log?
 
   const { error } = await supabase.rpc('grant_prepaid', {
     p_user: user, p_role: role, p_months: months, p_checkout: checkoutId, p_customer: chk.customer?.id ?? null, p_currency: currency,
+    p_tier: role === 'recruiter' ? tierOf(chk.metadata) : null,
   })
   return { state: error ? 'retry' : 'paid', user }
 }
@@ -193,6 +205,9 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
     const user = (req as unknown as { user: User }).user
     if (!user.email) return reply.code(400).send({ error: 'Your account has no email address.' })
     const role: BillingRole = body.data.role
+    // Recruiters choose a tier. Business is not on sale yet.
+    const tier: RecruiterTier | undefined = role === 'recruiter' ? body.data.tier ?? 'pro' : undefined
+    if (tier === 'business') return reply.code(409).send({ error: 'Business is coming soon. Pro is available now.' })
 
     // They can only buy a plan for a role they actually have.
     const { data: hasRole } = await supabase
@@ -217,7 +232,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       const part = interval === 'month' ? 'MONTH' : 'YEAR'
       // Seekers get the trial once. Anyone who had a plan or trial before gets the product without a trial.
       const usedTrial = role === 'seeker' && Boolean(sub)
-      const product = usedTrial ? productId(role, `${part}_NOTRIAL`) : productId(role, part)
+      const product = usedTrial ? productId(role, `${part}_NOTRIAL`, tier) : productId(role, part, tier)
       if (usedTrial && !product) return reply.code(409).send({ error: 'Your free trial has already been used.' })
       if (!product) return reply.code(503).send({ error: 'That plan is not set up yet.' })
       items = { product_cart: [{ product_id: product, quantity: 1 }] }
@@ -228,7 +243,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       const months: PrepaidMonths = body.data.months
       const currency: Currency = body.data.method === 'prepaid' ? body.data.currency : 'NGN'
       amount = prepaidPrice(role, currency, months).toFixed(2)
-      const product = productId(role, `${currency}_${months}`)
+      const product = productId(role, `${currency}_${months}`, tier)
       items = product
         ? { product_cart: [{ product_id: product, quantity: 1 }], billing_currency: currency }
         : { pricing: { currency, amount, price_type: 'fixed' } }
@@ -251,7 +266,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       cancel_url: `${app_url}/app/billing?checkout=cancelled`,
       reference: `jp-${role}-${randomUUID()}`,
       // Comes back on the webhook, and is copied onto a subscription, so we know whose payment it is and what it cost.
-      metadata: { user_id: user.id, role, plan, amount },
+      metadata: { user_id: user.id, role, plan, amount, ...(tier ? { tier } : {}) },
     })
 
     const url = made.status === 201 || made.status === 200 ? (made.data?.checkout_url as string | undefined) : undefined

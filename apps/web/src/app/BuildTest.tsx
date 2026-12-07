@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import Stars from '../components/Stars'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestAiTraining, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
 import type { BuilderSlot, CustomQuestion } from '../lib/tests'
 import CustomQuestions from './CustomQuestions'
+import LimitNotice from './LimitNotice'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
@@ -327,9 +328,7 @@ export default function BuildTest() {
               </button>
             </div>
           )}
-          {error === 'FREE_LIMIT' ? (
-            <p role="alert" className="rounded-2xl bg-accent-soft p-4 font-semibold text-accent">The free plan includes 3 tests. <Link to="/app/billing" className="underline">See Plans &amp; billing</Link> for unlimited tests.</p>
-          ) : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}
+          {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}
         </div>
       ),
     },

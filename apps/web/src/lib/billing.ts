@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { BillingRole, Currency, Interval, PrepaidMonths } from '../../../../packages/shared/src/index'
+import type { BillingRole, Currency, Interval, PrepaidMonths, RecruiterTier } from '../../../../packages/shared/src/index'
 import { supabase } from './supabase'
 
 export type BillingRow = {
@@ -12,6 +12,8 @@ export type BillingRow = {
   current_period_end: string | null
   cancel_at_period_end: boolean
   entitled: boolean
+  /** Recruiters only: 'free', 'pro' or 'business'. */
+  tier?: 'free' | RecruiterTier | null
 }
 
 export const BILLING_KEY = ['billing'] as const
@@ -63,9 +65,9 @@ async function call(path: string, body: unknown): Promise<{ ok: boolean; data: R
 }
 
 export type CheckoutChoice =
-  | { method: 'card'; role: BillingRole; interval: Interval }
-  | { method: 'naira'; role: BillingRole; months: PrepaidMonths }
-  | { method: 'prepaid'; role: BillingRole; months: PrepaidMonths; currency: Currency }
+  | { method: 'card'; role: BillingRole; interval: Interval; tier?: RecruiterTier }
+  | { method: 'naira'; role: BillingRole; months: PrepaidMonths; tier?: RecruiterTier }
+  | { method: 'prepaid'; role: BillingRole; months: PrepaidMonths; currency: Currency; tier?: RecruiterTier }
 
 /** Returns the payment page address, or an error message. */
 export async function startCheckout(choice: CheckoutChoice): Promise<{ url?: string; error?: string }> {
