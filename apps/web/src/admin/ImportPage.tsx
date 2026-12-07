@@ -39,11 +39,15 @@ export default function ImportPage() {
     }
   }
 
-  const existing = new Set((bank.data ?? []).map((q) => q.prompt.trim().toLowerCase()))
+  // A question is the same only if its situation and its question line both match.
+  // Comparing the question line alone skips real questions like "What is the best fix?".
+  const sameKey = (q: { scenario?: string | null; prompt: string }) =>
+    `${q.scenario ?? ''} ${q.prompt}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const existing = new Set((bank.data ?? []).map(sameKey))
   const seen = new Set<string>()
   const checked = (rows ?? []).map((r) => {
     if (!r.ok) return { r, dup: false }
-    const key = r.q.prompt.trim().toLowerCase()
+    const key = sameKey(r.q)
     const dup = existing.has(key) || seen.has(key)
     seen.add(key)
     return { r, dup }
