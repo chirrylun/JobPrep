@@ -280,6 +280,33 @@ function ListButton({ id, listed }: { id: string; listed: boolean }) {
   )
 }
 
+/** Shown once, right after a test is made: a gentle one-tap ask to also reach job seekers on JobPrep. */
+function ReachSeekers({ id }: { id: string }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  if (hidden) return null
+  async function yes() {
+    setBusy(true)
+    try {
+      await setTestListed(id, true)
+      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      toast.success('Shared with job seekers', 'Matching job seekers will be emailed about it.')
+    } catch { toast.error('Could not share it', 'Try again.'); setBusy(false) }
+  }
+  return (
+    <section aria-label="Reach more candidates" className="rounded-3xl border border-line bg-white p-5">
+      <p className="text-lg font-extrabold">Want job seekers on JobPrep to find it too?</p>
+      <p className="mt-1 text-muted">It shows on the Tests page with your company name, and job seekers whose role or skills match are emailed about it.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button onClick={() => void yes()} disabled={busy}>{busy ? 'Sharing…' : 'Yes, show it to job seekers'}</Button>
+        <button type="button" onClick={() => setHidden(true)} className="px-2 font-semibold text-muted hover:text-ink">Not now</button>
+      </div>
+    </section>
+  )
+}
+
 /** Switch a test on or off the public list that all job seekers can see. */
 function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
   const queryClient = useQueryClient()
@@ -358,7 +385,7 @@ function useUseTemplate() {
     try {
       const r = await launchTest(t.id, t.name)
       await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(`/app/tests/${r.id}`)
+      navigate(`/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy('') }
   }
   return { busy, error, go }
@@ -492,6 +519,7 @@ export function TestResultsPage() {
       <Link to="/app/tests" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Your tests</Link>
       <Head kicker="Test" title={test?.title ?? 'Results'} />
       {created && <p role="status" className="rounded-2xl bg-leaf-soft p-4 font-semibold text-leaf">Your test is ready. Copy the link below and send it to candidates.</p>}
+      {created && test && !test.listed && <ReachSeekers id={test.id} />}
       {test && (
         <Card title="Send this link to candidates">
           <div className="flex flex-wrap items-center gap-3">
