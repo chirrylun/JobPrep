@@ -1,3 +1,4 @@
+import { safeUrl } from '../lib/safeUrl'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { cleanUrl } from '../../../../packages/shared/src/index'
@@ -67,8 +68,8 @@ export default function PortfolioSection({ userId }: { userId: string }) {
             {p.description && <p className="mt-1 text-muted">{p.description}</p>}
             {p.tags.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5">{p.tags.map((t) => <li key={t} className="rounded-full bg-chip px-3 py-1 text-xs font-semibold">{t}</li>)}</ul>}
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
-              {p.url && <a className="underline" href={p.url} target="_blank" rel="noopener noreferrer">Open project</a>}
-              {p.repo_url && <a className="underline" href={p.repo_url} target="_blank" rel="noopener noreferrer">See the code</a>}
+              {safeUrl(p.url) && <a className="underline" href={safeUrl(p.url)!} target="_blank" rel="noopener noreferrer">Open project</a>}
+              {safeUrl(p.repo_url) && <a className="underline" href={safeUrl(p.repo_url)!} target="_blank" rel="noopener noreferrer">See the code</a>}
               <button type="button" className="underline" onClick={() => edit(p)}>Edit</button>
               <button type="button" className="text-accent" disabled={busy} onClick={() => void remove(p.id)}>Remove</button>
             </div>

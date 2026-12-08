@@ -1,3 +1,4 @@
+import { safeUrl } from '../lib/safeUrl'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
@@ -73,8 +74,8 @@ export default function UserDetail() {
                 {data.portfolio.map((p) => (
                   <li key={p.created_at + p.title} className="text-sm">
                     <span className="font-semibold">{p.title}</span>
-                    {p.url && <> · <a href={p.url} target="_blank" rel="noreferrer" className="underline">site</a></>}
-                    {p.repo_url && <> · <a href={p.repo_url} target="_blank" rel="noreferrer" className="underline">code</a></>}
+                    {safeUrl(p.url) && <> · <a href={safeUrl(p.url)!} target="_blank" rel="noopener noreferrer" className="underline">site</a></>}
+                    {safeUrl(p.repo_url) && <> · <a href={safeUrl(p.repo_url)!} target="_blank" rel="noopener noreferrer" className="underline">code</a></>}
                     <span className="text-muted"> · added {timeAgo(p.created_at)}</span>
                   </li>
                 ))}
