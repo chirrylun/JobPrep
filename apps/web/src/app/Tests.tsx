@@ -1,4 +1,5 @@
 import { trackName } from '../../../../packages/shared/src/index'
+import { useToast } from '../components/toastContext'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -257,6 +258,28 @@ function CompanyTests() {
 
 const linkFor = (slug: string) => `${window.location.origin}/t/${slug}`
 
+/** One tap on the tests list: show an already posted test to every job seeker, or take it off the list again. */
+function ListButton({ id, listed }: { id: string; listed: boolean }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function flip() {
+    setBusy(true)
+    try {
+      await setTestListed(id, !listed)
+      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      toast.success(listed ? 'Removed from the public list' : 'Shared with job seekers', listed ? 'Only people with the link can take it now.' : 'It now shows on every job seeker\'s Tests page.')
+    } catch { toast.error('Could not change that', 'Try again.') }
+    setBusy(false)
+  }
+  return (
+    <button type="button" disabled={busy} onClick={() => void flip()} aria-pressed={listed}
+      className={`rounded-full border px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${listed ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink'}`}>
+      {listed ? 'Shared ✓' : 'Share to seekers'}
+    </button>
+  )
+}
+
 /** Switch a test on or off the public list that all job seekers can see. */
 function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
   const queryClient = useQueryClient()
@@ -398,9 +421,10 @@ function RecruiterTests() {
               <p className="line-clamp-2 break-words text-lg font-extrabold sm:truncate">{t.title}</p>
               <p className="text-sm text-muted">{t.taken} taken{t.average !== null ? ` · average ${t.average}%` : ''} · {when(t.created_at)}{t.listed ? ' · listed publicly' : ''}</p>
             </Link>
-            <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Link to={`/app/tests/${t.id}/edit`} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:border-ink">Edit</Link>
               <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
+              <ListButton id={t.id} listed={t.listed} />
               <button type="button" onClick={() => void remove(t)} className="ml-auto px-2 font-semibold text-muted hover:text-accent sm:ml-0">Delete</button>
             </div>
           </li>
