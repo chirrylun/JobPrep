@@ -1,4 +1,4 @@
-import { PERIODS, parseSalary } from '../onboarding/steps'
+import { PERIODS, SALARY_CURRENCIES, parseSalary } from '../onboarding/steps'
 import type { Answers, ChoiceStep, Period } from '../onboarding/steps'
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
@@ -12,13 +12,14 @@ export function SalaryInput({
   onChange: (v: string[]) => void
   invalid: boolean
 }) {
-  const { period, min, max } = parseSalary(value)
+  const { period, min, max, currency } = parseSalary(value)
+  const symbol = (SALARY_CURRENCIES.find((c) => c.code === currency)?.label.match(/\(([^)]+)\)/)?.[1]) ?? currency
   const digits = (s: string) => s.replace(/\D/g, '').slice(0, 9)
   const field = (id: string, label: string, v: string, set: (x: string) => void) => (
     <div className="flex-1">
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
       <div className="flex items-center rounded-2xl border border-line bg-white px-4 focus-within:border-ink">
-        <span className="text-xl text-muted" aria-hidden="true">$</span>
+        <span className="text-xl text-muted" aria-hidden="true">{symbol}</span>
         <input
           id={id}
           inputMode="numeric"
@@ -33,6 +34,11 @@ export function SalaryInput({
   )
   return (
     <div>
+      <label htmlFor="salary-currency" className="mb-1.5 block text-sm font-semibold">Currency</label>
+      <select id="salary-currency" value={currency} onChange={(e) => onChange([period, min, max, e.target.value])}
+        className="mb-5 block w-full max-w-xs rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink">
+        {SALARY_CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+      </select>
       <div role="radiogroup" aria-label="How often you are paid" className="mb-5 inline-flex rounded-full bg-chip p-1">
         {PERIODS.map((p) => (
           <button
@@ -40,7 +46,7 @@ export function SalaryInput({
             type="button"
             role="radio"
             aria-checked={period === p.value}
-            onClick={() => onChange([p.value as Period, min, max])}
+            onClick={() => onChange([p.value as Period, min, max, currency])}
             className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
               period === p.value ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
             }`}
@@ -50,8 +56,8 @@ export function SalaryInput({
         ))}
       </div>
       <div className="flex gap-3">
-        {field('salary-min', 'From', min, (x) => onChange([period, x, max]))}
-        {field('salary-max', 'To', max, (x) => onChange([period, min, x]))}
+        {field('salary-min', 'From', min, (x) => onChange([period, x, max, currency]))}
+        {field('salary-max', 'To', max, (x) => onChange([period, min, x, currency]))}
       </div>
       {invalid && (
         <p role="alert" className="mt-3 text-sm font-semibold text-accent">

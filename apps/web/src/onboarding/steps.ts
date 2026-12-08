@@ -28,25 +28,42 @@ export type TextStep = Base & {
 export type SalaryStep = Base & { kind: 'salary' }
 export type Step = ChoiceStep | TextStep | SalaryStep
 
-/** Salary answers are stored as [period, min, max] (US dollars). */
+/**
+ * Salary answers are stored as [period, min, max, currency].
+ * Answers saved before currencies existed have no fourth item and were in US dollars.
+ */
 export type Period = 'hourly' | 'monthly' | 'annually'
 export const PERIODS: { value: Period; label: string; per: string }[] = [
   { value: 'hourly', label: 'Per hour', per: 'an hour' },
   { value: 'monthly', label: 'Per month', per: 'a month' },
   { value: 'annually', label: 'Per year', per: 'a year' },
 ]
+export const SALARY_CURRENCIES: { code: string; label: string }[] = [
+  { code: 'NGN', label: 'Naira (₦)' },
+  { code: 'USD', label: 'US dollar ($)' },
+  { code: 'GBP', label: 'British pound (£)' },
+  { code: 'EUR', label: 'Euro (€)' },
+  { code: 'CAD', label: 'Canadian dollar (CA$)' },
+  { code: 'GHS', label: 'Ghana cedi (GH₵)' },
+  { code: 'KES', label: 'Kenyan shilling (KSh)' },
+  { code: 'ZAR', label: 'South African rand (R)' },
+]
 export const parseSalary = (v: Value | undefined) => {
   const a = Array.isArray(v) ? v : []
   const period = (PERIODS.some((p) => p.value === a[0]) ? a[0] : 'annually') as Period
-  return { period, min: a[1] ?? '', max: a[2] ?? '' }
+  const known = SALARY_CURRENCIES.some((c) => c.code === a[3])
+  // A brand new answer starts in naira. An older answer with no currency was in dollars.
+  const currency = known ? (a[3] as string) : a.length > 0 ? 'USD' : 'NGN'
+  return { period, min: a[1] ?? '', max: a[2] ?? '', currency }
 }
-const usd = (n: string) => `$${Number(n).toLocaleString('en-US')}`
+export const money = (n: string, currency: string) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(Number(n))
 const salaryText = (v: Value | undefined) => {
-  const { period, min, max } = parseSalary(v)
+  const { period, min, max, currency } = parseSalary(v)
   const per = PERIODS.find((p) => p.value === period)!.per
-  if (min && max) return `${usd(min)} to ${usd(max)} ${per}`
-  if (min) return `${usd(min)}+ ${per}`
-  return `Up to ${usd(max)} ${per}`
+  if (min && max) return `${money(min, currency)} to ${money(max, currency)} ${per}`
+  if (min) return `${money(min, currency)}+ ${per}`
+  return `Up to ${money(max, currency)} ${per}`
 }
 
 const ALL: Path[] = ['hire', 'prepare', 'seen']
