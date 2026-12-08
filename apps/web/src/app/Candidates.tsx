@@ -18,13 +18,15 @@ export default function Candidates() {
   const [open, setOpen] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [composing, setComposing] = useState(false)
+  const [tab, setTab] = useState<'all' | 'left' | 'stayed'>('all')
   const tests = useLaunchedTests().data ?? []
   const { data, isLoading, error } = useCandidates(f)
   const set = (p: Partial<CandidateFilters>) => setF((x) => ({ ...x, ...p }))
-  const pick = (id: string) => { setOpen(null); setPicked(new Set()); setComposing(false); setF({ test: id, result: 'all', min: 0, sort: 'score' }); setParams(id ? { test: id } : {}) }
+  const pick = (id: string) => { setTab('all'); setOpen(null); setPicked(new Set()); setComposing(false); setF({ test: id, result: 'all', min: 0, sort: 'score' }); setParams(id ? { test: id } : {}) }
   const chosen = tests.find((t) => t.id === f.test)
-  const filtered = f.result !== 'all' || f.min > 0
-  const rows = chosen ? data?.rows ?? [] : []
+  const filtered = f.result !== 'all' || f.min > 0 || tab !== 'all'
+  // The tab filter runs here, on the people already loaded, so it never changes what the free plan counts.
+  const rows = (chosen ? data?.rows ?? [] : []).filter((x) => tab === 'all' || (tab === 'left' ? x.blur > 0 : x.blur === 0))
   // One address per person, even if they took the test twice.
   const reachable = [...new Map(rows.filter((x) => x.email).map((x) => [x.email!.toLowerCase(), { email: x.email!.toLowerCase(), name: x.name, attempt: x.attempt }])).values()]
   const chosenPeople = reachable.filter((r) => picked.has(r.email))
@@ -59,17 +61,18 @@ export default function Candidates() {
           {!chosen && <p className="text-muted">Choose a test above to see its candidates.</p>}
 
           {chosen && <FilterBar
-            active={f.min > 0 ? [{ key: 'min', label: `${f.min}%+ score`, onRemove: () => set({ min: 0 }) }] : []}
-            onClear={() => setF({ test: f.test, result: 'all', min: 0, sort: f.sort })}
+            active={[...(f.min > 0 ? [{ key: 'min', label: `${f.min}%+ score`, onRemove: () => set({ min: 0 }) }] : []), ...(tab !== 'all' ? [{ key: 'tab', label: tab === 'left' ? 'Left the tab' : 'Stayed on the test', onRemove: () => setTab('all') }] : [])]}
+            onClear={() => { setTab('all'); setF({ test: f.test, result: 'all', min: 0, sort: f.sort }) }}
             lead={<Segmented label="Result" value={f.result} onChange={(result) => set({ result })} options={[['all', 'Everyone'], ['passed', 'Passed'], ['review', 'Answers to read']]} />}
             aside={<Segmented label="Order" value={f.sort} onChange={(sort) => set({ sort })} options={[['score', 'Best score'], ['recent', 'Newest']]} />}
           >
+            <Group label="Tab" value={tab} onChange={(v) => setTab(v as 'all' | 'left' | 'stayed')} options={[['all', 'Any'], ['left', 'Left the tab'], ['stayed', 'Stayed on the test']]} />
             <Group label="Score" value={String(f.min)} onChange={(v) => set({ min: Number(v) })} options={[['0', 'Any'], ['50', '50%+'], ['70', '70%+'], ['90', '90%+']]} />
           </FilterBar>}
 
           {chosen && isLoading && <p className="text-muted">Loading…</p>}
           {chosen && error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
-          {chosen && data && data.rows.length === 0 && (
+          {chosen && data && rows.length === 0 && (
             <Card><p className="text-lg text-muted">{filtered ? 'No one matches those filters.' : 'No one has finished this test yet. Share its link to get started.'}</p></Card>
           )}
 
