@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useToast } from '../components/toastContext'
 
 export type Recipient = { email: string; name: string }
@@ -35,7 +36,9 @@ export default function BulkEmail({ recipients, subject: initial, onRemove, onCl
   }
 
   const btn = 'rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2'
-  return (
+  // Drawn on the page itself, not inside the Candidates page: that page fades in with a transform, which would
+  // otherwise make this "full screen" layer as tall as the whole list and push the box out of view.
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Email candidates" className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6" onClick={onClose}>
       <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-paper p-6 shadow-xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
@@ -79,6 +82,7 @@ export default function BulkEmail({ recipients, subject: initial, onRemove, onCl
           <button type="button" onClick={() => void copy()} className={`${btn} border border-line bg-white hover:border-ink sm:col-span-2`}>Copy addresses</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
