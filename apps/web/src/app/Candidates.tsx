@@ -98,6 +98,10 @@ export default function Candidates() {
                       {x.track || x.level ? ` · ${[x.level && LEVEL[x.level], x.track && TRACK[x.track]].filter(Boolean).join(' ')}` : ''}
                       {x.place ? ` · ${x.place}` : ''}{x.guest ? ' · no account' : ''}
                     </p>
+                    <p className={`mt-0.5 text-sm ${x.blur >= 3 || x.paste > 0 ? 'font-semibold text-accent' : 'text-muted'}`}
+                      title="How often they left the test tab or pasted text while taking it. A signal to ask about, not proof of anything.">
+                      {x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}
+                    </p>
                   </div>
                   <span className="shrink-0 text-2xl font-extrabold">{x.percent ?? 0}%</span>
                 </div>

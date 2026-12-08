@@ -5,6 +5,7 @@ export type CandidateRow = {
   attempt: string; test_id: string; test: string; percent: number | null; passed: boolean | null; needs_review: boolean
   submitted_at: string; guest: boolean; name: string; email: string; profile: string | null
   track: string | null; level: string | null; place: string | null
+  blur: number; paste: number
 }
 export type Candidates = { total: number; locked: number; rows: CandidateRow[] }
 export type CandidateFilters = { test: string; result: 'all' | 'passed' | 'review'; min: number; sort: 'score' | 'recent' }
