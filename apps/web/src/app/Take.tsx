@@ -95,15 +95,34 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
     return () => window.clearInterval(t)
   }, [attempt.expires_at, finish, offset])
 
-  // Real tests: record when the person leaves the tab or pastes.
+  // Real tests: record when the person leaves the tab or pastes. Built to avoid false flags:
+  //  - one departure counts once, however many browser events it fires (switching tabs fires two);
+  //  - the tab being hidden is a clear departure, but the window merely losing focus (a notification,
+  //    the address bar, a system pop-up) only counts if it lasts more than a couple of seconds;
+  //  - the first moments after the page opens are ignored, and only pastes into an answer box count.
   const real = attempt.mode === 'real'
   useEffect(() => {
     if (!real || result) return
-    const onBlur = () => logIntegrity(id, 'blur')
-    const onHide = () => document.hidden && logIntegrity(id, 'blur')
-    const onPaste = () => logIntegrity(id, 'paste')
-    window.addEventListener('blur', onBlur); document.addEventListener('visibilitychange', onHide); document.addEventListener('paste', onPaste)
-    return () => { window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onHide); document.removeEventListener('paste', onPaste) }
+    const openedAt = Date.now()
+    let away = false
+    let timer: number | undefined
+    const leave = () => {
+      window.clearTimeout(timer)
+      if (away || Date.now() - openedAt < 3000) return
+      away = true
+      logIntegrity(id, 'blur')
+    }
+    const back = () => { window.clearTimeout(timer); if (!document.hidden && document.hasFocus()) away = false }
+    const onHide = () => { if (document.hidden) leave(); else back() }
+    const onBlur = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (!document.hasFocus() || document.hidden) leave() }, 2500) }
+    const onPaste = (e: Event) => { if (e.target instanceof HTMLElement && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) logIntegrity(id, 'paste') }
+    window.addEventListener('blur', onBlur); window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', onHide); document.addEventListener('paste', onPaste)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('blur', onBlur); window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', onHide); document.removeEventListener('paste', onPaste)
+    }
   }, [real, id, result])
 
   // While a test is open, the questions cannot be copied, selected, dragged or printed.
