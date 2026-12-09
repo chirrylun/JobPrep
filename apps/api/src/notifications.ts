@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { emailHeader } from '@jobprep/shared'
 
 // Sends the emails queued by the database (see supabase/migrations/20261205220000_notifications.sql).
 // Provider: Resend (https://resend.com). Nothing is sent until EMAIL_API_KEY and EMAIL_FROM are set.
@@ -20,7 +21,7 @@ const unsubLink = (token: string, kind: string) => `${API_URL()}/notifications/u
 function shell(body: string, footer: string) {
   return `<!doctype html><html><body style="margin:0;background:#f6f2ea;font-family:Geist,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1a1a1a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<div style="font-weight:700;font-size:18px;margin-bottom:24px">JobPrep</div>
+${emailHeader(APP_URL())}
 ${body}
 <p style="margin-top:32px;font-size:12px;color:#777;line-height:1.5">${footer}</p></div></body></html>`
 }

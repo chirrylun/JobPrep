@@ -47,6 +47,15 @@ function richText(raw: string, v: EmailVars): string {
 
 const INK = '#231f20'
 
+/** Logo and name at the top of every email. The mark is hosted on the site, so it needs the site's address. */
+export function emailHeader(appUrl: string, indent = 0): string {
+  const base = appUrl.replace(/\/$/, '')
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px ${indent}px"><tr>`
+    + `<td style="padding:0 10px 0 0;vertical-align:middle"><a href="${esc(base)}" style="text-decoration:none"><img src="${esc(base)}/images/jobsprep-mark.png" alt="" width="34" height="33" style="display:block;width:34px;height:auto;border:0"></a></td>`
+    + `<td style="vertical-align:middle"><a href="${esc(base)}" style="text-decoration:none;color:${INK};font-weight:800;font-size:24px;line-height:1;letter-spacing:-0.045em">jobsprep</a></td>`
+    + `</tr></table>`
+}
+
 function blockHtml(b: EmailBlock, v: EmailVars): string {
   switch (b.type) {
     case 'heading':
@@ -92,7 +101,7 @@ export function renderMarketing(
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f3eee9;font-family:Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:${INK}">${pre}
 <div style="max-width:600px;margin:0 auto;padding:28px 16px">
-<div style="font-weight:800;font-size:20px;letter-spacing:-0.02em;margin:0 0 18px 8px">jobsprep</div>
+${emailHeader(vars.app_url, 8)}
 <div style="background:#ffffff;border:1px solid #e8e2db;border-radius:24px;padding:32px 28px">${body}</div>
 <p style="margin:20px 8px 0;font-size:12px;line-height:1.6;color:#6b6560">${esc(reason)} <a href="${esc(unsubUrl)}" style="color:#6b6560">Unsubscribe</a>.</p>
 </div></body></html>`
