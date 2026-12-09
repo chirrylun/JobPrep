@@ -16,6 +16,7 @@
     { "source": "/s/:code", "destination": "https://jobprep-yfp3.onrender.com/s/:code" },
     { "source": "/share/:code/image.png", "destination": "https://jobprep-yfp3.onrender.com/share/:code/image.png" },
     { "source": "/notifications/:path*", "destination": "https://jobprep-yfp3.onrender.com/notifications/:path*" },
+    { "source": "/api/:path*", "destination": "https://jobprep-yfp3.onrender.com/:path*" },
     { "source": "/(.*)", "destination": "/" }
   ]
 }

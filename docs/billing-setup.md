@@ -25,7 +25,7 @@ API (Render or wherever it runs):
 
 Already needed by the API: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` (include the web app address).
 
-Web app: `VITE_API_URL` must point at the API (the billing page calls it).
+Web app: on the live site the browser calls `/api/...` on the site's own address and Vercel forwards it to the API (`apps/web/vercel.json`), so `VITE_API_URL` is only used when developing locally. If the API ever moves, change the `/api/:path*` rewrite in `vercel.json`.
 
 Optional, only if you want a catalog product instead of the inline price: `BACHS_PRODUCT_<ROLE>_<NGN|USD|GBP>_<1|3|12>`, for example `BACHS_PRODUCT_SEEKER_NGN_1`. Recruiter products carry the tier: `BACHS_PRODUCT_RECRUITER_PRO_NGN_1`. The auto-renewing USD card plans always need a product: `BACHS_PRODUCT_RECRUITER_PRO_MONTH` and `..._PRO_YEAR` (Pro is $40 a month, $360 a year). The old `BACHS_PRODUCT_RECRUITER_MONTH` was the $80 plan, which is now Business, so it is no longer used. If you set one, its NGN price must be at least the price in `billing.ts`, or the payment is not accepted.
 

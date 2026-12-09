@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { BillingRole, Currency, Interval, PrepaidMonths, RecruiterTier } from '../../../../packages/shared/src/index'
 import { supabase } from './supabase'
+import { API_BASE } from './apiBase'
 
 export type BillingRow = {
   role: BillingRole
@@ -17,7 +18,7 @@ export type BillingRow = {
 }
 
 export const BILLING_KEY = ['billing'] as const
-const API = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/$/, '')
+const API = API_BASE
 
 export function useBilling() {
   return useQuery({

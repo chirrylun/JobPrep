@@ -1,6 +1,7 @@
 import { CvDetailsSchema, parseCvBasic } from '../../../../packages/shared/src/index'
 import type { CvDetails } from '../../../../packages/shared/src/index'
 import { supabase } from './supabase'
+import { API_BASE } from './apiBase'
 
 export const MAX_CV_BYTES = 5 * 1024 * 1024
 
@@ -73,7 +74,7 @@ export type CvResult = { cv: CvDetails; source: 'ai' | 'basic'; note?: 'limit' |
 
 /** Sends the text (not the file) for reading. If the API is unreachable, the plain reader runs right here. */
 export async function parseCvText(text: string): Promise<CvResult> {
-  const api = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '')
+  const api = API_BASE
   const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined
   if (api && token) {
     try {
