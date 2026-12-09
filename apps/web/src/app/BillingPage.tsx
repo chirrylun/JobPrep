@@ -50,7 +50,8 @@ export default function BillingPage() {
   const plan = PLANS[role]
   const isRecruiter = role === 'recruiter'
   const billing = useBilling()
-  const enabled = useBillingConfig().data === true
+  const config = useBillingConfig()
+  const enabled = config.data === true
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
 
@@ -125,7 +126,7 @@ export default function BillingPage() {
 
   const price = formatPrice(currency, prepaidPrice(role, currency, 1))
   const businessPrice = formatPrice(currency, currency === 'NGN' ? BUSINESS_PLAN.ngn[1] : currency === 'USD' ? BUSINESS_PLAN.usdOnce[1] : BUSINESS_PLAN.gbpOnce[1])
-  const payLabel = !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
+  const payLabel = config.isPending ? 'Checking payments…' : config.isError ? 'Payments are unavailable. Refresh in a minute.' : !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
 
   return (
     <div className="mx-auto max-w-4xl">

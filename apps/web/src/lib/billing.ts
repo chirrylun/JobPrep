@@ -36,10 +36,14 @@ export function useBillingConfig() {
     queryKey: ['billing-config'],
     queryFn: async () => {
       if (!API) return false
-      const r = await fetch(`${API}/billing/config`).catch(() => null)
-      return Boolean(r?.ok && ((await r.json()) as { enabled?: boolean }).enabled)
+      // A slow or sleeping server is not the same as "payments are off", so let a failure throw and be retried.
+      const r = await fetch(`${API}/billing/config`)
+      if (!r.ok) throw new Error('billing config')
+      return Boolean(((await r.json()) as { enabled?: boolean }).enabled)
     },
     staleTime: 5 * 60_000,
+    retry: 5,
+    retryDelay: 4000,
   })
 }
 
