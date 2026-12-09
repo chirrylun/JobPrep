@@ -12,10 +12,11 @@ export default function UsersPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('')
+  const [plan, setPlan] = useState('')
   const [page, setPage] = useState(0)
   const { data, isLoading, error, isFetching } = useQuery({
-    queryKey: [...USERS_KEY, search, role, page],
-    queryFn: () => fetchUsers(search, role, page),
+    queryKey: [...USERS_KEY, search, role, plan, page],
+    queryFn: () => fetchUsers(search, role, plan, page),
     placeholderData: (prev) => prev,
   })
   const pages = data ? Math.max(1, Math.ceil(data.total / USER_PAGE)) : 1
@@ -32,6 +33,10 @@ export default function UsersPage() {
         <select aria-label="Role" className={`${input} !w-auto`} value={role} onChange={(e) => { setPage(0); setRole(e.target.value) }}>
           <option value="">All roles</option><option value="seeker">Job seekers</option><option value="recruiter">Recruiters</option>
         </select>
+        <select aria-label="Subscription" className={`${input} !w-auto`} value={plan} onChange={(e) => { setPage(0); setPlan(e.target.value) }}>
+          <option value="">All plans</option><option value="paid">Paid</option><option value="trial">On a trial</option>
+          <option value="free">Free, never subscribed</option><option value="ended">Subscription ended</option>
+        </select>
         <Button type="submit" variant="ghost">Search</Button>
       </form>
 
@@ -47,6 +52,9 @@ export default function UsersPage() {
                 <span className="font-semibold">{u.email ?? 'No email'}</span>
                 {u.roles.length === 0 && <Pill tone="warn">Not onboarded</Pill>}
                 {u.roles.map((r) => <Pill key={r}>{ROLE_LABEL[r] ?? r}</Pill>)}
+                {u.plan === 'paid' && <Pill tone="good">Paid</Pill>}
+                {u.plan === 'trial' && <Pill>Trial</Pill>}
+                {u.plan === 'ended' && <Pill tone="warn">Subscription ended</Pill>}
                 {u.visible && <Pill tone="good">Visible</Pill>}
                 <span className="ml-auto text-sm text-muted">Last seen {timeAgo(u.last_sign_in_at)}</span>
               </div>

@@ -271,7 +271,7 @@ export type ActivityRow = {
 export type AdminUserRow = {
   id: string; email: string | null; created_at: string; last_sign_in_at: string | null
   providers: string[]; roles: string[]; active_role: string | null
-  visible: boolean; has_cv: boolean; portfolio: number; tests: number
+  visible: boolean; has_cv: boolean; portfolio: number; tests: number; plan: 'paid' | 'trial' | 'ended' | 'free'
 }
 export type AdminUserDetail = {
   id: string; email: string | null; created_at: string; last_sign_in_at: string | null
@@ -293,9 +293,9 @@ export async function fetchOverview(): Promise<AdminOverview> {
   return data as AdminOverview
 }
 
-export async function fetchUsers(search: string, role: string, page: number): Promise<{ total: number; rows: AdminUserRow[] }> {
+export async function fetchUsers(search: string, role: string, plan: string, page: number): Promise<{ total: number; rows: AdminUserRow[] }> {
   const { data, error } = await db().rpc('admin_users', {
-    p_search: search, p_role: role, p_limit: USER_PAGE, p_offset: page * USER_PAGE,
+    p_search: search, p_role: role, p_plan: plan, p_limit: USER_PAGE, p_offset: page * USER_PAGE,
   })
   if (error) throw error
   return data as { total: number; rows: AdminUserRow[] }
