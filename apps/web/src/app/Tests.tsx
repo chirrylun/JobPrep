@@ -1,4 +1,5 @@
 import { trackName } from '../../../../packages/shared/src/index'
+import { useToast } from '../components/toastContext'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -258,6 +259,55 @@ function CompanyTests() {
 
 const linkFor = (slug: string) => `${window.location.origin}/t/${slug}`
 
+/** One tap on the tests list: show an already posted test to every job seeker, or take it off the list again. */
+function ListButton({ id, listed }: { id: string; listed: boolean }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function flip() {
+    setBusy(true)
+    try {
+      await setTestListed(id, !listed)
+      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      toast.success(listed ? 'Removed from the public list' : 'Shared with job seekers', listed ? 'Only people with the link can take it now.' : 'It now shows on every job seeker\'s Tests page.')
+    } catch { toast.error('Could not change that', 'Try again.') }
+    setBusy(false)
+  }
+  return (
+    <button type="button" disabled={busy} onClick={() => void flip()} aria-pressed={listed}
+      className={`rounded-full border px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${listed ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink'}`}>
+      {listed ? 'Shared ✓' : 'Share to seekers'}
+    </button>
+  )
+}
+
+/** Shown once, right after a test is made: a gentle one-tap ask to also reach job seekers on JobPrep. */
+function ReachSeekers({ id }: { id: string }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  if (hidden) return null
+  async function yes() {
+    setBusy(true)
+    try {
+      await setTestListed(id, true)
+      await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      toast.success('Shared with job seekers', 'Matching job seekers will be emailed about it.')
+    } catch { toast.error('Could not share it', 'Try again.'); setBusy(false) }
+  }
+  return (
+    <section aria-label="Reach more candidates" className="rounded-3xl border border-line bg-white p-5">
+      <p className="text-lg font-extrabold">Want job seekers on JobPrep to find it too?</p>
+      <p className="mt-1 text-muted">It shows on the Tests page with your company name, and job seekers whose role or skills match are emailed about it.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button onClick={() => void yes()} disabled={busy}>{busy ? 'Sharing…' : 'Yes, show it to job seekers'}</Button>
+        <button type="button" onClick={() => setHidden(true)} className="px-2 font-semibold text-muted hover:text-ink">Not now</button>
+      </div>
+    </section>
+  )
+}
+
 /** Switch a test on or off the public list that all job seekers can see. */
 function ListSwitch({ id, listed }: { id: string; listed: boolean }) {
   const queryClient = useQueryClient()
@@ -336,7 +386,7 @@ function useUseTemplate() {
     try {
       const r = await launchTest(t.id, t.name)
       await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(`/app/tests/${r.id}`)
+      navigate(`/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy('') }
   }
   return { busy, error, go }
@@ -394,14 +444,17 @@ function RecruiterTests() {
       )}
       <ul className="space-y-3">
         {data?.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-white p-5">
-            <Link to={`/app/tests/${t.id}`} className="min-w-0 flex-1">
-              <p className="truncate text-lg font-extrabold">{t.title}</p>
+          <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-line bg-white p-5">
+            <Link to={`/app/tests/${t.id}`} className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+              <p className="line-clamp-2 break-words text-lg font-extrabold sm:truncate">{t.title}</p>
               <p className="text-sm text-muted">{t.taken} taken{t.average !== null ? ` · average ${t.average}%` : ''} · {when(t.created_at)}{t.listed ? ' · listed publicly' : ''}</p>
             </Link>
-            <Link to={`/app/tests/${t.id}/edit`} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:border-ink">Edit</Link>
-            <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
-            <button type="button" onClick={() => void remove(t)} className="px-2 font-semibold text-muted hover:text-accent">Delete</button>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <Link to={`/app/tests/${t.id}/edit`} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:border-ink">Edit</Link>
+              <Button variant="ghost" onClick={() => void copy(t.slug)}>{copied === t.slug ? 'Copied' : 'Copy link'}</Button>
+              <ListButton id={t.id} listed={t.listed} />
+              <button type="button" onClick={() => void remove(t)} className="ml-auto px-2 font-semibold text-muted hover:text-accent sm:ml-0">Delete</button>
+            </div>
           </li>
         ))}
       </ul>
@@ -467,6 +520,7 @@ export function TestResultsPage() {
       <Link to="/app/tests" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Your tests</Link>
       <Head kicker="Test" title={test?.title ?? 'Results'} />
       {created && <p role="status" className="rounded-2xl bg-leaf-soft p-4 font-semibold text-leaf">Your test is ready. Copy the link below and send it to candidates.</p>}
+      {created && test && !test.listed && <ReachSeekers id={test.id} />}
       {test && (
         <Card title="Send this link to candidates">
           <div className="flex flex-wrap items-center gap-3">

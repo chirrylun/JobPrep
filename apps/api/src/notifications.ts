@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -138,7 +139,8 @@ export function registerNotificationRoutes(app: FastifyInstance, supabase: Supab
   // Manual or scheduled trigger (Render cron, a ping, etc.).
   app.post('/notifications/run', async (req, reply) => {
     const secret = process.env.NOTIFY_RUN_SECRET
-    if (!secret || req.headers['x-run-secret'] !== secret) return reply.code(401).send({ error: 'No' })
+    const given = String(req.headers['x-run-secret'] ?? '')
+    if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) return reply.code(401).send({ error: 'No' })
     return runNotifications(supabase, app.log)
   })
 

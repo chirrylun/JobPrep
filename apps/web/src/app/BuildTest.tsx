@@ -75,6 +75,7 @@ export default function BuildTest() {
   const [custom, setCustom] = useState<CustomQuestion[]>([])
   const [editingOwn, setEditingOwn] = useState(false)
   const [listed, setListed] = useState(false)
+  const [shareChosen, setShareChosen] = useState(false)
   const [count, setCount] = useState<number | null>(10)
   const [mix, setMix] = useState(0)
   const [topics, setTopics] = useState<string[]>([])
@@ -296,13 +297,16 @@ export default function BuildTest() {
     },
     {
       key: 'share',
-      title: 'Who can take this test?',
-      help: 'Anyone with the link can always take it. They don\'t need an account.',
-      canContinue: true,
+      title: 'Want job seekers on JobPrep to find it too?',
+      help: 'Anyone with your link can always take it, no account needed. This just gets more of the right people in front of it.',
+      canContinue: shareChosen,
       body: (
         <div className="grid gap-3">
-          <Choice selected={!listed} onClick={() => setListed(false)} title="Only people I send the link to" hint="Private. Share it in a job post, an email or a message." />
-          <Choice selected={listed} onClick={() => setListed(true)} title="Also show it to job seekers on JobPrep" hint="It appears on the Tests page for every job seeker, with your company name. More people can find and take it. You can switch this off any time." />
+          <Choice selected={shareChosen && listed} onClick={() => { setListed(true); setShareChosen(true) }} title="Yes, show it to job seekers (recommended)"
+            hint="It appears on the Tests page with your company name, and job seekers whose role or skills match are emailed about it." />
+          <Choice selected={shareChosen && !listed} onClick={() => { setListed(false); setShareChosen(true) }} title="No, only people I send the link to"
+            hint="Private. Share it in a job post, an email or a message." />
+          <p className="text-sm text-muted">You can change this any time from your tests list.</p>
         </div>
       ),
     },
@@ -364,7 +368,7 @@ export default function BuildTest() {
               ['Time limit', at('time') ? (duration ? `${duration} minutes` : 'None') : '—'],
               ['Pass mark', at('pass') ? `${passMark}%` : '—'],
               ['Retakes', at('retakes') ? (retakes === 0 ? 'None' : String(retakes)) : '—'],
-              ['Who can find it', at('share') ? (listed ? 'Listed for job seekers' : 'Link only') : '—'],
+              ['Who can find it', at('share') && shareChosen ? (listed ? 'Listed for job seekers' : 'Link only') : '—'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-muted">{k}</dt>

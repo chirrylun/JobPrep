@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
+import rateLimit from '@fastify/rate-limit'
 import { createClient } from '@supabase/supabase-js'
 import { registerCvRoutes } from './cv'
 import { registerBillingRoutes } from './billing'
@@ -14,6 +15,16 @@ const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim())
 await app.register(cors, { origin: allowedOrigins })
+// Slows down guessing and flooding. Real people stay far below this, and the Bachs webhook is left alone.
+await app.register(rateLimit, {
+  max: 300,
+  timeWindow: '1 minute',
+  allowList: (req) => req.url === '/health' || req.url === '/billing/webhook',
+})
+app.addHook('onSend', async (_req, reply) => {
+  reply.header('X-Content-Type-Options', 'nosniff')
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+})
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,

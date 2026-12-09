@@ -1,3 +1,4 @@
+import { safeUrl } from '../lib/safeUrl'
 import { Link } from 'react-router-dom'
 import { useCandidateActivity, useCandidateTopics, usePreview } from '../lib/candidates'
 import TopicsPanel from './TopicsPanel'
@@ -24,7 +25,7 @@ export default function CandidateProfile({ id }: { id: string }) {
       )}
       {data.full && data.experience?.map((e, i) => <p key={i}><span className="font-semibold">{e.title}</span>{e.company ? ` · ${e.company}` : ''}{e.period ? ` · ${e.period}` : ''}</p>)}
       {data.full && data.projects?.map((p) => <p key={p.title}><span className="font-semibold">{p.title}</span>{p.description ? ` — ${p.description}` : ''}</p>)}
-      {data.full && data.links?.map((l) => <a key={l} href={l} target="_blank" rel="noreferrer" className="block truncate underline">{l}</a>)}
+      {data.full && data.links?.map((l) => { const href = safeUrl(l); return href ? <a key={l} href={href} target="_blank" rel="noopener noreferrer" className="block truncate underline">{l}</a> : <span key={l} className="block truncate text-muted">{l}</span> })}
       {!data.full && more > 0 && (
         <p className="rounded-xl bg-chip px-3 py-2 font-semibold text-muted">
           {data.capped

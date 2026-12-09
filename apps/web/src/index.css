@@ -53,7 +53,7 @@ html { scroll-behavior: smooth; }
   from { opacity: 0; transform: translateY(12px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.fade-up { animation: fade-up 0.35s ease both; }
+.fade-up { animation: fade-up 0.35s ease backwards; } /* not "both": a leftover transform would trap fixed overlays inside the page */
 .toast-in { animation: toast-in 0.25s ease both; }
 .dot { animation: dot 1s infinite; }
 .dot:nth-child(2) { animation-delay: 0.15s; }
