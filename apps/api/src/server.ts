@@ -8,6 +8,7 @@ import { registerBillingRoutes } from './billing'
 import { registerNotificationRoutes } from './notifications'
 import { registerMarketing } from './marketing'
 import { registerShareRoutes } from './share'
+import { registerPartnerWebhooks } from './partnerWebhooks'
 
 const app = Fastify({ logger: true, trustProxy: true })
 
@@ -46,6 +47,7 @@ registerBillingRoutes(app, supabase)
 registerNotificationRoutes(app, supabase)
 registerMarketing(app, supabase)
 registerShareRoutes(app, supabase)
+registerPartnerWebhooks(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 

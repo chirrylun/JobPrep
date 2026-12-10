@@ -1,11 +1,12 @@
 import { trackName } from '../../../../packages/shared/src/index'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import PublicTestCard from '../components/PublicTestCard'
 import Stars from '../components/Stars'
 import { Button, ButtonLink } from '../components/Button'
 import { ensureSession, useSessionKind } from '../lib/guest'
+import { bindAttempt, readApply } from '../lib/partnerLaunch'
 import { startFromLink, TestError, usePublicTests, useTestPreview } from '../lib/tests'
 
 const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
@@ -35,7 +36,12 @@ export default function TestLanding() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const [params] = useSearchParams()
+  const apply = useMemo(() => readApply(params), [params])
   const member = kind === 'member'
+  // Coming back to a test already started or finished from the partner's page: make sure it is tied to that job.
+  const existing = t?.attempt?.id
+  useEffect(() => { if (apply && existing) void bindAttempt(existing, apply).catch(() => undefined) }, [apply, existing])
   const needsName = !member
 
   async function start(retake = false) {
@@ -43,6 +49,8 @@ export default function TestLanding() {
     try {
       const k = await ensureSession()
       const id = await startFromLink(slug, k === 'guest' ? { name, email } : undefined, retake)
+      // Came from a partner's job page: tie this attempt to that job and applicant before the test begins.
+      if (apply) { try { await bindAttempt(id, apply) } catch { /* the test still works, it just will not report back */ } }
       navigate(`/take/${id}`)
     } catch (e) {
       setError(

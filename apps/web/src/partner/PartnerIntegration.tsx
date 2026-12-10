@@ -114,6 +114,60 @@ function Addresses({ origins, webhook, name, website, contact }: { origins: stri
   )
 }
 
+const SIGN = `const crypto = require('crypto')
+const sign = (secret, fields) => crypto.createHmac('sha256', secret).update(fields.join('\\n')).digest('hex')
+const ts = Math.floor(Date.now() / 1000)
+
+// 1. Recruiter setup popup (open this in a popup window)
+const launchSig = sign(SECRET, ['launch', CODE, jobId, jobTitle, category, recruiterEmail, jobFormUrl, ts])
+const launchUrl = 'https://jobsprep.online/connect/' + CODE + '?' + new URLSearchParams({
+  job: jobId, title: jobTitle, category, email: recruiterEmail, return: jobFormUrl, ts, sig: launchSig })
+
+// 2. Applicant link (build it for each signed-in applicant, using the test link you got back)
+const applySig = sign(SECRET, ['apply', CODE, jobId, applicantId, jobPageUrl, ts])
+const testUrl = baseTestUrl + '?' + new URLSearchParams({
+  pp: CODE, pj: jobId, pa: applicantId, pr: jobPageUrl, pts: ts, psig: applySig })`
+
+const VERIFY = `// 3. When the applicant lands back on jobPageUrl?jobsprep_result=TOKEN
+const [body, sig] = token.split('.')
+const ok = sig === crypto.createHmac('sha256', SECRET).update(body).digest('hex')
+const r = JSON.parse(Buffer.from(body, 'base64url').toString())
+// Trust it only if ok && r.exp > now && r.job === jobId && r.applicant === applicantId.
+// r.passed is true, false, or null while written answers are still being read.
+// Show the real Apply link only when r.passed === true.
+
+// 4. Webhook (optional): we POST the same JSON to your webhook address.
+// Header: JobsPrep-Signature: t=<seconds>,v1=<hmac of t + "." + raw body>
+const [t, v1] = header.split(',').map((x) => x.split('=')[1])
+const good = v1 === crypto.createHmac('sha256', SECRET).update(t + '.' + rawBody).digest('hex')`
+
+function DeveloperGuide({ slug }: { slug: string }) {
+  const toast = useToast()
+  const code = (text: string) => (
+    <div className="relative">
+      <pre className="overflow-x-auto rounded-2xl bg-ink p-4 text-[13px] leading-relaxed text-paper"><code>{text}</code></pre>
+      <button type="button" onClick={() => void copy(text, (m) => toast.info(m))} className="absolute right-3 top-3 rounded-full bg-paper/15 px-3 py-1 text-xs font-semibold text-paper hover:bg-paper/25">Copy</button>
+    </div>
+  )
+  return (
+    <section className={card}>
+      <h2 className="text-xl font-extrabold">Developer guide</h2>
+      <p className="mt-1 max-w-2xl text-muted">
+        Everything is signed with your secret key on your server, never in the browser. Your partner code is <code className="rounded bg-chip px-1.5 py-0.5">{slug}</code>. Links must be signed within 2 hours of being used.
+      </p>
+      <div className="mt-5 space-y-4">
+        {code(SIGN)}
+        {code(VERIFY)}
+      </div>
+      <ul className="mt-5 list-disc space-y-1.5 pl-5 text-muted">
+        <li>The popup tells your page when the test is ready: <code className="rounded bg-chip px-1.5 py-0.5">window.addEventListener('message', e =&gt; e.data.type === 'jobsprep:test' &amp;&amp; e.data.url)</code>. Check that the message comes from jobsprep.online. If the popup could not report back, the recruiter returns to your job form with <code className="rounded bg-chip px-1.5 py-0.5">?jobsprep_test=URL</code>.</li>
+        <li>Return addresses must be on one of your allowed websites (above). Anything else is refused.</li>
+        <li>Failed webhooks are tried again over several hours, so make your endpoint safe to call twice.</li>
+      </ul>
+    </section>
+  )
+}
+
 export default function PartnerIntegration() {
   const p = useThisPartner()
   const active = p.status === 'active'
@@ -147,8 +201,9 @@ export default function PartnerIntegration() {
           <li>The recruiter picks a template or writes questions, then the link goes back to their job post.</li>
           <li>A candidate passes the test and returns to your site with a signed result. Your server checks it with your secret key.</li>
         </ol>
-        <p className="mt-4 text-sm text-muted">We will send the technical guide and examples to your inbox.</p>
       </section>
+
+      <DeveloperGuide slug={p.slug} />
     </div>
   )
 }

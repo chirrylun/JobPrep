@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { claimPartnerRef } from '../lib/partnerRef'
+import { takeReturn } from '../lib/partnerLaunch'
 import Logo from '../components/Logo'
 import AccountGate from './AccountGate'
 import AccountMenu from './AccountMenu'
@@ -11,7 +12,10 @@ import type { Account } from '../lib/account'
 
 function Shell({ account }: { account: Account }) {
   const items = navFor(account)
+  const navigate = useNavigate()
   useEffect(() => { if (account.active === 'recruiter') void claimPartnerRef() }, [account.active])
+  // A recruiter who signed in from a partner's setup window goes straight back to it.
+  useEffect(() => { const back = takeReturn(); if (back) navigate(back, { replace: true }) }, [navigate])
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">

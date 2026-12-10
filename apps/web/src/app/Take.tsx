@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { backToPartner, fetchPartnerResult } from '../lib/partnerLaunch'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import Stars from '../components/Stars'
@@ -205,6 +206,7 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
         {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
         {result.needs_review && ' Written answers are not in this score. A person reads those.'}
       </p>
+      {attemptId && result.status === 'submitted' && <PartnerBack attemptId={attemptId} />}
       {real && (
         <Card className="mt-6">
           <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
@@ -256,6 +258,19 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
 }
 
 /** Shown once, after a guest finishes: this is the moment they care about their score. */
+/** The test was taken to apply for a job on a partner's site: take the signed result back there. */
+function PartnerBack({ attemptId }: { attemptId: string }) {
+  const r = useQuery({ queryKey: ['partner-result', attemptId], queryFn: () => fetchPartnerResult(attemptId), retry: false })
+  const d = r.data
+  if (!d) return null
+  return (
+    <Card className="mt-6">
+      <p className="font-semibold">{d.passed ? `You passed. You can now apply on ${d.partner}.` : d.passed === false ? `You did not reach the pass mark this time. You can return to ${d.partner}.` : `Your result is being checked. You can return to ${d.partner}.`}</p>
+      <a href={backToPartner(d)} className="mt-4 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">Back to {d.partner}</a>
+    </Card>
+  )
+}
+
 function GuestCta() {
   const more = usePublicTests(null, 3)
   return (

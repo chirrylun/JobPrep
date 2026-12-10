@@ -6,6 +6,7 @@ import Start from './pages/Start'
 import ForRecruiters from './pages/ForRecruiters'
 import ForJobSeekers from './pages/ForJobSeekers'
 import ForPartners from './pages/ForPartners'
+import PartnerConnect from './pages/PartnerConnect'
 import PartnerLayout from './partner/PartnerLayout'
 import PartnerOverview from './partner/PartnerOverview'
 import PartnerIntegration from './partner/PartnerIntegration'
@@ -55,6 +56,7 @@ export default function App() {
       <Route path="/for-recruiters" element={<ForRecruiters />} />
       <Route path="/for-job-seekers" element={<ForJobSeekers />} />
       <Route path="/partners" element={<ForPartners />} />
+      <Route path="/connect/:slug" element={<PartnerConnect />} />
       <Route path="/partner" element={<PartnerLayout />}>
         <Route index element={<PartnerOverview />} />
         <Route path="integration" element={<PartnerIntegration />} />
