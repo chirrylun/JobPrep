@@ -35,7 +35,8 @@ export default function PartnerDetails() {
       </header>
       <form onSubmit={save} className="max-w-xl space-y-5 rounded-3xl border border-line bg-white p-6">
         <Field label="Company name"><input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
-        <Field label="Website"><input className={input} value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={200} inputMode="url" /></Field>
+        <Field label="Website"><input className={input} value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={200} inputMode="url" aria-invalid={!originOf(website)} /></Field>
+        {!originOf(website) && <p role="alert" className="-mt-3 text-sm font-semibold text-accent">Add your website, starting with https://</p>}
         <Field label="Your name"><input className={input} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={80} /></Field>
         <dl className="grid gap-3 rounded-2xl bg-chip p-4 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Signed in as</dt><dd className="font-semibold">{p.email ?? '—'}</dd></div>
@@ -44,7 +45,7 @@ export default function PartnerDetails() {
           <div><dt className="text-muted">Size</dt><dd className="font-semibold">{VOLUME_LABEL[p.volume]}</dd></div>
         </dl>
         {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
-        <Button type="submit" disabled={busy || name.trim().length < 2}>{busy ? 'Saving...' : 'Save'}</Button>
+        <Button type="submit" disabled={busy || name.trim().length < 2 || !originOf(website)}>{busy ? 'Saving...' : 'Save'}</Button>
       </form>
     </div>
   )

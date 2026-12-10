@@ -23,7 +23,7 @@ export default function PartnerOnboarding() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const ready = [name.trim().length >= 2, Boolean(kind && volume)][step]
+  const ready = [name.trim().length >= 2 && Boolean(originOf(website)), Boolean(kind && volume)][step]
 
   async function submit() {
     setBusy(true); setError('')
@@ -63,7 +63,9 @@ export default function PartnerOnboarding() {
           <div className="space-y-5">
             <h1 className="text-4xl">Tell us about your company</h1>
             <Field label="Company name"><input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus autoComplete="organization" placeholder="Acme Jobs" /></Field>
-            <Field label="Website" hint="Optional"><input className={input} value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="www.acmejobs.com" /></Field>
+            <Field label="Website"><input className={input} value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="www.acmejobs.com" aria-invalid={Boolean(website.trim()) && !originOf(website)} /></Field>
+            {website.trim() && !originOf(website) && <p role="alert" className="-mt-3 text-sm font-semibold text-accent">Use a website that starts with https://</p>}
+            <p className="-mt-3 text-sm text-muted">The website where your jobs are. We only send people back to this site after a test.</p>
             <Field label="Your name" hint="Optional"><input className={input} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={80} autoComplete="name" /></Field>
           </div>
         )}
