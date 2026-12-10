@@ -1,70 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import Reveal from '../components/Reveal'
 import { ButtonLink } from '../components/Button'
+import { Check, CountUp, Icon, Title } from '../components/pitch'
+import { card, eyebrow, kicker, naira, useInView } from '../components/pitchKit'
 import { BUSINESS_PLAN, PLANS, PRO_CV_OPENS, PRO_TEST_LIMIT, TRIAL_DAYS } from '../../../../packages/shared/src/index'
 
 const HIRE = '/start?path=hire'
-const eyebrow = 'inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold normal-case tracking-normal'
-const card = 'rounded-[28px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(35,31,32,0.04),0_12px_32px_-12px_rgba(35,31,32,0.12)] sm:p-7'
-const kicker = 'text-xs font-bold uppercase tracking-wide text-muted'
-const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`
-
-/** True once the element has scrolled into view. Everything shows straight away without IntersectionObserver. */
-function useInView<T extends Element>(threshold = 0.3) {
-  const ref = useRef<T>(null)
-  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect() } }, { threshold })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [threshold])
-  return [ref, seen] as const
-}
-
-/** Counts up to a number. Shows the number at once if the person asked for less motion. */
-function CountUp({ to, delay = 0, run = true }: { to: number; delay?: number; run?: boolean }) {
-  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const [n, setN] = useState(still ? to : 0)
-  useEffect(() => {
-    if (still || !run) return
-    let raf = 0
-    const start = performance.now() + delay * 1000
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / 900))
-      setN(Math.round(to * (1 - Math.pow(1 - t, 3))))
-      if (t < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [to, delay, run, still])
-  return <>{n}</>
-}
-
-/** Big two-tone heading: first line ink, second line orange. */
-function Title({ top, bottom, className = '' }: { top: string; bottom: string; className?: string }) {
-  return (
-    <h2 className={`text-4xl sm:text-5xl ${className}`}>
-      {top}<br /><span className="text-accent">{bottom}</span>
-    </h2>
-  )
-}
-
-const Icon = ({ children }: { children: ReactNode }) => (
-  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
-)
-
-const Check = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" className="mt-0.5 shrink-0" aria-hidden="true">
-    <circle cx="12" cy="12" r="12" fill="#e4572e" /><path d="m7 12.5 3.2 3.2L17 8.8" fill="none" stroke="#fdfcfa" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-
 /* ---------- Hero leaderboard ---------- */
 
 const BOARD = [
