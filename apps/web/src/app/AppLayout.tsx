@@ -15,7 +15,7 @@ function Shell({ account }: { account: Account }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <Logo />
           <div className="flex items-center gap-1.5">
-            <NotificationBell />
+            <NotificationBell role={account.active} />
             <AccountMenu account={account} />
           </div>
         </div>

@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { UNREAD_KEY, fetchUnread } from '../lib/inbox'
+import type { InboxRole } from '../lib/inbox'
 
 /** The bell in the header. Shows how many messages and notifications are waiting in the inbox. */
-export default function NotificationBell() {
-  const { data } = useQuery({ queryKey: UNREAD_KEY, queryFn: fetchUnread, refetchInterval: 30_000, refetchOnWindowFocus: true, retry: false })
+export default function NotificationBell({ role }: { role: InboxRole }) {
+  const { data } = useQuery({ queryKey: [...UNREAD_KEY, role], queryFn: () => fetchUnread(role), refetchInterval: 30_000, refetchOnWindowFocus: true, retry: false })
   const n = data ?? 0
   const label = n > 0 ? `Inbox, ${n} unread` : 'Inbox'
   return (

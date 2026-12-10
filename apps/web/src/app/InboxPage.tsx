@@ -5,6 +5,7 @@ import { Button } from '../components/Button'
 import { INBOX_KEY, UNREAD_KEY, fetchInbox, markRead } from '../lib/inbox'
 import type { InboxItem } from '../lib/inbox'
 import { safeUrl } from '../lib/safeUrl'
+import { useAccount } from '../lib/useAccount'
 import { Kicker } from './Card'
 
 const ago = (iso: string) => {
@@ -45,9 +46,11 @@ function Blocks({ blocks }: { blocks: NonNullable<InboxItem['blocks']> }) {
 export default function InboxPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { data, isLoading, error } = useQuery({ queryKey: INBOX_KEY, queryFn: fetchInbox, refetchInterval: 30_000 })
+  const account = useAccount()
+  const role = account?.active ?? 'seeker'
+  const { data, isLoading, error } = useQuery({ queryKey: [...INBOX_KEY, role], queryFn: () => fetchInbox(role), refetchInterval: 30_000, enabled: !!account })
   const read = useMutation({
-    mutationFn: (ids?: string[]) => markRead(ids),
+    mutationFn: (ids?: string[]) => markRead(role, ids),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: INBOX_KEY }); void qc.invalidateQueries({ queryKey: UNREAD_KEY }) },
   })
 
@@ -68,7 +71,9 @@ export default function InboxPage() {
       {error && <p className="mt-8 text-muted">Could not load your inbox. Try again in a moment.</p>}
       {data && data.items.length === 0 && (
         <div className="mt-8 rounded-3xl border border-dashed border-line bg-white p-8">
-          <p className="max-w-md text-lg leading-snug text-muted">Nothing here yet. New tests that fit you, practice sets, profile views and updates from JobsPrep will show up here.</p>
+          <p className="max-w-md text-lg leading-snug text-muted">{role === 'recruiter'
+              ? 'Nothing here yet. When people take your tests, new results and updates from JobsPrep will show up here.'
+              : 'Nothing here yet. New tests that fit you, practice sets, profile views and updates from JobsPrep will show up here.'}</p>
         </div>
       )}
 
