@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { claimPartnerRef } from '../lib/partnerRef'
 import Logo from '../components/Logo'
 import AccountGate from './AccountGate'
 import AccountMenu from './AccountMenu'
@@ -9,6 +11,7 @@ import type { Account } from '../lib/account'
 
 function Shell({ account }: { account: Account }) {
   const items = navFor(account)
+  useEffect(() => { if (account.active === 'recruiter') void claimPartnerRef() }, [account.active])
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">

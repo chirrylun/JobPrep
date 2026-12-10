@@ -14,6 +14,7 @@ async function copy(text: string, say: (m: string) => void) {
 
 function PartnerCode({ slug }: { slug: string }) {
   const toast = useToast()
+  const link = `https://jobsprep.online/?ref=${slug}`
   return (
     <section className={card}>
       <h2 className="text-xl font-extrabold">Partner code</h2>
@@ -21,6 +22,12 @@ function PartnerCode({ slug }: { slug: string }) {
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <code className="rounded-xl bg-chip px-4 py-2.5 font-mono text-[15px]">{slug}</code>
         <Button variant="ghost" onClick={() => void copy(slug, (m) => toast.info(m))}>Copy</Button>
+      </div>
+      <p className="mt-5 font-semibold">Your link</p>
+      <p className="mt-1 text-muted">Add your code to any JobsPrep link. Recruiters who sign up from it are counted on your dashboard, along with their tests and candidates.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <code className="min-w-0 break-all rounded-xl bg-chip px-4 py-2.5 font-mono text-[15px]">{link}</code>
+        <Button variant="ghost" onClick={() => void copy(link, (m) => toast.info(m))}>Copy</Button>
       </div>
     </section>
   )
