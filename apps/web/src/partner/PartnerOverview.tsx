@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { PARTNER_STATS_KEY, fetchPartnerStats, useThisPartner } from '../lib/partner'
+import { PARTNER_STATS_KEY, fetchPartnerStats } from '../lib/partner'
 import type { PartnerStats } from '../lib/partner'
 import { Stat } from '../admin/ui'
 import { timeAgo } from '../admin/format'
@@ -33,7 +33,6 @@ function DayBars({ title, values, days, tone }: { title: string; values: number[
 }
 
 export default function PartnerOverview() {
-  const p = useThisPartner()
   const { data, isLoading, error } = useQuery<PartnerStats>({ queryKey: PARTNER_STATS_KEY, queryFn: fetchPartnerStats, refetchInterval: 60_000 })
 
   const empty = !!data && data.recruiters + data.started + data.tests === 0
@@ -42,9 +41,9 @@ export default function PartnerOverview() {
   return (
     <div className="space-y-10">
       <header>
-        <h1 className="text-4xl sm:text-5xl">{p.status === 'active' ? 'What you bring in' : `Welcome, ${p.name}`}</h1>
+        <h1 className="text-4xl sm:text-5xl">What you bring in</h1>
         <p className="mt-3 text-lg text-muted">
-          {p.status === 'active' ? 'Recruiters and candidates who came to JobsPrep through you. Counts only, no personal details.' : 'Your numbers will show here once you are approved and recruiters start using tests.'}
+          Recruiters and candidates who came to JobsPrep through you. Counts only, no personal details.
         </p>
       </header>
 
@@ -64,9 +63,7 @@ export default function PartnerOverview() {
             <section className="rounded-3xl bg-chip p-7">
               <h2 className="text-2xl font-extrabold">Nothing yet, and that is normal</h2>
               <p className="mt-2 max-w-xl text-lg text-muted">
-                {p.status === 'active'
-                  ? 'Your first numbers appear here as soon as a recruiter on your platform sets up a test. Check Integration to finish connecting.'
-                  : 'Once you are approved, check Integration to finish connecting. Then your first numbers appear here.'}
+                Your first numbers appear here as soon as a recruiter on your platform sets up a test. Check Integration to finish connecting.
               </p>
             </section>
           ) : (

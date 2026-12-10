@@ -37,9 +37,9 @@ export default function PartnerOnboarding() {
         kind: kind as PartnerKind, volume: volume as PartnerVolume, origins: parsed.origins, note: note.trim(),
       })
       await qc.invalidateQueries({ queryKey: PARTNER_KEY })
-      navigate('/partner', { replace: true })
+      navigate('/partner/integration', { replace: true })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'We could not send that. Try again.')
+      setError(e instanceof Error ? e.message : 'We could not create your account. Try again.')
       setBusy(false)
     }
   }
@@ -102,7 +102,7 @@ export default function PartnerOnboarding() {
 
         <div className="mt-8 flex items-center gap-3">
           {step > 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setError(''); setStep(step - 1) }}>Back</Button>}
-          <Button type="submit" disabled={!ready || busy}>{step < STEPS.length - 1 ? 'Continue' : busy ? 'Sending...' : 'Send application'}</Button>
+          <Button type="submit" disabled={!ready || busy}>{step < STEPS.length - 1 ? 'Continue' : busy ? 'Creating...' : 'Create my account'}</Button>
         </div>
       </form>
     </main>

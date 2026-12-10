@@ -13,9 +13,9 @@ import { input } from './consts'
 import { Thread } from '../partner/Thread'
 
 const STATUS_TONE: Record<PartnerStatus, 'good' | 'warn' | 'plain'> = { active: 'good', pending: 'warn', suspended: 'plain' }
-const STATUS_LABEL: Record<PartnerStatus, string> = { active: 'Active', pending: 'Waiting for approval', suspended: 'Paused' }
+const STATUS_LABEL: Record<PartnerStatus, string> = { active: 'Active', pending: 'Waiting', suspended: 'Paused' }
 const FILTERS: { value: '' | PartnerStatus; label: string }[] = [
-  { value: '', label: 'All' }, { value: 'pending', label: 'Waiting' }, { value: 'active', label: 'Active' }, { value: 'suspended', label: 'Paused' },
+  { value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'suspended', label: 'Paused' },
 ]
 
 export function PartnersPage() {
@@ -27,7 +27,7 @@ export function PartnersPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-4xl sm:text-5xl">Partners</h1>
-        <p className="mt-3 text-lg text-muted">Job boards and platforms that send recruiters and candidates to JobsPrep. Approve them, message them, and see what they bring in.</p>
+        <p className="mt-3 text-lg text-muted">Job boards and platforms that send recruiters and candidates to JobsPrep. They sign up on their own and get their key straight away. Message them, pause one if needed, and see what they bring in.</p>
       </header>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {FILTERS.map((f) => (
@@ -37,7 +37,7 @@ export function PartnersPage() {
       </div>
       {error && <p role="alert" className="rounded-2xl bg-accent-soft px-5 py-4">We could not load partners. Refresh to try again.</p>}
       {isLoading && <p className="text-muted" role="status">Loading...</p>}
-      {data && !rows.length && <p className="rounded-3xl bg-chip px-6 py-8 text-muted">{data.length ? 'Nobody matches that filter.' : 'No partners yet. They apply from /partners.'}</p>}
+      {data && !rows.length && <p className="rounded-3xl bg-chip px-6 py-8 text-muted">{data.length ? 'Nobody matches that filter.' : 'No partners yet. They sign up at /partners.'}</p>}
       <ul className="space-y-3">
         {rows.map((r) => (
           <li key={r.id}>
@@ -47,7 +47,7 @@ export function PartnersPage() {
                 <Pill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Pill>
                 {r.unread > 0 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-white">{r.unread} new</span>}
               </div>
-              <p className="mt-1 text-sm text-muted">{r.email ?? '—'} · {KIND_LABEL[r.kind]} · applied {timeAgo(r.created_at)}</p>
+              <p className="mt-1 text-sm text-muted">{r.email ?? '—'} · {KIND_LABEL[r.kind]} · joined {timeAgo(r.created_at)}</p>
               <p className="mt-2 text-sm text-muted">{r.recruiters} recruiter{r.recruiters === 1 ? '' : 's'} · {r.candidates} candidate{r.candidates === 1 ? '' : 's'}</p>
             </Link>
           </li>
@@ -105,7 +105,7 @@ export function PartnerDetailPage() {
           <h1 className="text-4xl sm:text-5xl">{data.name}</h1>
           <Pill tone={STATUS_TONE[data.status]}>{STATUS_LABEL[data.status]}</Pill>
         </div>
-        <p className="mt-2 text-muted">{data.email ?? '—'}{data.contact_name ? ` · ${data.contact_name}` : ''} · applied {fmtDate(data.created_at)}</p>
+        <p className="mt-2 text-muted">{data.email ?? '—'}{data.contact_name ? ` · ${data.contact_name}` : ''} · joined {fmtDate(data.created_at)}</p>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -128,7 +128,7 @@ export function PartnerDetailPage() {
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-3xl border border-line bg-white p-6">
-          <h2 className="text-xl font-extrabold">Application</h2>
+          <h2 className="text-xl font-extrabold">Details</h2>
           <dl className="mt-4 space-y-3 text-[15px]">
             <div><dt className="text-sm text-muted">Partner code</dt><dd className="font-mono font-semibold">{data.slug}</dd></div>
             <div><dt className="text-sm text-muted">Website</dt><dd className="break-all font-semibold">{data.website || '—'}</dd></div>

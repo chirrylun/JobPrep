@@ -124,9 +124,9 @@ export default function PartnerIntegration() {
         </>
       ) : (
         <section className={`${card} bg-chip`}>
-          <h2 className="text-xl font-extrabold">Your key is on its way</h2>
+          <h2 className="text-xl font-extrabold">Your key is switched off</h2>
           <p className="mt-1 max-w-xl text-muted">
-            {p.status === 'pending' ? 'Your partner code and secret key appear here as soon as we approve your application.' : 'Your key is switched off while your account is paused.'}
+            Your key is switched off while your account is paused. Write to us in your inbox to get it back.
           </p>
         </section>
       )}

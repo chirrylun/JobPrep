@@ -69,11 +69,6 @@ export default function PartnerLayout() {
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-5 pb-20 pt-10 sm:pt-12">
-        {p.status === 'pending' && (
-          <p role="status" className="mb-8 rounded-2xl bg-accent-soft px-5 py-4 text-[15px]">
-            <strong>We are reviewing your application.</strong> We will reply in your inbox, usually within a day. Your partner code and secret key appear here once you are approved.
-          </p>
-        )}
         {p.status === 'suspended' && (
           <p role="alert" className="mb-8 rounded-2xl bg-accent-soft px-5 py-4 text-[15px]">
             <strong>Your partner account is paused.</strong> Your secret key is switched off. Write to us in your inbox to sort it out.

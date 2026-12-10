@@ -16,8 +16,8 @@ const POINTS = [
 ]
 
 const STEPS = [
-  ['Apply', 'Tell us about your company. It takes about two minutes.'],
-  ['Get approved', 'We reply in your inbox. Then you get your partner code and secret key.'],
+  ['Sign up', 'Tell us about your company. It takes about two minutes.'],
+  ['Get your key', 'Your partner code and secret key are ready as soon as you finish.'],
   ['Connect', 'Add your return address, and your recruiters can start using tests.'],
 ]
 
@@ -65,13 +65,13 @@ export default function ForPartners() {
             {signedIn ? (
               <>
                 <h2 className="text-3xl">You are signed in</h2>
-                <p className="mb-6 mt-3 text-lg text-muted">Open your partner dashboard to apply or pick up where you left off.</p>
+                <p className="mb-6 mt-3 text-lg text-muted">Open your partner dashboard to set up your account or pick up where you left off.</p>
                 <ButtonLink to="/partner" className="w-full">Open partner dashboard</ButtonLink>
               </>
             ) : (
               <>
                 <h2 className="text-3xl">Become a partner</h2>
-                <p className="mb-6 mt-3 text-muted">Sign in or create an account to apply. Already a partner? Use the same way you signed in before.</p>
+                <p className="mb-6 mt-3 text-muted">Create your account and get your secret key straight away. Already a partner? Sign in the same way as before.</p>
                 <AuthForm emailLabel="Email me a sign-in link" onBeforeLeave={markPartnerIntent} />
               </>
             )}
