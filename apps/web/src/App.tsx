@@ -12,6 +12,7 @@ import Terms from './pages/Terms'
 import AppLayout from './app/AppLayout'
 import AppHome from './app/Home'
 import Placeholder from './app/Placeholder'
+import InboxPage from './app/InboxPage'
 import Candidates from './app/Candidates'
 import Discover from './app/Discover'
 import SharesPage from './admin/SharesPage'
@@ -71,7 +72,7 @@ export default function App() {
         <Route path="candidates" element={<Candidates />} />
         <Route path="discover" element={<Discover />} />
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="inbox" element={<Placeholder slug="inbox" />} />
+        <Route path="inbox" element={<InboxPage />} />
         <Route path="billing" element={<BillingPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>

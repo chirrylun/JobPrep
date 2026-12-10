@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { EmailBlocksSchema, renderMarketing } from '@jobprep/shared'
+import { EmailBlocksSchema, fillBlocks, renderMarketing } from '@jobprep/shared'
 import type { MarketingContent } from '@jobprep/shared'
-import { emailConfigured, send } from './notifications'
+import { emailConfigured, emailEnabled, send } from './notifications'
 
 // Sends the admin's automations, campaigns and newsletters from marketing_outbox
 // (see supabase/migrations/20261206100000_marketing_messages.sql).
 
-type Row = { id: string; kind: 'broadcast' | 'automation' | 'test'; ref: string | null; email: string; name: string | null; token: string; content: MarketingContent | null }
+type Row = { id: string; kind: 'broadcast' | 'automation' | 'test'; ref: string | null; user_id: string | null; email: string; name: string | null; token: string; content: MarketingContent | null }
 
 const APP_URL = () => (process.env.APP_URL ?? 'http://localhost:5173').replace(/\/$/, '')
 const API_URL = () => (process.env.API_PUBLIC_URL ?? '').replace(/\/$/, '')
@@ -37,9 +37,10 @@ async function contentFor(supabase: SupabaseClient, rows: Row[]): Promise<Map<st
 export async function runMarketing(supabase: SupabaseClient, log: { error: (...a: any[]) => void }) {
   const q = await supabase.rpc('enqueue_automations')
   if (q.error) log.error(q.error, 'enqueue_automations')
-  if (!emailConfigured()) return { sent: 0, skipped: 'EMAIL_API_KEY / EMAIL_FROM not set' }
+  // Email off (or not set up): members get the message in their JobsPrep inbox. People with no account (newsletter only) wait for email.
+  const inboxOnly = !(await emailEnabled(supabase)) || !emailConfigured()
 
-  const claimed = await supabase.rpc('claim_marketing', { p_limit: 30 })
+  const claimed = await supabase.rpc('claim_marketing', { p_limit: inboxOnly ? 200 : 30, p_only_users: inboxOnly })
   if (claimed.error) { log.error(claimed.error, 'claim_marketing'); return { sent: 0 } }
   const rows = (claimed.data ?? []) as Row[]
   if (!rows.length) return { sent: 0 }
@@ -49,6 +50,20 @@ export async function runMarketing(supabase: SupabaseClient, log: { error: (...a
   for (const r of rows) {
     const c = r.content ? { ...r.content, blocks: EmailBlocksSchema.catch([]).parse(r.content.blocks) } : content.get(`${r.kind}:${r.ref}`)
     if (!c || !c.subject || !c.blocks.length) { await supabase.rpc('finish_marketing', { p_ids: [r.id], p_error: 'campaign has no content' }); continue }
+    if (inboxOnly) {
+      try {
+        const first = r.name?.split(' ')[0] || 'there'
+        const blocks = fillBlocks(c.blocks, { first_name: first, app_url: '' })
+        const { error } = await supabase.rpc('deliver_marketing_inbox', { p_user: r.user_id, p_key: r.id, p_title: c.subject.replace(/\{\{first_name\}\}/g, first), p_blocks: blocks })
+        if (error) throw new Error(error.message)
+        await supabase.rpc('finish_marketing', { p_ids: [r.id] })
+        sent++
+      } catch (e: any) {
+        log.error(e, 'marketing inbox failed')
+        await supabase.rpc('finish_marketing', { p_ids: [r.id], p_error: String(e.message).slice(0, 300) })
+      }
+      continue
+    }
     const unsub = `${API_URL()}/notifications/unsubscribe?token=${r.token}&kind=promos`
     const first = r.name?.split(' ')[0] || 'there'
     const mail = renderMarketing(c, { first_name: first, app_url: APP_URL() }, unsub, REASON[r.kind])

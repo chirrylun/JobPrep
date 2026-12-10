@@ -86,6 +86,11 @@ function blockText(b: EmailBlock, v: EmailVars): string {
   }
 }
 
+/** The blocks with {{first_name}} and {{app_url}} filled in. Used for the in-app inbox, which shows blocks instead of email HTML. */
+export function fillBlocks(blocks: EmailBlock[], v: EmailVars): EmailBlock[] {
+  return blocks.map((b) => Object.fromEntries(Object.entries(b).map(([k, val]) => [k, typeof val === 'string' && k !== 'type' ? fill(val, v) : val])) as EmailBlock)
+}
+
 export type MarketingContent = { subject: string; preheader?: string; blocks: EmailBlock[] }
 
 export function renderMarketing(

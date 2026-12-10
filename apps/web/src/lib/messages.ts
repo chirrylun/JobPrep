@@ -98,6 +98,21 @@ export async function saveCap(days: number) {
   if (error) throw new Error(error.message)
 }
 
+export type EmailDelivery = { enabled: boolean; inbox_total: number; inbox_unread: number; waiting_for_email: number }
+
+export const DELIVERY_KEY = ['admin', 'email-delivery'] as const
+
+export async function fetchEmailDelivery(): Promise<EmailDelivery> {
+  const { data, error } = await db().rpc('admin_email_delivery')
+  if (error) throw new Error(error.message)
+  return data as EmailDelivery
+}
+
+export async function setEmailDelivery(enabled: boolean) {
+  const { error } = await db().rpc('admin_set_email_delivery', { p_enabled: enabled })
+  if (error) throw new Error(error.message)
+}
+
 /** Upload an image for an email and return its public https address. */
 export async function uploadEmailImage(file: File): Promise<string> {
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error('Use a PNG, JPG, WebP or GIF image.')

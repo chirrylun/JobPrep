@@ -52,12 +52,6 @@ const PAGES = {
     text: { seeker: 'This is where you will see and edit what recruiters see about you.' },
     action: { to: '/app', label: 'Back to home' },
   },
-  inbox: {
-    title: 'Inbox',
-    roles: ['seeker'],
-    text: { seeker: 'Messages from recruiters will show up here.' },
-    action: { to: '/app', label: 'Back to home' },
-  },
   'new-test': {
     title: 'Create a test',
     roles: ['recruiter'],

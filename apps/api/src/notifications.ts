@@ -81,13 +81,25 @@ export async function send(to: string, mail: ReturnType<typeof buildEmail>) {
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`)
 }
 
+/** The admin's switch (Admin > Messages). Off means everything goes to the in-app inbox instead of email. */
+export async function emailEnabled(supabase: SupabaseClient): Promise<boolean> {
+  const { data, error } = await supabase.rpc('email_delivery_enabled')
+  return !error && data === true
+}
+
 export const emailConfigured = () => !!process.env.EMAIL_API_KEY && !!process.env.EMAIL_FROM
 
 /** One pass: turn events into outbox rows, then send what is waiting. Matches go out as one email per person. */
 export async function runNotifications(supabase: SupabaseClient, log: { info: (...a: any[]) => void; error: (...a: any[]) => void }) {
   const fan = await supabase.rpc('process_notification_events')
   if (fan.error) { log.error(fan.error, 'process_notification_events'); return { queued: 0, sent: 0 } }
-  if (!emailConfigured()) return { queued: fan.data as number, sent: 0, skipped: 'EMAIL_API_KEY / EMAIL_FROM not set' }
+  // Email is switched off in Admin > Messages (or not set up yet): the inbox copy already exists, so just mark these as handled.
+  const emailOn = await emailEnabled(supabase)
+  if (!emailOn || !emailConfigured()) {
+    const routed = await supabase.rpc('route_notifications_to_inbox')
+    if (routed.error) log.error(routed.error, 'route_notifications_to_inbox')
+    return { queued: fan.data as number, sent: 0, inbox: (routed.data as number) ?? 0, skipped: emailOn ? 'EMAIL_API_KEY / EMAIL_FROM not set' : 'email is off, notifications go to the inbox' }
+  }
 
   const claimed = await supabase.rpc('claim_notifications', { p_limit: 200 })
   if (claimed.error) { log.error(claimed.error, 'claim_notifications'); return { queued: fan.data as number, sent: 0 } }

@@ -4,7 +4,7 @@ import { EmailBlocksSchema } from '../../../../packages/shared/src/index'
 import type { EmailBlock } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useToast } from '../components/toastContext'
-import { MESSAGES_KEY, fetchMessages, saveAutomation, saveCap, sendTest, setAutomation } from '../lib/messages'
+import { DELIVERY_KEY, MESSAGES_KEY, fetchEmailDelivery, fetchMessages, saveAutomation, saveCap, sendTest, setAutomation, setEmailDelivery } from '../lib/messages'
 import type { AutomationRow } from '../lib/messages'
 import { AUDIENCES } from '../lib/messages'
 import { Pill } from './ui'
@@ -117,6 +117,57 @@ function Automation({ a, capDays }: { a: AutomationRow; capDays: number }) {
   )
 }
 
+function DeliveryCard() {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const { data } = useQuery({ queryKey: DELIVERY_KEY, queryFn: fetchEmailDelivery, refetchInterval: 15_000 })
+  const on = data?.enabled ?? false
+
+  async function flip() {
+    if (!data) return
+    const next = !on
+    const ask = next
+      ? 'Turn email sending ON?\n\nNotifications and campaigns will go out by email again. Only turn this on once your sending limit has room, or emails will fail.'
+      : 'Turn email sending OFF?\n\nNotifications and campaigns will go to each person\'s JobsPrep inbox (the bell) instead.'
+    if (!window.confirm(ask)) return
+    setBusy(true)
+    try { await setEmailDelivery(next); await qc.invalidateQueries({ queryKey: DELIVERY_KEY }); toast.success(next ? 'Email is on' : 'Email is off, using the inbox') }
+    catch (e) { toast.error('That did not work', e instanceof Error ? e.message : undefined) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <div className={`rounded-3xl border p-6 ${on ? 'border-line bg-white' : 'border-accent/40 bg-accent-soft'}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xl font-extrabold">Send by email</h3>
+            <Pill tone={on ? 'good' : 'warn'}>{on ? 'On' : 'Off: using the inbox'}</Pill>
+          </div>
+          <p className="mt-1 max-w-2xl text-muted">
+            {on
+              ? 'Notifications and campaigns go to people\'s email. Everything also appears in their JobsPrep inbox.'
+              : 'Notifications (new tests, practice, profile views) and campaigns go to each person\'s JobsPrep inbox, shown by the bell. No email is sent. Turn this on when your sending limit is paid for.'}
+          </p>
+          {data && (
+            <p className="mt-2 text-sm text-muted">
+              {data.inbox_total} inbox messages so far, {data.inbox_unread} unread.
+              {!on && data.waiting_for_email > 0 ? ` ${data.waiting_for_email} newsletter or account-less sends are waiting for email.` : ''}
+            </p>
+          )}
+        </div>
+        <button
+          type="button" role="switch" aria-checked={on} aria-label="Send by email on or off" disabled={busy || !data} onClick={() => void flip()}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${on ? 'bg-leaf' : 'bg-muted/40'}`}
+        >
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-6' : 'left-1'}`} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function CapCard({ days }: { days: number }) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -160,7 +211,9 @@ export default function MessagesPage() {
         </p>
       )}
 
-      <div className="mt-8"><CapCard days={data?.cap_days ?? 3} /></div>
+      <div className="mt-8"><DeliveryCard /></div>
+
+      <div className="mt-4"><CapCard days={data?.cap_days ?? 3} /></div>
 
       <div role="tablist" className="mt-8 flex gap-1.5">
         {(['campaigns', 'automations'] as const).map((t) => (

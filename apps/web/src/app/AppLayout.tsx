@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import Logo from '../components/Logo'
 import AccountGate from './AccountGate'
 import AccountMenu from './AccountMenu'
+import NotificationBell from './NotificationBell'
 import Icon from './Icon'
 import { navFor } from './nav'
 import type { Account } from '../lib/account'
@@ -13,7 +14,10 @@ function Shell({ account }: { account: Account }) {
       <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <Logo />
-          <AccountMenu account={account} />
+          <div className="flex items-center gap-1.5">
+            <NotificationBell />
+            <AccountMenu account={account} />
+          </div>
         </div>
       </header>
 
