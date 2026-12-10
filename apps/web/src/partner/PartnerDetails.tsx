@@ -4,7 +4,7 @@ import { Button } from '../components/Button'
 import { useToast } from '../components/toastContext'
 import { Field } from '../admin/ui'
 import { input } from '../admin/consts'
-import { KIND_LABEL, PARTNER_KEY, VOLUME_LABEL, asWebAddress, updatePartner, useThisPartner } from '../lib/partner'
+import { KIND_LABEL, PARTNER_KEY, VOLUME_LABEL, asWebAddress, originOf, updatePartner, useThisPartner } from '../lib/partner'
 
 export default function PartnerDetails() {
   const p = useThisPartner()
@@ -20,7 +20,7 @@ export default function PartnerDetails() {
     e.preventDefault()
     setBusy(true); setError('')
     try {
-      await updatePartner({ name: name.trim(), website: asWebAddress(website), contact: contact.trim(), origins: p.return_origins, webhook: p.webhook_url })
+      await updatePartner({ name: name.trim(), website: asWebAddress(website), contact: contact.trim(), origins: [...new Set([...p.return_origins, originOf(website)].filter(Boolean))], webhook: p.webhook_url })
       await qc.invalidateQueries({ queryKey: PARTNER_KEY })
       toast.success('Saved')
     } catch (err) { setError(err instanceof Error ? err.message : 'That did not save.') }

@@ -18,7 +18,7 @@ const POINTS = [
 const STEPS = [
   ['Sign up', 'Tell us about your company. It takes about two minutes.'],
   ['Get your key', 'Your partner code and secret key are ready as soon as you finish.'],
-  ['Connect', 'Add your return address, and your recruiters can start using tests.'],
+  ['Connect', 'Check your website address and your recruiters can start using tests.'],
 ]
 
 /** A quiet page for partners such as job boards. It is not linked from the public menus. */

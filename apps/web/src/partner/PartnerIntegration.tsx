@@ -92,17 +92,17 @@ function Addresses({ origins, webhook, name, website, contact }: { origins: stri
   return (
     <form onSubmit={save} className={`${card} space-y-5`}>
       <div>
-        <h2 className="text-xl font-extrabold">Addresses</h2>
-        <p className="mt-1 text-muted">Where we are allowed to send people and results.</p>
+        <h2 className="text-xl font-extrabold">Your websites</h2>
+        <p className="mt-1 text-muted">After a candidate takes a test, we send them back to your site. For safety we only ever send people to the websites listed here. We added yours when you signed up.</p>
       </div>
-      <Field label="Return addresses" hint="One per line, up to 5">
+      <Field label="Websites we can send people back to" hint="One per line">
         <textarea className={`${input} min-h-24`} value={o} onChange={(e) => setO(e.target.value)} placeholder="https://www.example.com" />
       </Field>
-      <Field label="Webhook address" hint="Optional. Where we post each completed test.">
+      <Field label="Result notifications" hint="Optional. A web address on your server where we post each finished test, so your records update even if the candidate closes the page.">
         <input className={input} value={w} onChange={(e) => setW(e.target.value)} inputMode="url" maxLength={300} placeholder="https://www.example.com/hooks/jobsprep" />
       </Field>
       {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
-      <Button type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save addresses'}</Button>
+      <Button type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save'}</Button>
     </form>
   )
 }

@@ -5,10 +5,10 @@ import Logo from '../components/Logo'
 import { Button } from '../components/Button'
 import { Choice, Field } from '../admin/ui'
 import { input } from '../admin/consts'
-import { PARTNER_KEY, KIND_LABEL, VOLUME_LABEL, applyAsPartner, asWebAddress, parseOrigins } from '../lib/partner'
+import { PARTNER_KEY, KIND_LABEL, VOLUME_LABEL, applyAsPartner, asWebAddress, originOf } from '../lib/partner'
 import type { PartnerKind, PartnerVolume } from '../lib/partner'
 
-const STEPS = ['Your company', 'What you run', 'Connect'] as const
+const STEPS = ['Your company', 'What you run'] as const
 
 /** Three short steps, one thing at a time. Sending it creates the application and opens the dashboard. */
 export default function PartnerOnboarding() {
@@ -20,21 +20,19 @@ export default function PartnerOnboarding() {
   const [contact, setContact] = useState('')
   const [kind, setKind] = useState<PartnerKind | ''>('')
   const [volume, setVolume] = useState<PartnerVolume | ''>('')
-  const [origins, setOrigins] = useState('')
-  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const ready = [name.trim().length >= 2, Boolean(kind && volume), true][step]
+  const ready = [name.trim().length >= 2, Boolean(kind && volume)][step]
 
   async function submit() {
-    const parsed = parseOrigins(origins)
-    if (parsed.error) { setError(parsed.error); return }
     setBusy(true); setError('')
     try {
       await applyAsPartner({
         name: name.trim(), website: asWebAddress(website), contact: contact.trim(),
-        kind: kind as PartnerKind, volume: volume as PartnerVolume, origins: parsed.origins, note: note.trim(),
+        kind: kind as PartnerKind, volume: volume as PartnerVolume,
+        // The website they gave us is the first place we are allowed to send people back to. They never have to think about it.
+        origins: [originOf(website)].filter(Boolean), note: '',
       })
       await qc.invalidateQueries({ queryKey: PARTNER_KEY })
       navigate('/partner/integration', { replace: true })
@@ -82,19 +80,6 @@ export default function PartnerOnboarding() {
                 {(Object.keys(VOLUME_LABEL) as PartnerVolume[]).map((v) => <Choice key={v} selected={volume === v} onClick={() => setVolume(v)} title={VOLUME_LABEL[v]} />)}
               </div>
             </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-5">
-            <h1 className="text-4xl">How will you connect?</h1>
-            <Field label="Return addresses" hint="Optional, you can add these later">
-              <textarea className={`${input} min-h-24`} value={origins} onChange={(e) => setOrigins(e.target.value)} placeholder={'https://www.acmejobs.com'} />
-            </Field>
-            <p className="-mt-2 text-sm text-muted">After a candidate takes a test we send them back to one of these websites. One address per line, up to 5.</p>
-            <Field label="Anything we should know?" hint="Optional">
-              <textarea className={`${input} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="For example, how recruiters post jobs on your site." />
-            </Field>
           </div>
         )}
 

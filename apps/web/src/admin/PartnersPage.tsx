@@ -134,7 +134,7 @@ export function PartnerDetailPage() {
             <div><dt className="text-sm text-muted">Website</dt><dd className="break-all font-semibold">{data.website || '—'}</dd></div>
             <div><dt className="text-sm text-muted">Type</dt><dd className="font-semibold">{KIND_LABEL[data.kind]}</dd></div>
             <div><dt className="text-sm text-muted">Size</dt><dd className="font-semibold">{VOLUME_LABEL[data.volume]}</dd></div>
-            <div><dt className="text-sm text-muted">Return addresses</dt><dd className="break-all font-semibold">{data.return_origins.length ? data.return_origins.join(', ') : '—'}</dd></div>
+            <div><dt className="text-sm text-muted">Allowed websites</dt><dd className="break-all font-semibold">{data.return_origins.length ? data.return_origins.join(', ') : '—'}</dd></div>
             <div><dt className="text-sm text-muted">Webhook</dt><dd className="break-all font-semibold">{data.webhook_url || '—'}</dd></div>
             <div><dt className="text-sm text-muted">Secret key</dt><dd className="font-semibold">{data.has_secret ? 'Issued' : 'Not issued yet'}</dd></div>
             {data.note && <div><dt className="text-sm text-muted">Their note</dt><dd className="whitespace-pre-line">{data.note}</dd></div>}

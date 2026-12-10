@@ -125,6 +125,13 @@ export function asWebAddress(v: string): string {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`
 }
 
+/** The site part of a web address ("https://www.example.com/jobs" becomes "https://www.example.com"), or '' if it is not one. */
+export function originOf(v: string): string {
+  const t = asWebAddress(v)
+  if (!t) return ''
+  try { const u = new URL(t); return u.protocol === 'https:' ? u.origin : '' } catch { return '' }
+}
+
 /** One address per line or comma. Returns clean origins (https://host), or an error to show. */
 export function parseOrigins(raw: string): { origins: string[]; error: string } {
   const parts = raw.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean)
