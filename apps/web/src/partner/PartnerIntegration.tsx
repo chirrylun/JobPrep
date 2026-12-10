@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/Button'
+import { useToast } from '../components/toastContext'
+import { Field } from '../admin/ui'
+import { input } from '../admin/consts'
+import { PARTNER_KEY, parseOrigins, revealSecret, rollSecret, updatePartner, useThisPartner } from '../lib/partner'
+
+const card = 'rounded-3xl border border-line bg-white p-6'
+
+async function copy(text: string, say: (m: string) => void) {
+  try { await navigator.clipboard.writeText(text); say('Copied') } catch { say('Could not copy. Select it and copy by hand.') }
+}
+
+function PartnerCode({ slug }: { slug: string }) {
+  const toast = useToast()
+  return (
+    <section className={card}>
+      <h2 className="text-xl font-extrabold">Partner code</h2>
+      <p className="mt-1 text-muted">Public. It tells us which launch links and tests came from you.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <code className="rounded-xl bg-chip px-4 py-2.5 font-mono text-[15px]">{slug}</code>
+        <Button variant="ghost" onClick={() => void copy(slug, (m) => toast.info(m))}>Copy</Button>
+      </div>
+    </section>
+  )
+}
+
+function SecretKey() {
+  const toast = useToast()
+  const [secret, setSecret] = useState<string | null>(null)
+  const [shown, setShown] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function show() {
+    if (shown) { setShown(false); return }
+    setBusy(true)
+    try {
+      const s = secret ?? (await revealSecret())
+      if (!s) toast.error('No key yet', 'Your key appears once you are approved.')
+      else { setSecret(s); setShown(true) }
+    } catch (e) { toast.error('Could not load your key', e instanceof Error ? e.message : undefined) }
+    finally { setBusy(false) }
+  }
+
+  async function roll() {
+    if (!window.confirm('Make a new secret key?\n\nThe current key stops working straight away. Anything using it, such as your server, needs the new one.')) return
+    setBusy(true)
+    try { const s = await rollSecret(); setSecret(s); setShown(true); toast.success('New key made') }
+    catch (e) { toast.error('Could not make a new key', e instanceof Error ? e.message : undefined) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <section className={card}>
+      <h2 className="text-xl font-extrabold">Secret key</h2>
+      <p className="mt-1 text-muted">Private. Keep it on your server and never put it in a web page or an app. We use it to check that launch links and results are really yours.</p>
+      <div className="mt-4 break-all rounded-xl bg-chip px-4 py-3 font-mono text-[14px] leading-relaxed" aria-live="polite">
+        {shown && secret ? secret : 'jps_live_••••••••••••••••••••••••••••••••'}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button variant="ghost" disabled={busy} onClick={() => void show()}>{shown ? 'Hide' : 'Show key'}</Button>
+        {shown && secret && <Button variant="ghost" onClick={() => void copy(secret, (m) => toast.info(m))}>Copy</Button>}
+        <Button variant="ghost" disabled={busy} onClick={() => void roll()}>Make a new key</Button>
+      </div>
+    </section>
+  )
+}
+
+function Addresses({ origins, webhook, name, website, contact }: { origins: string[]; webhook: string; name: string; website: string; contact: string }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [o, setO] = useState(origins.join('\n'))
+  const [w, setW] = useState(webhook)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    const parsed = parseOrigins(o)
+    if (parsed.error) { setError(parsed.error); return }
+    setBusy(true); setError('')
+    try {
+      await updatePartner({ name, website, contact, origins: parsed.origins, webhook: w.trim() })
+      await qc.invalidateQueries({ queryKey: PARTNER_KEY })
+      setO(parsed.origins.join('\n'))
+      toast.success('Saved')
+    } catch (err) { setError(err instanceof Error ? err.message : 'That did not save.') }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <form onSubmit={save} className={`${card} space-y-5`}>
+      <div>
+        <h2 className="text-xl font-extrabold">Addresses</h2>
+        <p className="mt-1 text-muted">Where we are allowed to send people and results.</p>
+      </div>
+      <Field label="Return addresses" hint="One per line, up to 5">
+        <textarea className={`${input} min-h-24`} value={o} onChange={(e) => setO(e.target.value)} placeholder="https://www.example.com" />
+      </Field>
+      <Field label="Webhook address" hint="Optional. Where we post each completed test.">
+        <input className={input} value={w} onChange={(e) => setW(e.target.value)} inputMode="url" maxLength={300} placeholder="https://www.example.com/hooks/jobsprep" />
+      </Field>
+      {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
+      <Button type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save addresses'}</Button>
+    </form>
+  )
+}
+
+export default function PartnerIntegration() {
+  const p = useThisPartner()
+  const active = p.status === 'active'
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-4xl sm:text-5xl">Integration</h1>
+        <p className="mt-3 max-w-2xl text-lg text-muted">Everything you need to connect your platform. Recruiters set up tests in a popup on JobsPrep, and candidates come back to your site with a signed result.</p>
+      </header>
+
+      {active ? (
+        <>
+          <PartnerCode slug={p.slug} />
+          <SecretKey />
+        </>
+      ) : (
+        <section className={`${card} bg-chip`}>
+          <h2 className="text-xl font-extrabold">Your key is on its way</h2>
+          <p className="mt-1 max-w-xl text-muted">
+            {p.status === 'pending' ? 'Your partner code and secret key appear here as soon as we approve your application.' : 'Your key is switched off while your account is paused.'}
+          </p>
+        </section>
+      )}
+
+      <Addresses key={`${p.return_origins.join()}|${p.webhook_url}`} origins={p.return_origins} webhook={p.webhook_url} name={p.name} website={p.website} contact={p.contact_name} />
+
+      <section className={card}>
+        <h2 className="text-xl font-extrabold">How it fits together</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+          <li>Your site opens a signed JobsPrep link in a popup when a recruiter turns on a test.</li>
+          <li>The recruiter picks a template or writes questions, then the link goes back to their job post.</li>
+          <li>A candidate passes the test and returns to your site with a signed result. Your server checks it with your secret key.</li>
+        </ol>
+        <p className="mt-4 text-sm text-muted">We will send the technical guide and examples to your inbox.</p>
+      </section>
+    </div>
+  )
+}

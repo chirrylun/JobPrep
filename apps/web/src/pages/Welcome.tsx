@@ -5,6 +5,7 @@ import { ButtonLink } from '../components/Button'
 import { supabase } from '../lib/supabase'
 import { claimOnServer, clearDraft, loadDraft } from '../lib/onboardingApi'
 import { claimGuestIfAny } from '../lib/guest'
+import { takePartnerIntent } from '../lib/partner'
 
 /** The page the sign-in link lands on. It saves their answers, then sends them to their dashboard. */
 export default function Welcome() {
@@ -19,6 +20,11 @@ export default function Welcome() {
     async function finish() {
       if (handled.current) return
       handled.current = true
+      // Partners signed in from /partners. They have their own dashboard and no onboarding to claim.
+      if (takePartnerIntent()) {
+        navigate('/partner', { replace: true })
+        return
+      }
       // Only a finished onboarding is attached. A half-finished one would create an account with missing answers.
       if (draft.done && draft.sessionId && Object.keys(draft.answers).length) {
         const ok = await claimOnServer(draft.sessionId)
