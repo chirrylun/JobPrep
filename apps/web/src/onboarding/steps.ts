@@ -450,7 +450,7 @@ export const STEPS: Step[] = [
     options: () => HIRE_FOR,
     reply: (v) =>
       many(v).includes('other')
-        ? "We have frontend, backend and data analyst tests for now, but tell us what else you need."
+        ? "For other roles you can name the role and write your own questions, and we'll build the test around them."
         : 'Okay, we have tests for those.',
   },
   {

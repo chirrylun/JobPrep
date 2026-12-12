@@ -67,7 +67,8 @@ export default function BuildTest() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const answers = account?.roles.recruiter?.answers ?? {}
-  const suggestedTrack = TRACKS.map((t) => t.value).find((t) => first(answers.hireFor) === t) ?? null
+  const hireFor = ([] as string[]).concat((answers.hireFor as string | string[] | undefined) ?? [])
+  const suggestedTrack = TRACKS.map((t) => t.value).find((t) => hireFor[0] === t) ?? null
   const suggestedLevel = (LEVELS.map((l) => l.value) as string[]).includes(first(answers.hireLevel) ?? '') ? (first(answers.hireLevel) as Level) : null
 
   const [i, setI] = useState(0)
