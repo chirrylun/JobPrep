@@ -11,15 +11,18 @@ import LimitNotice from './LimitNotice'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
-import type { Track } from '../../../../packages/shared/src/index'
 import { Rich } from '../components/Rich'
 
 type Level = 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
 
-const TRACKS: { value: Track; label: string; hint: string; test: string }[] = [
+type TrackChoice = 'frontend' | 'backend' | 'data-analyst' | 'other'
+const OTHER_MIN = 2
+const OTHER_MAX = 60
+const TRACKS: { value: TrackChoice; label: string; hint: string; test: string }[] = [
   { value: 'frontend', label: 'Frontend developer', hint: 'Builds the parts of an app people see and tap', test: 'frontend developer test' },
   { value: 'backend', label: 'Backend developer', hint: 'Builds the servers, data and APIs behind the scenes', test: 'backend developer test' },
   { value: 'data-analyst', label: 'Data analyst', hint: 'Finds answers in data with SQL, spreadsheets and charts', test: 'data analyst test' },
+  { value: 'other', label: 'Another role', hint: 'Designer, QA, product manager, sales... Type the role and write your own questions.', test: 'test' },
 ]
 const LEVELS: { value: Level; label: string; hint: string }[] = [
   { value: 'entry', label: 'Entry', hint: 'Looking for a first job' },
@@ -69,7 +72,8 @@ export default function BuildTest() {
 
   const [i, setI] = useState(0)
   const [start, setStart] = useState<'build' | 'pick' | null>(null)
-  const [track, setTrack] = useState<Track | null>(suggestedTrack)
+  const [track, setTrack] = useState<TrackChoice | null>(suggestedTrack)
+  const [otherRole, setOtherRole] = useState('')
   const [level, setLevel] = useState<Level | null>(suggestedLevel)
   const [source, setSource] = useState<'ours' | 'mine' | 'both' | null>(null)
   const [aiOk, setAiOk] = useState(false)
@@ -90,27 +94,33 @@ export default function BuildTest() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const summary = useBankSummary(track, level)
-  const samples = useSamples(track, level)
-  const available = useBankCount(track, level, topics)
+  const isOther = track === 'other'
+  const roleText = otherRole.replace(/\s+/g, ' ').trim()
+  const roleOk = !isOther || (roleText.length >= OTHER_MIN && roleText.length <= OTHER_MAX && !['frontend', 'backend', 'data-analyst', 'other'].includes(roleText.toLowerCase()))
+  const roleName = isOther ? roleText : labelOf(TRACKS, track)
+  const bankTrack = isOther ? null : track
+  const summary = useBankSummary(bankTrack, level)
+  const samples = useSamples(bankTrack, level)
+  const available = useBankCount(bankTrack, level, topics)
   const have = available.data ?? 20
 
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
 
-  const autoTitle = [labelOf(LEVELS, level), track ? (TRACKS.find((t) => t.value === track)?.test ?? `${track} test`) : 'test'].filter(Boolean).join(' ')
+  const autoTitle = [labelOf(LEVELS, level), isOther ? (roleText ? `${roleText} test` : 'test') : track ? (TRACKS.find((t) => t.value === track)?.test ?? `${track} test`) : 'test'].filter(Boolean).join(' ')
   const shownTitle = titleTouched ? title : autoTitle
   const timeOk = timeText === '' || (Number(timeText) >= MIN_TIME && Number(timeText) <= MAX_TIME)
   const retakeOk = true
-  const useOurs = source !== 'mine'
-  const useMine = source === 'mine' || source === 'both'
+  const src = isOther ? 'mine' : source
+  const useOurs = src !== 'mine'
+  const useMine = src === 'mine' || src === 'both'
   const tooMany = useOurs && count !== null && count > have
 
   async function create() {
-    if (!track || !level || (useOurs && !count) || (useMine && custom.length === 0)) return
+    if (!track || !roleOk || !level || (useOurs && !count) || (useMine && custom.length === 0)) return
     setBusy(true); setError('')
     const slots: BuilderSlot[] = useOurs && count ? [{ count, ...(mix ? { difficulty: mix } : {}), ...(topics.length ? { topics } : {}) }] : []
     try {
-      const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track, level, duration, passMark, slots, custom: useMine ? custom : [], listed })
+      const r = await createRecruiterTest({ title: shownTitle.trim() || autoTitle, track: isOther ? 'other' : track, ...(isOther ? { otherRole: roleText } : {}), level, duration, passMark, slots, custom: useMine ? custom : [], listed })
       if (retakes > 0) await setTestRetakes(r.id, retakes).catch(() => undefined)
       if (useMine && aiOk) await setTestAiTraining(r.id, true).catch(() => undefined)
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
@@ -138,10 +148,20 @@ export default function BuildTest() {
       key: 'track',
       title: 'Who are you hiring?',
       help: suggestedTrack ? 'We picked this from what you told us. Change it if you need to.' : undefined,
-      canContinue: Boolean(track),
+      canContinue: Boolean(track) && roleOk && (!isOther || roleText.length >= OTHER_MIN),
       body: (
         <div className="grid gap-3">
-          {TRACKS.map((t) => <Choice key={t.value} selected={track === t.value} onClick={() => { setTrack(t.value); setTopics([]); setI((n) => n + 1) }} title={t.label} hint={t.hint} />)}
+          {TRACKS.map((t) => <Choice key={t.value} selected={track === t.value} onClick={() => { setTrack(t.value); setTopics([]); if (t.value !== 'other') setI((n) => n + 1) }} title={t.label} hint={t.hint} />)}
+          {isOther && (
+            <div className="rounded-2xl border border-line bg-white p-5">
+              <label htmlFor="other-role" className="font-semibold">What is the role called?</label>
+              <input id="other-role" autoFocus autoComplete="off" maxLength={OTHER_MAX} placeholder="e.g. Product designer" value={otherRole}
+                onChange={(e) => setOtherRole(e.target.value)}
+                className="mt-2 block w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink" />
+              <p className="mt-2 text-sm text-muted">Candidates see this on the test. You'll write the questions yourself in a few steps, so they match exactly what this role needs.</p>
+              {roleText.length >= OTHER_MIN && !roleOk && <p role="alert" className="mt-2 text-sm font-semibold text-accent">Frontend, Backend and Data analyst are in the list above. Pick one of those, or name a different role.</p>}
+            </div>
+          )}
         </div>
       ),
     },
@@ -156,7 +176,7 @@ export default function BuildTest() {
         </div>
       ),
     },
-    {
+    !isOther && {
       key: 'source',
       title: 'Where should the questions come from?',
       help: 'Either way, the questions are real-life situations, not trivia.',
@@ -171,7 +191,7 @@ export default function BuildTest() {
       nextLabel: 'Looks good',
       body: summary.isLoading || samples.isLoading ? <p className="text-muted">Loading examples…</p> : !summary.data?.ready ? (
         <div className="rounded-2xl bg-accent-soft p-5">
-          <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {labelOf(TRACKS, track).toLowerCase()} questions yet.</p>
+          <p className="font-semibold">We don't have {labelOf(LEVELS, level).toLowerCase()} {roleName.toLowerCase()} questions yet.</p>
           <p className="mt-1 text-muted">Try another level, or <button type="button" className="font-semibold text-ink underline" onClick={() => navigate('/app/tests/pick')}>use one of our ready-made tests</button>.</p>
         </div>
       ) : (
@@ -236,8 +256,8 @@ export default function BuildTest() {
     },
     useMine && {
       key: 'write',
-      title: source === 'both' ? 'Now add your own questions' : 'Write your questions',
-      help: 'Same format as ours: a real-life situation, a question and the answers. Add as many as you like, up to 20.',
+      title: src === 'both' ? 'Now add your own questions' : 'Write your questions',
+      help: isOther ? `You know this role best. Write each question as a real-life situation, a question and the answers. Add as many as you like, up to 20.` : 'Same format as ours: a real-life situation, a question and the answers. Add as many as you like, up to 20.',
       canContinue: custom.length > 0 && !editingOwn,
       body: <CustomQuestions value={custom} onChange={setCustom} onEditing={setEditingOwn} />,
     },
@@ -341,7 +361,7 @@ export default function BuildTest() {
 
   const at = (k: string) => { const n = steps.findIndex((x) => x.key === k); return n !== -1 && i >= n }
   const total = (useOurs ? count ?? 0 : 0) + (useMine ? custom.length : 0)
-  const qStep = source === 'mine' ? 'write' : 'questions'
+  const qStep = src === 'mine' ? 'write' : 'questions'
   const qText = [useOurs && count ? `${count} from our bank` : '', useMine && custom.length ? `${custom.length} written by you` : ''].filter(Boolean).join(' + ')
 
   return (
@@ -356,12 +376,12 @@ export default function BuildTest() {
         <div className="rounded-3xl border border-line bg-white p-6">
           <p className={`text-xl font-extrabold leading-tight tracking-tight ${i >= 1 ? '' : 'text-muted/60'}`}>{i >= 1 ? shownTitle : 'Your test'}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {track && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-paper">{labelOf(TRACKS, track)}</span>}
+            {track && roleName && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-paper">{roleName}</span>}
             {level && <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{labelOf(LEVELS, level)}</span>}
           </div>
           <dl className="mt-5 space-y-2.5 text-sm">
             {[
-              ['Questions', at(qStep) && total > 0 ? `${total} question${total === 1 ? '' : 's'}${qText && source === 'both' ? ` (${qText})` : ''}` : '—'],
+              ['Questions', at(qStep) && total > 0 ? `${total} question${total === 1 ? '' : 's'}${qText && src === 'both' ? ` (${qText})` : ''}` : '—'],
               ...(useOurs ? [
                 ['Topics', at('questions') ? (topics.length ? topics.join(', ') : 'A bit of everything') : '—'],
                 ['Difficulty', at('mix') ? labelOf(MIX, mix) : '—'],

@@ -62,6 +62,8 @@ const MESSAGES: Record<string, string> = {
   'last question': 'A test needs at least one question.',
   'no other questions': 'We have no other questions at this level to use.',
   'bad title': 'Give the test a title.',
+  'bad role title': 'Type the role in a few words, for example "Product designer". Frontend, Backend and Data analyst are in the list above.',
+  'own questions only': 'For another role, write your own questions. Add at least one.',
 }
 export class TestError extends Error {}
 
@@ -136,10 +138,10 @@ export const useBankCount = (track: string | null, level: string | null, topics:
     enabled: Boolean(track && level),
   })
 
-export const createRecruiterTest = (t: { title: string; track: string; level: string; duration: number | null; passMark: number; slots: BuilderSlot[]; custom: CustomQuestion[]; listed: boolean }) =>
+export const createRecruiterTest = (t: { title: string; track: string; level: string; duration: number | null; passMark: number; slots: BuilderSlot[]; custom: CustomQuestion[]; listed: boolean; otherRole?: string }) =>
   rpc<{ id: string; slug: string }>('create_recruiter_test', {
     p_title: t.title, p_track: t.track, p_level: t.level, p_duration: t.duration, p_pass_mark: t.passMark, p_slots: t.slots,
-    p_custom: t.custom, p_listed: t.listed,
+    p_custom: t.custom, p_listed: t.listed, ...(t.otherRole ? { p_other_role: t.otherRole } : {}),
   })
 
 /** Finished attempts only, newest first. */
