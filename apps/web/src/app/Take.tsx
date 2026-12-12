@@ -10,6 +10,7 @@ import PublicTestCard from '../components/PublicTestCard'
 import { prepareGuestClaim, useSessionKind } from '../lib/guest'
 import ShareCard from './ShareCard'
 import { useAttemptChallenge } from '../lib/share'
+import { rememberedJob } from '../lib/jobs'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
@@ -199,6 +200,7 @@ function ResultLoader({ id }: { id: string }) {
 export function ResultView({ result, attemptId }: { result: Result; attemptId?: string }) {
   const real = result.mode === 'real'
   const guest = useSessionKind() === 'guest'
+  const jobSlug = rememberedJob()
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <Kicker>{result.title}</Kicker>
@@ -211,6 +213,12 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
       {real && (
         <Card className="mt-6">
           <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
+        </Card>
+      )}
+      {real && jobSlug && (
+        <Card className="mt-4 border-ink">
+          <p className="font-semibold">{result.passed ? 'You passed. You can apply for the job now.' : 'This test was part of a job application.'}</p>
+          <Link to={`/j/${jobSlug}`} className="mt-3 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">{result.passed ? 'Continue to apply' : 'Back to the job'}</Link>
         </Card>
       )}
       {attemptId && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}

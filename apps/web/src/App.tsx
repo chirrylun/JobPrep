@@ -5,6 +5,10 @@ import Home from './pages/Home'
 import Start from './pages/Start'
 import ForRecruiters from './pages/ForRecruiters'
 import ForJobSeekers from './pages/ForJobSeekers'
+import JobBoard from './pages/JobBoard'
+import JobPage from './pages/JobPage'
+import PostJob from './app/PostJob'
+import { JobDetailPage, JobsPage } from './app/Jobs'
 import ForPartners from './pages/ForPartners'
 import PartnerConnect from './pages/PartnerConnect'
 import PartnerLayout from './partner/PartnerLayout'
@@ -55,6 +59,8 @@ export default function App() {
       <Route path="/start" element={<Start />} />
       <Route path="/for-recruiters" element={<ForRecruiters />} />
       <Route path="/for-job-seekers" element={<ForJobSeekers />} />
+      <Route path="/jobs" element={<JobBoard />} />
+      <Route path="/j/:slug" element={<JobPage />} />
       <Route path="/partners" element={<ForPartners />} />
       <Route path="/connect/:slug" element={<PartnerConnect />} />
       <Route path="/partner" element={<PartnerLayout />}>
@@ -77,6 +83,9 @@ export default function App() {
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<AppHome />} />
         <Route path="practise" element={<PractisePage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="jobs/new" element={<PostJob />} />
+        <Route path="jobs/:id" element={<JobDetailPage />} />
         <Route path="tests" element={<MyTestsPage />} />
         <Route path="tests/new" element={<BuildTest />} />
         <Route path="tests/pick" element={<NewTestPage />} />

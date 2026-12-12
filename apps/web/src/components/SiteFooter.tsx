@@ -19,6 +19,7 @@ const GROUPS: { title: string; links: { label: string; to: string; hash?: boolea
       { label: 'Hire talent', to: '/start?path=hire' },
       { label: 'For recruiters', to: '/for-recruiters' },
       { label: 'For job seekers', to: '/for-job-seekers' },
+      { label: 'Browse jobs', to: '/jobs' },
       { label: 'Get ready', to: '/start?path=prepare' },
       { label: 'Get seen', to: '/start?path=seen' },
     ],
