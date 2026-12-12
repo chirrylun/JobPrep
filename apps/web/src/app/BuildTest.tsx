@@ -67,13 +67,11 @@ export default function BuildTest() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const answers = account?.roles.recruiter?.answers ?? {}
-  const hireFor = ([] as string[]).concat((answers.hireFor as string | string[] | undefined) ?? [])
-  const suggestedTrack = TRACKS.map((t) => t.value).find((t) => hireFor[0] === t) ?? null
   const suggestedLevel = (LEVELS.map((l) => l.value) as string[]).includes(first(answers.hireLevel) ?? '') ? (first(answers.hireLevel) as Level) : null
 
   const [i, setI] = useState(0)
   const [start, setStart] = useState<'build' | 'pick' | null>(null)
-  const [track, setTrack] = useState<TrackChoice | null>(suggestedTrack)
+  const [track, setTrack] = useState<TrackChoice | null>(null)
   const [otherRole, setOtherRole] = useState('')
   const [level, setLevel] = useState<Level | null>(suggestedLevel)
   const [source, setSource] = useState<'ours' | 'mine' | 'both' | null>(null)
@@ -148,7 +146,6 @@ export default function BuildTest() {
     {
       key: 'track',
       title: 'Who are you hiring?',
-      help: suggestedTrack ? 'We picked this from what you told us. Change it if you need to.' : undefined,
       canContinue: Boolean(track) && roleOk && (!isOther || roleText.length >= OTHER_MIN),
       body: (
         <div className="grid gap-3">
