@@ -12,6 +12,7 @@ import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
 import type { Track } from '../../../../packages/shared/src/index'
+import { Rich } from '../components/Rich'
 
 type Level = 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
 
@@ -182,11 +183,11 @@ export default function BuildTest() {
                 <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted"><Stars level={q.difficulty} size={12} /></span>
                 {q.topics.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{t}</span>)}
               </div>
-              {q.scenario && <p className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-relaxed text-muted">{q.scenario}</p>}
-              <p className="mt-3 font-semibold leading-snug">{q.prompt}</p>
+              {q.scenario && <p className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-relaxed text-muted"><Rich text={q.scenario} /></p>}
+              <p className="mt-3 font-semibold leading-snug"><Rich text={q.prompt} /></p>
               <ul className="mt-3 space-y-1.5">
                 {q.options.map((o) => (
-                  <li key={o.id} className="flex items-start gap-2.5 text-sm"><span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-muted/50" />{o.text}</li>
+                  <li key={o.id} className="flex items-start gap-2.5 text-sm"><span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-muted/50" /><Rich className="min-w-0" text={o.text} /></li>
                 ))}
               </ul>
             </article>

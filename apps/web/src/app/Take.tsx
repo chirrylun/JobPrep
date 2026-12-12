@@ -12,6 +12,7 @@ import ShareCard from './ShareCard'
 import { useAttemptChallenge } from '../lib/share'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
+import { Rich } from '../components/Rich'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -19,8 +20,8 @@ function Question({ item, answer, onChange, disabled }: { item: TakeItem; answer
   const selected = answer.selected ?? []
   return (
     <div>
-      {item.scenario && <p className="mb-3 rounded-2xl bg-chip px-4 py-3 text-muted">{item.scenario}</p>}
-      <h2 className="text-2xl font-extrabold leading-snug">{item.prompt}</h2>
+      {item.scenario && <p className="mb-3 rounded-2xl bg-chip px-4 py-3 text-muted"><Rich text={item.scenario} /></p>}
+      <h2 className="text-2xl font-extrabold leading-snug"><Rich text={item.prompt} /></h2>
       {item.kind === 'mcq' ? (
         <fieldset className="mt-5 space-y-2.5" disabled={disabled}>
           <legend className="sr-only">{item.multi ? 'Choose all that apply' : 'Choose one'}</legend>
@@ -31,7 +32,7 @@ function Question({ item, answer, onChange, disabled }: { item: TakeItem; answer
               <label key={o.id} className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3.5 transition ${on ? 'border-ink bg-chip' : 'border-line bg-white hover:bg-chip'}`}>
                 <input type={item.multi ? 'checkbox' : 'radio'} name={`q${item.position}`} className="mt-1" checked={on}
                   onChange={() => onChange({ selected: item.multi ? (on ? selected.filter((x) => x !== o.id) : [...selected, o.id]) : [o.id] })} />
-                <span className="leading-snug">{o.text}</span>
+                <span className="min-w-0 leading-snug"><Rich text={o.text} /></span>
               </label>
             )
           })}
@@ -223,13 +224,13 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
             return (
               <li key={q.position} className="rounded-3xl border border-line bg-white p-5">
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-muted"><span>Question {n + 1}{q.kind === 'mcq' ? (ok ? ' · Correct' : ' · Not quite') : ''}</span>{q.difficulty ? <Stars level={q.difficulty} size={12} className="font-semibold" /> : null}</p>
-                <p className="mt-1 font-semibold leading-snug">{q.prompt}</p>
+                <p className="mt-1 font-semibold leading-snug"><Rich text={q.prompt} /></p>
                 {q.options && (
                   <ul className="mt-3 space-y-2 text-sm">
                     {q.options.map((o) => (
                       <li key={o.id} className={`rounded-xl border px-3 py-2 ${o.correct ? 'border-leaf bg-leaf-soft' : (q.selected ?? []).includes(o.id) ? 'border-accent bg-accent-soft' : 'border-line'}`}>
-                        <span className="font-semibold">{o.text}</span>{(q.selected ?? []).includes(o.id) && ' (your answer)'}
-                        {o.why && <span className="block text-muted">{o.why}</span>}
+                        <span className="font-semibold"><Rich text={o.text} /></span>{(q.selected ?? []).includes(o.id) && ' (your answer)'}
+                        {o.why && <span className="block text-muted"><Rich text={o.why} /></span>}
                       </li>
                     ))}
                   </ul>
@@ -241,7 +242,7 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
                     {q.model_answer && <p><strong>Example answer:</strong> {q.model_answer}</p>}
                   </div>
                 )}
-                {q.explanation && <p className="mt-3 rounded-xl bg-chip px-3 py-2 text-sm"><strong>Why:</strong> {q.explanation}</p>}
+                {q.explanation && <p className="mt-3 rounded-xl bg-chip px-3 py-2 text-sm"><strong>Why:</strong> <Rich text={q.explanation} /></p>}
               </li>
             )
           })}

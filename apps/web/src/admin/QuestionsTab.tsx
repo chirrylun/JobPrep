@@ -14,6 +14,7 @@ import type { Draft } from './draft'
 import { Pill } from './ui'
 import Stars from '../components/Stars'
 import { KIND_LABEL, LEVELS, TRACKS, input } from './consts'
+import { plain } from '../lib/plainText'
 
 export default function QuestionsTab() {
   const toast = useToast()
@@ -202,7 +203,7 @@ export default function QuestionsTab() {
                 <Pill><Stars level={r.difficulty} size={12} /></Pill>
                 <Pill tone={r.status === 'published' ? 'good' : r.status === 'draft' ? 'warn' : 'plain'}>{r.status}</Pill>
               </div>
-              <p className="mt-3 line-clamp-2 font-semibold leading-snug">{r.prompt}</p>
+              <p className="mt-3 line-clamp-2 font-semibold leading-snug">{plain(r.prompt)}</p>
               {r.topics.length > 0 && <p className="mt-1 text-sm text-muted">{r.topics.join(' · ')}</p>}
             </button>
           </li>

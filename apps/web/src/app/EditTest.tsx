@@ -8,6 +8,7 @@ import { Card, Kicker } from './Card'
 import CustomQuestions from './CustomQuestions'
 import { LAUNCHED_KEY, TestError, addTestItem, editKey, removeTestItem, replaceTestItem, updateTestSettings, useEditableTest } from '../lib/tests'
 import type { CustomQuestion, EditItem, EditableTest } from '../lib/tests'
+import { Rich } from '../components/Rich'
 
 const input = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
 const TIMES = [0, 15, 20, 30, 45, 60, 90]
@@ -93,10 +94,10 @@ function Questions({ test }: { test: EditableTest }) {
               {it.difficulty ? <Stars level={it.difficulty} size={12} /> : null}
               {it.topics.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-chip px-2 py-0.5 normal-case">{t}</span>)}
             </div>
-            <p className="mt-2 font-semibold leading-snug">{it.prompt}</p>
+            <p className="mt-2 font-semibold leading-snug"><Rich text={it.prompt} /></p>
             {open === it.id && (
               <ul className="mt-3 space-y-1.5 text-sm">
-                {it.options.map((o) => <li key={o.id} className={o.correct ? 'font-semibold' : 'text-muted'}>{o.correct ? '✓ ' : '• '}{o.text}</li>)}
+                {it.options.map((o) => <li key={o.id} className={o.correct ? 'font-semibold' : 'text-muted'}>{o.correct ? '✓ ' : '• '}<Rich text={o.text} /></li>)}
               </ul>
             )}
             <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">

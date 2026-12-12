@@ -9,6 +9,7 @@ import type { TestRow } from '../lib/admin'
 import { Pill } from './ui'
 import Stars from '../components/Stars'
 import { KIND_LABEL } from './consts'
+import { Rich } from '../components/Rich'
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
 const times = (n: number) => `${n} ${n === 1 ? 'take' : 'takes'}`
@@ -48,7 +49,7 @@ function Detail({ test, onBack, counts }: { test: TestRow; onBack: () => void; c
                 <div className="flex flex-wrap items-center gap-2">
                   <Pill>#{it.position}</Pill><Pill>{KIND_LABEL[it.snapshot.kind]}</Pill><Pill><Stars level={it.snapshot.difficulty} size={12} /></Pill><Pill>{it.points} pt</Pill>
                 </div>
-                <p className="mt-2 font-semibold leading-snug">{it.snapshot.prompt}</p>
+                <p className="mt-2 font-semibold leading-snug"><Rich text={it.snapshot.prompt} /></p>
               </div>
             </li>
           )

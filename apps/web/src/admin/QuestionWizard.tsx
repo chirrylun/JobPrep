@@ -9,6 +9,7 @@ import type { Draft } from './draft'
 import Wizard from './Wizard'
 import Stars from '../components/Stars'
 import type { WizardStep } from './Wizard'
+import { Rich } from '../components/Rich'
 
 const LEVEL_HINT: Record<Level, string> = {
   entry: 'Just starting out', junior: 'Up to about 2 years', mid: 'About 2 to 5 years', senior: '5 years or more', lead: 'Leads other people',
@@ -34,19 +35,19 @@ function Preview({ d }: { d: Draft }) {
         <Pill>{trackName(d.track)}</Pill><Pill>{d.level}</Pill><Pill><Stars level={d.difficulty} size={12} /></Pill>
         {topicList(d.topics).map((t) => <Pill key={t}>{t}</Pill>)}
       </div>
-      {d.scenario.trim() && <p className="mt-4 rounded-2xl bg-chip p-3 text-sm text-muted">{d.scenario}</p>}
-      <p className={`mt-4 font-semibold leading-snug ${d.prompt.trim() ? '' : 'text-muted'}`}>{d.prompt.trim() || 'Your question will show here'}</p>
+      {d.scenario.trim() && <p className="mt-4 rounded-2xl bg-chip p-3 text-sm text-muted"><Rich text={d.scenario} /></p>}
+      <p className={`mt-4 font-semibold leading-snug ${d.prompt.trim() ? '' : 'text-muted'}`}>{d.prompt.trim() ? <Rich text={d.prompt} /> : 'Your question will show here'}</p>
       <ul className="mt-3 space-y-2">
         {(opts.length ? opts : [{ id: 'a', text: '', correct: false, why: '' }, { id: 'b', text: '', correct: false, why: '' }]).map((o, i) => (
           <li key={o.id} className={`flex gap-3 rounded-2xl border px-3 py-2 text-sm ${o.correct ? 'border-leaf bg-leaf-soft' : 'border-line'}`}>
             <span className="font-bold text-muted">{String.fromCharCode(65 + i)}</span>
-            <span className={o.text ? '' : 'text-muted'}>{o.text || 'Answer option'}</span>
+            <span className={`min-w-0 ${o.text ? '' : 'text-muted'}`}>{o.text ? <Rich text={o.text} /> : 'Answer option'}</span>
             {o.correct && <span className="ml-auto text-xs font-bold text-leaf">Correct</span>}
           </li>
         ))}
       </ul>
       {d.explanation.trim() && (
-        <p className="mt-4 border-t border-line pt-3 text-sm text-muted"><span className="font-semibold text-ink">After answering: </span>{d.explanation}</p>
+        <p className="mt-4 border-t border-line pt-3 text-sm text-muted"><span className="font-semibold text-ink">After answering: </span><Rich text={d.explanation} /></p>
       )}
     </div>
   )
