@@ -8,8 +8,10 @@ import App from './App.tsx'
 import { ToastProvider } from './components/Toast'
 
 import { rememberPartnerRef } from './lib/partnerRef'
+import { rememberReferral } from './lib/referral'
 
 rememberPartnerRef()
+rememberReferral()
 const queryClient = new QueryClient()
 
 createRoot(document.getElementById('root')!).render(

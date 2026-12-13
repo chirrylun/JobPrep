@@ -5,7 +5,7 @@ import { API_BASE } from './apiBase'
 
 export type BillingRow = {
   role: BillingRole
-  source: 'trial' | 'card' | 'prepaid'
+  source: 'trial' | 'card' | 'prepaid' | 'referral'
   status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired'
   billing_interval: Interval | null
   currency: Currency | null

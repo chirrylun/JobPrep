@@ -227,6 +227,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
     let items: Json
     let plan: string
     let amount: string
+    let discount = ''
     if (body.data.method === 'card') {
       const interval: Interval = body.data.interval
       const part = interval === 'month' ? 'MONTH' : 'YEAR'
@@ -243,7 +244,14 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       const months: PrepaidMonths = body.data.months
       const currency: Currency = body.data.method === 'prepaid' ? body.data.currency : 'NGN'
       amount = prepaidPrice(role, currency, months).toFixed(2)
-      const product = productId(role, `${currency}_${months}`, tier)
+      // A recruiter who joined with a referral code pays half for their first month of Pro. It is priced here,
+      // so it is a fixed amount and not a Bachs product (a product cannot be discounted from our side).
+      let discounted = false
+      if (role === 'recruiter' && months === 1) {
+        const { data: off } = await supabase.rpc('referral_discount', { p_user: user.id })
+        if (Number(off) === 50) { amount = (Number(amount) / 2).toFixed(2); discount = 'referral'; discounted = true }
+      }
+      const product = discounted ? undefined : productId(role, `${currency}_${months}`, tier)
       items = product
         ? { product_cart: [{ product_id: product, quantity: 1 }], billing_currency: currency }
         : { pricing: { currency, amount, price_type: 'fixed' } }
@@ -266,7 +274,7 @@ export function registerBillingRoutes(app: FastifyInstance, supabase: SupabaseCl
       cancel_url: `${app_url}/app/billing?checkout=cancelled`,
       reference: `jp-${role}-${randomUUID()}`,
       // Comes back on the webhook, and is copied onto a subscription, so we know whose payment it is and what it cost.
-      metadata: { user_id: user.id, role, plan, amount, ...(tier ? { tier } : {}) },
+      metadata: { user_id: user.id, role, plan, amount, ...(tier ? { tier } : {}), ...(discount ? { discount } : {}) },
     })
 
     const url = made.status === 201 || made.status === 200 ? (made.data?.checkout_url as string | undefined) : undefined
