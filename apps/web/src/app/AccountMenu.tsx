@@ -131,6 +131,7 @@ export default function AccountMenu({ account }: { account: Account }) {
           )}
 
           <div className="border-t border-line py-2">
+            <Link role="menuitem" to="/app/refer" onClick={() => setOpen(false)} className={item}>Refer &amp; earn</Link>
             <Link role="menuitem" to="/app/billing" onClick={() => setOpen(false)} className={item}>Plans &amp; billing</Link>
           </div>
 

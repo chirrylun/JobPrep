@@ -337,7 +337,7 @@ function Summary({ draft, onBack, signedIn }: { draft: Draft; onBack: () => void
         <div className="mt-10 rounded-3xl border border-line bg-white p-6">
           <h2 className="text-2xl leading-tight">Make an account to save this</h2>
           <p className="mb-6 mt-2 text-muted">It keeps your answers and gets you started right away.</p>
-          <AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} />
+          <AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} referral />
         </div>
       )}
 

@@ -44,6 +44,22 @@ export async function claimReferral(): Promise<ClaimResult | null> {
   return data as ClaimResult
 }
 
+export const CLAIM_MESSAGE: Record<ClaimResult, string> = {
+  ok: 'Code added. Finish your first test and you both get a free week.',
+  invalid: 'That code does not match anyone. Check it and try again.',
+  self: 'That is your own code. Share it with a friend instead.',
+  already: 'You already used a referral code.',
+  late: 'Codes can only be added in your first 7 days, before you pay for a plan.',
+  error: 'Something went wrong. Try again in a moment.',
+}
+
+/** A code typed in by hand, after sign-up. */
+export async function claimReferralCode(code: string): Promise<ClaimResult> {
+  if (!supabase) return 'error'
+  const { data, error } = await supabase.rpc('claim_referral', { p_code: code })
+  return error ? 'error' : (data as ClaimResult)
+}
+
 export type MyReferral = {
   code: string
   invited: number

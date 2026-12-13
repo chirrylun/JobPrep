@@ -28,6 +28,7 @@ import Candidates from './app/Candidates'
 import Discover from './app/Discover'
 import SharesPage from './admin/SharesPage'
 import AdminJobsPage from './admin/JobsPage'
+import ReferPage from './app/ReferPage'
 import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
@@ -100,6 +101,7 @@ export default function App() {
         <Route path="profile" element={<ProfilePage />} />
         <Route path="inbox" element={<InboxPage />} />
         <Route path="billing" element={<BillingPage />} />
+        <Route path="refer" element={<ReferPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
 

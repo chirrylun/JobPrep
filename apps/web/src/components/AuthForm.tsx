@@ -1,12 +1,44 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from './Button'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { sendEmailLink, signInWithProvider } from '../lib/auth'
+import { cleanCode, referralExists, storeReferral, storedReferral } from '../lib/referral'
 
-type Props = { emailLabel?: string; onBeforeLeave?: () => void | Promise<void> }
+type Props = { emailLabel?: string; onBeforeLeave?: () => void | Promise<void>; referral?: boolean }
 
-export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBeforeLeave }: Props) {
+/** "Have a referral code?" for people signing up. The code is kept until they are signed in, then attached to the account. */
+function ReferralField() {
+  const [code, setCode] = useState(storedReferral)
+  const [open, setOpen] = useState(() => storedReferral() !== '')
+  const [checked, setChecked] = useState<{ code: string; ok: boolean } | null>(null)
+  useEffect(() => {
+    if (code.length !== 8) return
+    let stop = false
+    void referralExists(code).then((v) => { if (!stop) setChecked({ code, ok: v }) })
+    return () => { stop = true }
+  }, [code])
+  // An answer only counts for the code it was asked about.
+  const ok = checked && checked.code === code ? checked.ok : null
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold underline">Have a referral code?</button>
+  }
+  return (
+    <div>
+      <label htmlFor="referral" className="block text-sm font-semibold">Referral code <span className="font-normal text-muted">(optional)</span></label>
+      <input
+        id="referral" value={code} maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        onChange={(e) => { const c = cleanCode(e.target.value); setCode(c); storeReferral(c) }}
+        placeholder="8 letters and numbers"
+        className="mt-2 w-full rounded-2xl border border-line bg-white px-4 py-3 font-mono text-base uppercase tracking-widest outline-none focus:border-ink"
+      />
+      {ok === true && <p role="status" className="mt-1.5 text-sm font-semibold text-leaf">Code accepted. You and your friend both gain when you start.</p>}
+      {ok === false && <p role="status" className="mt-1.5 text-sm font-semibold text-accent">We do not recognise that code.</p>}
+    </div>
+  )
+}
+
+export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBeforeLeave, referral = false }: Props) {
   const [email, setEmail] = useState('')
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle')
   const [error, setError] = useState('')
@@ -66,6 +98,7 @@ export default function AuthForm({ emailLabel = 'Email me a sign-in link', onBef
         </svg>
         Continue with GitHub
       </Button>
+      {referral && <ReferralField />}
       <div className="flex items-center gap-3 text-sm text-muted">
         <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
       </div>

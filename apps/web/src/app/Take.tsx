@@ -299,7 +299,7 @@ function GuestCta() {
             <li key={t} className="flex gap-3 leading-snug"><span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" />{t}</li>
           ))}
         </ul>
-        <div className="mt-7 max-w-sm"><AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} /></div>
+        <div className="mt-7 max-w-sm"><AuthForm emailLabel="Email me a sign-up link" onBeforeLeave={prepareGuestClaim} referral /></div>
         <p className="mt-5 text-sm text-muted">Hiring too? You can send your own tests from the same account.</p>
       </section>
       {(more.data?.length ?? 0) > 0 && (

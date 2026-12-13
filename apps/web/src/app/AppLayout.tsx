@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { claimPartnerRef } from '../lib/partnerRef'
+import { REFERRAL_KEY, claimReferral } from '../lib/referral'
+import { useQueryClient } from '@tanstack/react-query'
 import { takeReturn } from '../lib/partnerLaunch'
 import { setJobFlow } from '../lib/jobs'
 import Logo from '../components/Logo'
@@ -14,7 +16,10 @@ import type { Account } from '../lib/account'
 function Shell({ account }: { account: Account }) {
   const items = navFor(account)
   const navigate = useNavigate()
+  const qc = useQueryClient()
   useEffect(() => { if (account.active === 'recruiter') void claimPartnerRef() }, [account.active])
+  // A referral code from a friend's link or the sign-up form is attached once, right after sign-in.
+  useEffect(() => { void claimReferral().then((r) => { if (r) void qc.invalidateQueries({ queryKey: REFERRAL_KEY }) }) }, [qc])
   // A recruiter who signed in from a partner's setup window goes straight back to it.
   useEffect(() => { const back = takeReturn(); if (back) navigate(back, { replace: true }) }, [navigate])
   const { pathname } = useLocation()

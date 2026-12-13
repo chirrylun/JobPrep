@@ -5,6 +5,8 @@ import { BUSINESS_PLAN, CURRENCIES, PLANS, TRIAL_DAYS, formatPrice, prepaidPrice
 import type { BillingRole, Currency } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
+import { Link } from 'react-router-dom'
+import { useMyReferral } from '../lib/referral'
 import { BILLING_KEY, confirmPayment, startCheckout, startFreeTrial, useBilling, useBillingConfig } from '../lib/billing'
 import type { BillingRow } from '../lib/billing'
 
@@ -22,6 +24,7 @@ function Check({ dark = false }: { dark?: boolean }) {
 function standing(row: BillingRow | undefined, name: string): string {
   if (!row) return 'You are on the free plan.'
   if (!row.entitled) return `Your ${name} plan has ended. You are on the free plan.`
+  if (row.source === 'referral') return `Free ${name} from your referrals until ${date(row.current_period_end)}.`
   if (row.status === 'trialing') return `Free trial: ${daysLeft(row.trial_ends_at)} days left, until ${date(row.trial_ends_at)}.`
   if (row.status === 'past_due') return 'We could not take your last payment. We will try again.'
   if (row.status === 'canceled') return `Cancelled. You keep ${name} until ${date(row.current_period_end)}.`
@@ -55,12 +58,16 @@ export default function BillingPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
 
-  const row = billing.data?.find((r) => r.role === role)
+  // Referral time can show as its own line. It is the one to show, and it never counts as a used trial.
+  const mine = billing.data?.filter((r) => r.role === role) ?? []
+  const row = mine.find((r) => r.source === 'referral') ?? mine[0]
+  const referral = useMyReferral().data
+  const halfOff = isRecruiter && referral?.discount_percent === 50
   const live = Boolean(row?.entitled)
   // Business is not on sale yet, but an account given it by hand (or bought earlier) should still see it as theirs.
   const onBusiness = live && isRecruiter && row?.tier === 'business'
   const onTrial = live && row?.status === 'trialing'
-  const trialAvailable = role === 'seeker' && !row
+  const trialAvailable = role === 'seeker' && !mine.some((r) => r.source !== 'referral')
   const cardPlan = row?.source === 'card' && live
 
   const [currency, setCurrency] = useState<Currency>(() => {
@@ -124,9 +131,10 @@ export default function BillingPage() {
     try { localStorage.setItem('jp-currency', c) } catch { /* private window */ }
   }
 
-  const price = formatPrice(currency, prepaidPrice(role, currency, 1))
+  const fullPrice = formatPrice(currency, prepaidPrice(role, currency, 1))
+  const price = halfOff ? formatPrice(currency, prepaidPrice(role, currency, 1) / 2) : fullPrice
   const businessPrice = formatPrice(currency, currency === 'NGN' ? BUSINESS_PLAN.ngn[1] : currency === 'USD' ? BUSINESS_PLAN.usdOnce[1] : BUSINESS_PLAN.gbpOnce[1])
-  const payLabel = config.isPending ? 'Checking payments…' : config.isError ? 'Payments are unavailable. Refresh in a minute.' : !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : `Pay ${price} for 1 month`
+  const payLabel = config.isPending ? 'Checking payments…' : config.isError ? 'Payments are unavailable. Refresh in a minute.' : !enabled ? 'Payments open soon' : live && !onTrial ? `Add a month · ${price}` : halfOff ? `Pay ${price} for your first month` : `Pay ${price} for 1 month`
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -178,9 +186,10 @@ export default function BillingPage() {
           </div>
           <p className="mt-5 flex items-baseline gap-1.5">
             <span className="text-5xl font-extrabold tracking-tight">{price}</span>
+            {halfOff && <span className="text-xl text-paper/60 line-through" aria-label={`Usually ${fullPrice}`}>{fullPrice}</span>}
             <span className="text-paper/70">/ month</span>
           </p>
-          <p className="mt-1 text-sm text-paper/70">Pay each month. Nothing renews by itself.</p>
+          <p className="mt-1 text-sm text-paper/70">{halfOff ? '50% off your first month with your referral code. After that it is the usual price.' : 'Pay each month. Nothing renews by itself.'}</p>
           <div className="my-6 h-px bg-paper/15" />
           <p className="mb-3 text-sm font-semibold text-paper/70">Everything in Free, plus:</p>
           <ul className="flex-1 space-y-3.5">
@@ -232,7 +241,11 @@ export default function BillingPage() {
         )}
       </div>
 
-      <p className="mt-8 text-sm text-muted">
+      <p className="mt-8 rounded-2xl bg-chip px-5 py-4 text-sm">
+        <strong>Know someone who could use JobsPrep?</strong> Invite them and earn free time. <Link to="/app/refer" className="font-semibold underline">Refer &amp; earn</Link>
+      </p>
+
+      <p className="mt-4 text-sm text-muted">
         Prices are shown in {CURRENCY_NAME[currency].toLowerCase()}. Need a receipt, a refund or help with a payment? Email support and we will sort it out.
       </p>
     </div>
