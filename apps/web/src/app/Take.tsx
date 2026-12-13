@@ -10,7 +10,7 @@ import PublicTestCard from '../components/PublicTestCard'
 import { prepareGuestClaim, useSessionKind } from '../lib/guest'
 import ShareCard from './ShareCard'
 import { useAttemptChallenge } from '../lib/share'
-import { rememberedJob } from '../lib/jobs'
+import { rememberedJob, usePublicJob } from '../lib/jobs'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
@@ -200,7 +200,10 @@ function ResultLoader({ id }: { id: string }) {
 export function ResultView({ result, attemptId }: { result: Result; attemptId?: string }) {
   const real = result.mode === 'real'
   const guest = useSessionKind() === 'guest'
-  const jobSlug = rememberedJob()
+  // Only offered when this result is the test that job asks for, not any test taken later in the same visit.
+  const remembered = rememberedJob()
+  const rememberedDetail = usePublicJob(remembered ?? '').data
+  const jobSlug = remembered && rememberedDetail?.test?.title === result.title ? remembered : null
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <Kicker>{result.title}</Kicker>

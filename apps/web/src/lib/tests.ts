@@ -42,6 +42,7 @@ export type CustomQuestion = { scenario: string; prompt: string; options: { text
 
 /** Plain words for the errors our functions raise. */
 const MESSAGES: Record<string, string> = {
+  'in use by a job': 'A job you posted uses this test. Delete that job first.',
   'already taken': 'You have used all your attempts on this test.',
   'confirm retake': 'Please confirm that you want to retake this test.',
   'bad time': 'The time limit must be between 5 and 240 minutes.',

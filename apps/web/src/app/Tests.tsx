@@ -425,7 +425,7 @@ function RecruiterTests() {
     const warn = t.taken > 0 ? ` ${t.taken} candidate${t.taken === 1 ? '' : 's'} already took it and their results here will be lost.` : ''
     if (!window.confirm(`Delete "${t.title}"? The link will stop working.${warn}`)) return
     setDelError('')
-    try { await deleteRecruiterTest(t.id); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }) } catch { setDelError('Could not delete that test. Try again.') }
+    try { await deleteRecruiterTest(t.id); await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY }) } catch (e) { setDelError(e instanceof TestError ? e.message : 'Could not delete that test. Try again.') }
   }
   async function copy(slug: string) { await navigator.clipboard?.writeText(linkFor(slug)).catch(() => undefined); setCopied(slug); setTimeout(() => setCopied(''), 1800) }
   return (

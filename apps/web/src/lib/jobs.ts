@@ -58,6 +58,7 @@ const MESSAGES: Record<string, string> = {
   'bad email': 'Please enter a valid email address.',
   'too long': 'One of your answers is too long.',
   'already applied': 'You have already applied for this job.',
+  'test missing': 'The test for this job is no longer available. Please contact the recruiter.',
   'test first': 'You need to pass the test before you can apply.',
 }
 export class JobError extends Error {}
@@ -74,7 +75,7 @@ export const useMyJobs = () => useQuery({ queryKey: MY_JOBS_KEY, queryFn: () => 
 export const useApplicants = (id: string) => useQuery({ queryKey: ['jobs', 'applicants', id], queryFn: () => rpc<Applicants>('job_applicants', { p_job: id }), refetchOnMount: 'always' })
 export const usePublicJobs = (q: string) => useQuery({ queryKey: ['jobs', 'public', q], queryFn: () => rpc<JobCard[]>('public_jobs', { p_q: q || null }), staleTime: 30_000 })
 export const usePublicJob = (slug: string) =>
-  useQuery({ queryKey: ['jobs', 'job', slug], queryFn: () => rpc<JobDetail | null>('public_job', { p_slug: slug }), refetchOnMount: 'always', refetchOnWindowFocus: true })
+  useQuery({ queryKey: ['jobs', 'job', slug], enabled: Boolean(slug), queryFn: () => rpc<JobDetail | null>('public_job', { p_slug: slug }), refetchOnMount: 'always', refetchOnWindowFocus: true })
 
 export type NewJob = {
   title: string; company: string; location: string; workMode: WorkMode; jobType: JobType; level: JobLevel
