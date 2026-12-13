@@ -61,8 +61,6 @@ function Rewards({ role }: { role: 'seeker' | 'recruiter' }) {
       </div>
       <ul className="mt-5 space-y-2 text-sm text-muted">
         <li>Your friend uses your link, or types your code when they sign up (or in their first 7 days).</li>
-        <li>The first test has to be a real attempt on a confirmed email. Rewards are free time, never cash.</li>
-        <li>You can earn up to 180 days of free time. If you are on a card plan, your free time waits and starts when that plan ends.</li>
       </ul>
     </Card>
   )
