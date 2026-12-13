@@ -126,7 +126,7 @@ export default function AccountMenu({ account }: { account: Account }) {
 
           {account.active === 'seeker' && (
             <div className="border-t border-line py-2">
-              <Link role="menuitem" to="/jobs" onClick={() => setOpen(false)} className={item}>Browse jobs</Link>
+              <Link role="menuitem" to="/app/progress" onClick={() => setOpen(false)} className={item}>My progress</Link>
             </div>
           )}
 

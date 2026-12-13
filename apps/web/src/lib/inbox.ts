@@ -8,7 +8,7 @@ function db() {
 
 export type InboxItem = {
   id: string
-  kind: 'new_test' | 'new_practice' | 'profile_view' | 'campaign' | 'test_result' | 'job_applicant'
+  kind: 'new_test' | 'new_practice' | 'profile_view' | 'campaign' | 'test_result' | 'job_applicant' | 'job_update'
   title: string
   body: string | null
   link: string | null

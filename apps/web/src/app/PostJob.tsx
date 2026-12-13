@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { useLaunchedTests } from '../lib/tests'
+import { LAUNCHED_KEY, setTestRetakes, useLaunchedTests } from '../lib/tests'
 import {
   JOB_LEVEL, JOB_TYPE, WORK_MODE, JobError, MY_JOBS_KEY, clearDraft, createJob, inJobFlow, labelOf, loadDraft, saveDraft, setJobFlow,
 } from '../lib/jobs'
@@ -58,6 +58,7 @@ export default function PostJob() {
   const [gate, setGate] = useState<Gate>(back ? 'test' : (saved?.gate ?? null))
   const [source, setSource] = useState<Source>(saved?.source ?? null)
   const [test, setTest] = useState<string | null>(back ? returned : (saved?.test ?? null))
+  const [retakes, setRetakes] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -68,6 +69,7 @@ export default function PostJob() {
 
   const shownCompany = company || company0
   const chosen = tests.data?.find((t) => t.id === test) ?? null
+  const retakesNow = retakes ?? Math.max(0, (chosen?.max_attempts ?? 1) - 1)
   const draft = (): Draft => ({ title, company: shownCompany, location, workMode, jobType, level, salary, description, gate, source, test })
 
   function leaveToBuild(kind: 'template' | 'build') {
@@ -79,6 +81,9 @@ export default function PostJob() {
   async function post() {
     setBusy(true); setError('')
     try {
+      // How many times someone can retry a failed test is a setting on the test itself.
+      if (gate === 'test' && chosen && retakesNow !== chosen.max_attempts - 1) await setTestRetakes(chosen.id, retakesNow)
+      await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: gate === 'test' ? test : null })
       clearDraft(); setFlow(false)
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
@@ -158,6 +163,17 @@ export default function PostJob() {
             </ul>
           )}
           <Choice selected={source === 'build'} onClick={() => leaveToBuild('build')} title="Build a new test" hint="Pick the role, level and topics, or write your own questions." />
+          {chosen && (
+            <div className="rounded-2xl border border-line bg-white p-4">
+              <p className="font-semibold">If someone does not pass, can they try again?</p>
+              <div role="group" aria-label="Retakes" className="mt-3 flex flex-wrap gap-2">
+                {[0, 1, 2, 3].map((n) => (
+                  <Round key={n} on={retakesNow === n} onClick={() => setRetakes(n)}>{n === 0 ? 'No retakes' : n === 1 ? '1 retake' : `${n} retakes`}</Round>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-muted">This is saved on the test, so it also applies anywhere else you share it.</p>
+            </div>
+          )}
         </div>
       ),
     }] : []),

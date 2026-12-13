@@ -70,6 +70,20 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   return data as T
 }
 
+export type MyApplication = {
+  slug: string; title: string; company: string; location: string; job_status: 'open' | 'closed'; stage: Stage
+  percent: number | null; created_at: string; guarded: boolean
+}
+export const MY_APPLICATIONS_KEY = ['jobs', 'applied'] as const
+export const useMyApplications = () => useQuery({ queryKey: MY_APPLICATIONS_KEY, queryFn: () => rpc<MyApplication[]>('my_applications'), refetchOnMount: 'always' })
+
+/** Best fit first: same experience level, and the job title names the kind of work they chose. */
+export function rankJobs(jobs: JobCard[], track: string, level: string): JobCard[] {
+  const word = ({ frontend: 'front', backend: 'back', data: 'data' } as Record<string, string>)[track] ?? ''
+  const score = (j: JobCard) => (j.level === level ? 2 : 0) + (word && j.title.toLowerCase().includes(word) ? 3 : 0)
+  return [...jobs].sort((a, b) => score(b) - score(a))
+}
+
 export const MY_JOBS_KEY = ['jobs', 'mine'] as const
 export const useMyJobs = () => useQuery({ queryKey: MY_JOBS_KEY, queryFn: () => rpc<MyJob[]>('my_jobs'), refetchOnMount: 'always' })
 export const useApplicants = (id: string) => useQuery({ queryKey: ['jobs', 'applicants', id], queryFn: () => rpc<Applicants>('job_applicants', { p_job: id }), refetchOnMount: 'always' })

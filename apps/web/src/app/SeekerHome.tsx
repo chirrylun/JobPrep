@@ -9,6 +9,8 @@ import TopicsPanel from './TopicsPanel'
 import { useMyTopics } from '../lib/candidates'
 import { finished, startPractice, takenByTemplate, TestError, useAvailableTests, useMyAttempts } from '../lib/tests'
 import type { AvailableTest } from '../lib/tests'
+import { JobRow } from '../pages/JobBoard'
+import { rankJobs, useMyApplications, usePublicJobs } from '../lib/jobs'
 
 function NextStep({ answers }: { answers: RoleRow }) {
   const a = answers.answers
@@ -114,6 +116,24 @@ function NextStep({ answers }: { answers: RoleRow }) {
   )
 }
 
+/** A few open jobs, best fit first. Hidden when there are none. */
+function JobsForYou({ answers }: { answers: RoleRow }) {
+  const jobs = usePublicJobs('')
+  const applied = useMyApplications()
+  const slugs = new Set((applied.data ?? []).map((a) => a.slug))
+  const top = rankJobs(jobs.data ?? [], text(answers.answers, 'track'), text(answers.answers, 'level')).filter((j) => !slugs.has(j.slug)).slice(0, 3)
+  if (top.length === 0) return null
+  return (
+    <section aria-label="Jobs for you">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <Kicker>Jobs for you</Kicker>
+        <Link to="/app/jobs" className="font-semibold underline">See all jobs</Link>
+      </div>
+      <ul className="space-y-3">{top.map((j) => <JobRow key={j.slug} j={j} />)}</ul>
+    </section>
+  )
+}
+
 function WeeklyGoal({ answers }: { answers: RoleRow }) {
   const { sessions, basis } = weeklyGoal(answers.answers)
   const [weekAgo] = useState(() => Date.now() - 7 * 86400_000)
@@ -184,6 +204,8 @@ export default function SeekerHome({ account }: { account: Account }) {
       </div>
 
       <NextStep answers={row} />
+
+      <JobsForYou answers={row} />
 
       <div className="grid gap-5 md:grid-cols-2">
         <WeeklyGoal answers={row} />

@@ -10,7 +10,7 @@ const ago = (iso: string) => {
   return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 30 ? `${d} days ago` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-export function JobRow({ j }: { j: JobCard }) {
+export function JobRow({ j, applied = false }: { j: JobCard; applied?: boolean }) {
   return (
     <li>
       <Link to={`/j/${j.slug}`} className="block rounded-3xl border border-line bg-white p-6 transition hover:border-ink">
@@ -24,6 +24,7 @@ export function JobRow({ j }: { j: JobCard }) {
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
           {[labelOf(WORK_MODE, j.work_mode), labelOf(JOB_TYPE, j.job_type), labelOf(JOB_LEVEL, j.level)].map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1">{c}</span>)}
           {j.guarded && <span className="rounded-full bg-leaf-soft px-3 py-1 text-leaf">Take a test to apply</span>}
+          {applied && <span className="rounded-full bg-ink px-3 py-1 text-paper">You applied</span>}
         </div>
         {j.salary && <p className="mt-3 text-sm font-semibold">{j.salary}</p>}
       </Link>

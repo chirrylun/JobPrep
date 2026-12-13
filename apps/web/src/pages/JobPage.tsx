@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import SiteHeader from '../components/SiteHeader'
@@ -87,6 +87,13 @@ function Apply({ job }: { job: JobDetail }) {
 export default function JobPage() {
   const { slug = '' } = useParams()
   const { data: job, isLoading } = usePublicJob(slug)
+  // A real title for the browser tab and for search results and shared links.
+  useEffect(() => {
+    if (!job) return
+    const before = document.title
+    document.title = `${job.title} at ${job.company} | JobsPrep`
+    return () => { document.title = before }
+  }, [job])
   return (
     <div className="min-h-screen">
       <SiteHeader ctaTo="/start?path=prepare" ctaLabel="Create free account" />

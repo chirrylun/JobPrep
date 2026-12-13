@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card } from './Card'
+import { JobRow } from '../pages/JobBoard'
+import { text } from './facts'
 import {
-  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, setApplicationStage, setJobStatus, useApplicants, useMyJobs,
+  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
 } from '../lib/jobs'
 import type { Stage } from '../lib/jobs'
 
@@ -20,10 +22,80 @@ const Head = ({ title, text }: { title: string; text?: string }) => (
 const STAGE: Record<Stage, string> = { new: 'New', shortlisted: 'Shortlisted', rejected: 'Not a fit' }
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
+const STAGE_NOTE: Record<Stage, string> = {
+  new: 'Sent. The recruiter has not looked yet.', shortlisted: 'Shortlisted. They may contact you.', rejected: 'Not moving forward this time.',
+}
+
+/** Job seekers: open jobs, best fit first, and the jobs they applied to. */
+function SeekerJobs({ track, level }: { track: string; level: string }) {
+  const [tab, setTab] = useState<'open' | 'applied'>('open')
+  const [q, setQ] = useState('')
+  const jobs = usePublicJobs(q.trim())
+  const applied = useMyApplications()
+  const appliedSlugs = new Set((applied.data ?? []).map((a) => a.slug))
+  const ranked = rankJobs(jobs.data ?? [], track, level)
+  const tabBtn = (id: 'open' | 'applied', label: string) => (
+    <button type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+      className={`rounded-full px-5 py-2.5 font-semibold transition ${tab === id ? 'bg-ink text-paper' : 'bg-chip text-ink hover:bg-chip-active'}`}>{label}</button>
+  )
+  return (
+    <div className="space-y-6 fade-up">
+      <Head title="Jobs" text="Some jobs ask you to pass a short test first. That way your skills are seen before your CV." />
+      <div role="tablist" aria-label="Jobs" className="flex gap-2">
+        {tabBtn('open', 'Open jobs')}
+        {tabBtn('applied', `My applications${applied.data?.length ? ` (${applied.data.length})` : ''}`)}
+      </div>
+
+      {tab === 'open' && (
+        <>
+          <input aria-label="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by job title, company or place"
+            className="block w-full rounded-2xl border border-line bg-white px-4 py-3.5 text-lg outline-none focus:border-ink" />
+          {jobs.isLoading && <p className="text-muted">Loading…</p>}
+          {jobs.data?.length === 0 && <Card><p className="text-lg text-muted">{q ? 'No jobs match that search.' : 'No jobs are open right now. Check back soon.'}</p></Card>}
+          <ul className="space-y-3">
+            {ranked.map((j) => (
+              <JobRow key={j.slug} j={j} applied={appliedSlugs.has(j.slug)} />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {tab === 'applied' && (
+        <>
+          {applied.isLoading && <p className="text-muted">Loading…</p>}
+          {applied.data?.length === 0 && (
+            <Card><p className="text-lg font-semibold">You have not applied yet.</p>
+              <button type="button" onClick={() => setTab('open')} className="mt-2 font-semibold underline">See open jobs</button></Card>
+          )}
+          <ul className="space-y-3">
+            {applied.data?.map((a) => (
+              <li key={a.slug}>
+                <Link to={`/j/${a.slug}`} className="block rounded-3xl border border-line bg-white p-5 transition hover:border-ink">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xl font-extrabold">{a.title}</p>
+                      <p className="text-sm text-muted">{[a.company, a.location].filter(Boolean).join(' · ')} · applied {day(a.created_at)}</p>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${a.stage === 'shortlisted' ? 'bg-leaf-soft text-leaf' : 'bg-chip text-muted'}`}>{STAGE[a.stage]}</span>
+                  </div>
+                  <p className="mt-2 text-sm text-muted">{STAGE_NOTE[a.stage]}{a.guarded && a.percent != null && ` Your test score: ${a.percent}%.`}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}
+
 export function JobsPage() {
   const account = useAccount()
   const { data, isLoading } = useMyJobs()
-  if (account && account.active !== 'recruiter') return <Navigate to="/app" replace />
+  if (account && account.active !== 'recruiter') {
+    const a = account.roles.seeker?.answers ?? {}
+    return <SeekerJobs track={text(a, 'track')} level={text(a, 'level')} />
+  }
   return (
     <div className="space-y-6 fade-up">
       <div className="flex flex-wrap items-end justify-between gap-4">
