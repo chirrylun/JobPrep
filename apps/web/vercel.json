@@ -13,6 +13,9 @@
     }
   ],
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "https://jobprep-yfp3.onrender.com/sitemap.xml" },
+    { "source": "/sitemap-pages.xml", "destination": "https://jobprep-yfp3.onrender.com/sitemap-pages.xml" },
+    { "source": "/sitemap-jobs.xml", "destination": "https://jobprep-yfp3.onrender.com/sitemap-jobs.xml" },
     { "source": "/s/:code", "destination": "https://jobprep-yfp3.onrender.com/s/:code" },
     { "source": "/share/:code/image.png", "destination": "https://jobprep-yfp3.onrender.com/share/:code/image.png" },
     { "source": "/notifications/:path*", "destination": "https://jobprep-yfp3.onrender.com/notifications/:path*" },

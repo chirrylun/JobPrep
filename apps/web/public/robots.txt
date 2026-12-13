@@ -1,0 +1,19 @@
+# JobsPrep: the public pages are open to search engines. Signed-in areas and private links are not.
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /admin
+Disallow: /partner
+Disallow: /connect/
+Disallow: /take/
+Disallow: /t/
+Disallow: /c/
+Disallow: /r/
+Disallow: /s/
+Disallow: /share/
+Disallow: /api/
+Disallow: /notifications/
+Disallow: /login
+Disallow: /welcome
+
+Sitemap: https://jobsprep.online/sitemap.xml
