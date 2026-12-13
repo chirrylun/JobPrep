@@ -384,3 +384,24 @@ export async function fetchShares(page: number): Promise<{ total: number; rows: 
   if (error) throw error
   return data as { total: number; rows: ShareRow[] }
 }
+
+export type JobStats = {
+  jobs: number; jobs_7d: number; open: number; with_test: number; direct: number; recruiters: number
+  applications: number; applications_7d: number; applications_with_test: number; applications_direct: number; shortlisted: number
+}
+export type AdminJobRow = {
+  id: string; title: string; company: string; location: string; status: 'open' | 'closed'; guarded: boolean
+  created_at: string; owner_id: string; owner: string; test_title: string | null; applications: number; shortlisted: number
+}
+export const JOB_STATS_KEY = ['admin', 'job-stats'] as const
+export const JOBS_KEY = ['admin', 'jobs'] as const
+export async function fetchJobStats(): Promise<JobStats> {
+  const { data, error } = await db().rpc('admin_job_stats')
+  if (error) throw error
+  return data as JobStats
+}
+export async function fetchAdminJobs(page: number): Promise<{ total: number; rows: AdminJobRow[] }> {
+  const { data, error } = await db().rpc('admin_jobs', { p_page: page })
+  if (error) throw error
+  return data as { total: number; rows: AdminJobRow[] }
+}
