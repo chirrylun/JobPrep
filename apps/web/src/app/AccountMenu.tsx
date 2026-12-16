@@ -25,7 +25,6 @@ export default function AccountMenu({ account }: { account: Account }) {
   const shown = name || account.email.split('@')[0] || 'You'
   const other: Role = account.active === 'seeker' ? 'recruiter' : 'seeker'
   const hasOther = Boolean(account.roles[other])
-  const showVisibleLinks = account.active === 'seeker' && Boolean(account.roles.seeker?.visible)
 
   useEffect(() => {
     if (!open) return
@@ -111,24 +110,10 @@ export default function AccountMenu({ account }: { account: Account }) {
           )}
           {error && <p role="alert" className="px-3 pb-2 text-sm font-semibold text-accent">{error}</p>}
 
-          {showVisibleLinks && (
-            <div className="border-t border-line py-2">
-              <Link role="menuitem" to="/app/profile" onClick={() => setOpen(false)} className={item}>My profile</Link>
-              <Link role="menuitem" to="/app/inbox" onClick={() => setOpen(false)} className={item}>Inbox</Link>
-            </div>
-          )}
-
-          {account.active === 'recruiter' && (
-            <div className="border-t border-line py-2">
-              <Link role="menuitem" to="/app/discover" onClick={() => setOpen(false)} className={item}>Discover job seekers</Link>
-            </div>
-          )}
-
-          {account.active === 'seeker' && (
-            <div className="border-t border-line py-2">
-              <Link role="menuitem" to="/app/progress" onClick={() => setOpen(false)} className={item}>My progress</Link>
-            </div>
-          )}
+          <div className="border-t border-line py-2">
+            <Link role="menuitem" to="/app/profile" onClick={() => setOpen(false)} className={item}>My profile</Link>
+            <Link role="menuitem" to="/app/inbox" onClick={() => setOpen(false)} className={item}>Inbox</Link>
+          </div>
 
           <div className="border-t border-line py-2">
             <Link role="menuitem" to="/app/refer" onClick={() => setOpen(false)} className={item}>Refer &amp; earn</Link>
