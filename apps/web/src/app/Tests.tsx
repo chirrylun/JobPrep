@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { inJobFlow, loadDraft } from '../lib/jobs'
+import { afterTestMade, inJobFlow, loadDraft } from '../lib/jobs'
 import { Card, Kicker } from './Card'
 import ActivityPanel from './ActivityPanel'
 import { useMyActivity, useMyTopics } from '../lib/candidates'
@@ -387,7 +387,7 @@ function useUseTemplate() {
     try {
       const r = await launchTest(t.id, t.name)
       await queryClient.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(inJobFlow() ? `/app/jobs/new?test=${r.id}` : `/app/tests/${r.id}`, { state: { created: true } })
+      navigate(inJobFlow() ? afterTestMade(r.id) : `/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy('') }
   }
   return { busy, error, go }

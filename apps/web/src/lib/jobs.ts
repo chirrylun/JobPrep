@@ -102,6 +102,7 @@ export const createJob = (j: NewJob) =>
   })
 export const setJobStatus = (id: string, status: 'open' | 'closed') => rpc<void>('set_job_status', { p_job: id, p_status: status })
 export const setApplicationStage = (id: string, stage: Stage) => rpc<void>('set_application_stage', { p_application: id, p_stage: stage })
+export const setJobTest = (id: string, test: string | null) => rpc<void>('set_job_test', { p_job: id, p_test: test })
 export const deleteJob = (id: string) => rpc<void>('delete_job', { p_job: id })
 export const applyToJob = (slug: string, a: { name: string; email: string; phone: string; link: string; note: string }) =>
   rpc<void>('apply_to_job', { p_slug: slug, p_name: a.name, p_email: a.email, p_phone: a.phone, p_link: a.link, p_note: a.note })
@@ -124,3 +125,11 @@ export function clearDraft() { try { sessionStorage.removeItem(DRAFT_KEY) } catc
 const FLOW_KEY = 'jobprep.jobflow.v1'
 export const inJobFlow = () => { try { return sessionStorage.getItem(FLOW_KEY) === '1' } catch { return false } }
 export const setJobFlow = (on: boolean) => { try { if (on) sessionStorage.setItem(FLOW_KEY, '1'); else sessionStorage.removeItem(FLOW_KEY) } catch { /* private window */ } }
+
+/** Changing the test on a job that is already live: remember which job, then reuse the pick/build screens. */
+export function startTestChange(jobId: string, title: string) { saveDraft({ title, changeJob: jobId }); setJobFlow(true) }
+/** Where the pick/build screens send the recruiter once a test exists. */
+export function afterTestMade(testId: string): string {
+  const d = loadDraft<{ changeJob?: string }>()
+  return d?.changeJob ? `/app/jobs/${d.changeJob}?test=${testId}` : `/app/jobs/new?test=${testId}`
+}

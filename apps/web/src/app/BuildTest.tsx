@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { inJobFlow } from '../lib/jobs'
+import { afterTestMade, inJobFlow } from '../lib/jobs'
 import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestAiTraining, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
 import type { BuilderSlot, CustomQuestion } from '../lib/tests'
 import CustomQuestions from './CustomQuestions'
@@ -124,7 +124,7 @@ export default function BuildTest() {
       if (retakes > 0) await setTestRetakes(r.id, retakes).catch(() => undefined)
       if (useMine && aiOk) await setTestAiTraining(r.id, true).catch(() => undefined)
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(inJobFlow() ? `/app/jobs/new?test=${r.id}` : `/app/tests/${r.id}`, { state: { created: true } })
+      navigate(inJobFlow() ? afterTestMade(r.id) : `/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) {
       setError(e instanceof TestError ? e.message : 'Could not create the test.')
       setBusy(false)

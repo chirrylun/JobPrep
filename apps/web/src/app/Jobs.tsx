@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
@@ -10,6 +10,8 @@ import {
   JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
 } from '../lib/jobs'
 import type { Stage } from '../lib/jobs'
+import { clearDraft, setJobFlow, setJobTest, startTestChange } from '../lib/jobs'
+import { useLaunchedTests } from '../lib/tests'
 
 const Head = ({ title, text }: { title: string; text?: string }) => (
   <div>
@@ -136,6 +138,64 @@ export function JobsPage() {
   )
 }
 
+type JobTestInfo = { id: string; title: string; guarded: boolean; test_title: string | null; pass_mark: number | null }
+
+/** Swap the test on a live job, or take it off so anyone can apply. People who already applied keep their result. */
+function ChangeTest({ job, applicants, onDone }: { job: JobTestInfo; applicants: number; onDone: () => Promise<void> }) {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const tests = useLaunchedTests()
+  const fromPicker = params.get('test')
+  const [open, setOpen] = useState(Boolean(fromPicker))
+  const [pick, setPick] = useState<string | 'none' | null>(fromPicker)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const list = tests.data ?? []
+
+  function leave(to: string) { startTestChange(job.id, job.title); navigate(to) }
+  async function save() {
+    if (pick === null) return
+    setBusy(true); setErr('')
+    try {
+      await setJobTest(job.id, pick === 'none' ? null : pick)
+      clearDraft(); setJobFlow(false); setParams({}, { replace: true }); setOpen(false); await onDone()
+    } catch { setErr('Could not change the test. Try again.') }
+    setBusy(false)
+  }
+  return (
+    <Card title="Test for this job">
+      <p className="text-muted">{job.guarded ? `Applicants take "${job.test_title ?? 'the test'}" first. Pass mark ${job.pass_mark ?? 0}%.` : 'No test. Anyone can apply directly.'}</p>
+      {!open && <div className="mt-4"><Button variant="ghost" onClick={() => setOpen(true)}>{job.guarded ? 'Change test' : 'Add a test'}</Button></div>}
+      {open && (
+        <div className="mt-4 space-y-3">
+          {applicants > 0 && <p className="rounded-2xl bg-chip p-3 text-sm text-muted">{applicants} {applicants === 1 ? 'person has' : 'people have'} already applied. They keep their application and score. Only new applicants will take the new test.</p>}
+          <ul className="space-y-2">
+            {list.map((t) => (
+              <li key={t.id}><label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line p-3 has-[:checked]:border-ink">
+                <input type="radio" name="job-test" checked={pick === t.id} onChange={() => setPick(t.id)} />
+                <span className="min-w-0 flex-1"><span className="font-semibold">{t.title}</span>{t.id === fromPicker && <span className="ml-2 text-xs font-bold text-leaf">Just made</span>}</span>
+              </label></li>
+            ))}
+            <li><label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line p-3 has-[:checked]:border-ink">
+              <input type="radio" name="job-test" checked={pick === 'none'} onChange={() => setPick('none')} />
+              <span className="font-semibold">No test, anyone can apply</span>
+            </label></li>
+          </ul>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" className="font-semibold underline" onClick={() => leave('/app/tests/pick')}>Pick one of ours</button>
+            <button type="button" className="font-semibold underline" onClick={() => leave('/app/tests/new')}>Build a new test</button>
+          </div>
+          {err && <p role="alert" className="font-semibold text-accent">{err}</p>}
+          <div className="flex gap-3">
+            <Button onClick={() => void save()} disabled={busy || pick === null}>{busy ? 'Saving…' : 'Save'}</Button>
+            <Button variant="ghost" onClick={() => { clearDraft(); setJobFlow(false); setParams({}, { replace: true }); setOpen(false) }}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export function JobDetailPage() {
   const { id = '' } = useParams()
   const created = Boolean((useLocation().state as { created?: boolean } | null)?.created)
@@ -176,6 +236,8 @@ export function JobDetailPage() {
         </div>
         {err && <p role="alert" className="mt-3 font-semibold text-accent">{err}</p>}
       </Card>
+
+      <ChangeTest job={job} applicants={rows.length} onDone={refresh} />
 
       <h2 className="text-2xl">{rows.length} {rows.length === 1 ? 'applicant' : 'applicants'}</h2>
       {rows.length === 0 && <Card><p className="text-lg text-muted">No one has applied yet. Share the link above.</p></Card>}
