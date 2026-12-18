@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { inJobFlow } from '../lib/jobs'
+import { inJobFlow, loadDraft } from '../lib/jobs'
 import { Card, Kicker } from './Card'
 import ActivityPanel from './ActivityPanel'
 import { useMyActivity, useMyTopics } from '../lib/candidates'
@@ -15,7 +15,7 @@ import TemplateFilters from '../components/TemplateFilters'
 import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import Stars from '../components/Stars'
 import LimitNotice from './LimitNotice'
-import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import { NO_FILTERS, filterTemplates, guess } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
   finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
@@ -487,10 +487,15 @@ export function NewTestPage() {
   const account = useAccount()
   const { data, isLoading } = useAvailableTests()
   const use = useUseTemplate()
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  // Coming from "post a job": start on the role that job is for, so a sales job is not shown a frontend test.
+  const forJob = inJobFlow() ? loadDraft<{ title?: string }>()?.title?.trim() ?? '' : ''
+  const [start] = useState<Filters>(() => (forJob ? guess(forJob, '') : NO_FILTERS))
+  const [filters, setFilters] = useState<Filters>(start)
+  const [showAny, setShowAny] = useState(false)
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
   const all = (data ?? []).filter((t) => t.mode === 'real')
-  const list = filterTemplates(all, filters)
+  const noMatchForJob = Boolean(forJob) && !start.track && !showAny && !filters.track
+  const list = noMatchForJob ? [] : filterTemplates(all, filters)
 
   return (
     <div className="space-y-6 fade-up">
@@ -500,7 +505,17 @@ export function NewTestPage() {
       {isLoading && <p className="text-muted">Loading…</p>}
       {all.length > 0 && <TemplateFilters items={all} value={filters} onChange={setFilters} />}
       {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No tests are ready to send yet. Check back soon.</p></Card>}
-      {all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">No tests match those filters. <button type="button" className="font-semibold underline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button></p></Card>}
+      {noMatchForJob && (
+        <Card>
+          <p className="text-lg font-semibold">We do not have a ready-made test for "{forJob}" yet.</p>
+          <p className="mt-1 text-muted">Our tests cover frontend, backend and data analyst roles. For anything else, build one with your own questions so applicants are tested on the real job.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Link to="/app/tests/new" className="rounded-full bg-ink px-6 py-3 font-semibold text-white">Build your own test</Link>
+            <button type="button" className="font-semibold underline" onClick={() => setShowAny(true)}>Browse all our tests anyway</button>
+          </div>
+        </Card>
+      )}
+      {!noMatchForJob && all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">No tests match those filters. <button type="button" className="font-semibold underline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button></p></Card>}
       <ul className="grid gap-4 md:grid-cols-2">
         {list.map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
       </ul>

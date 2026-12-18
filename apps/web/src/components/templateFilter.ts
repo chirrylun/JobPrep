@@ -14,3 +14,11 @@ export function filterTemplates<T extends Filterable>(list: T[], f: Filters): T[
     (!f.difficulty || String(t.difficulty ?? '') === f.difficulty) && (!f.mode || t.mode === f.mode) &&
     (f.skills.length === 0 || f.skills.some((s) => t.topics.includes(s))))
 }
+
+/** What the role probably is, from the job title and category the partner sent. Only used to pre-fill the filters. */
+export function guess(title: string, category: string): Filters {
+  const t = `${title} ${category}`.toLowerCase()
+  const track = /front|react|ui\b|web design/.test(t) ? 'frontend' : /back|api|server|node|django|java\b|\.net/.test(t) ? 'backend' : /data|analyst|analytics|\bbi\b/.test(t) ? 'data-analyst' : ''
+  const level = /\blead\b|principal|head of/.test(t) ? 'lead' : /senior|\bsr\b/.test(t) ? 'senior' : /junior|\bjr\b|graduate|intern/.test(t) ? 'junior' : /entry/.test(t) ? 'entry' : /\bmid\b/.test(t) ? 'mid' : ''
+  return { ...NO_FILTERS, track, level }
+}

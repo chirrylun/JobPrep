@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Logo from '../components/Logo'
 import { Button } from '../components/Button'
 import TemplateFilters from '../components/TemplateFilters'
-import { NO_FILTERS, filterTemplates } from '../components/templateFilter'
+import { NO_FILTERS, filterTemplates, guess } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import { useAccountState } from '../lib/useAccount'
 import { LAUNCHED_KEY, TestError, launchTest, useAvailableTests } from '../lib/tests'
@@ -12,14 +12,6 @@ import type { AvailableTest } from '../lib/tests'
 import { checkLaunch, linkJob, readLaunch, rememberReturn } from '../lib/partnerLaunch'
 import type { Launch, LaunchInfo } from '../lib/partnerLaunch'
 import { trackName } from '../../../../packages/shared/src/index'
-
-/** What the role probably is, from the job title and category the partner sent. Only used to pre-fill the filters. */
-function guess(title: string, category: string): Filters {
-  const t = `${title} ${category}`.toLowerCase()
-  const track = /front|react|ui\b|web design/.test(t) ? 'frontend' : /back|api|server|node|django|java\b|\.net/.test(t) ? 'backend' : /data|analyst|analytics|\bbi\b/.test(t) ? 'data-analyst' : ''
-  const level = /\blead\b|principal|head of/.test(t) ? 'lead' : /senior|\bsr\b/.test(t) ? 'senior' : /junior|\bjr\b|graduate|intern/.test(t) ? 'junior' : /entry/.test(t) ? 'entry' : /\bmid\b/.test(t) ? 'mid' : ''
-  return { ...NO_FILTERS, track, level }
-}
 
 function Frame({ partner, children }: { partner?: string; children: React.ReactNode }) {
   return (
