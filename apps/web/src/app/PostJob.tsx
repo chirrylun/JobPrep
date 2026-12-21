@@ -140,7 +140,11 @@ export default function PostJob() {
       body: (
         <div className="space-y-5">
           <textarea id="job-description" aria-label="Job description" rows={9} value={description} maxLength={8000} onChange={(e) => setDescription(e.target.value)}
-            placeholder={'What you will do\n\nWhat we are looking for\n\nWhat we offer'} className={`${input} text-lg leading-relaxed`} />
+            placeholder={'What you will do\n\nWhat we are looking for\n\nWhat we offer'} className={`${input} text-lg leading-relaxed`} aria-describedby="job-description-count" />
+          <div id="job-description-count" className="-mt-3 flex justify-between gap-4 text-sm text-muted">
+            <span role="status">{description.trim().length >= 20 ? '' : `Write at least 20 characters (${description.trim().length} so far)`}</span>
+            <span>{description.length} / 8000</span>
+          </div>
           <div><label htmlFor="job-salary" className="mb-1.5 block text-sm font-semibold">Pay <span className="font-normal text-muted">(optional)</span></label>
             <input id="job-salary" value={salary} maxLength={60} onChange={(e) => setSalary(e.target.value)} placeholder="₦300,000 to ₦450,000 a month" className={input} /></div>
         </div>
