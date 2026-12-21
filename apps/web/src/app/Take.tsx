@@ -12,18 +12,39 @@ import ShareCard from './ShareCard'
 import { useAttemptChallenge } from '../lib/share'
 import { rememberedJob, usePublicJob } from '../lib/jobs'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
-import type { Result, TakeAttempt, TakeItem } from '../lib/tests'
+import type { Answer, Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-function Question({ item, answer, onChange, disabled }: { item: TakeItem; answer: { selected?: string[]; text?: string }; onChange: (a: { selected?: string[]; text?: string }) => void; disabled: boolean }) {
+function Question({ item, answer, onChange, disabled }: { item: TakeItem; answer: Answer; onChange: (a: Answer) => void; disabled: boolean }) {
   const selected = answer.selected ?? []
   return (
     <div>
       {item.scenario && <p className="mb-3 rounded-2xl bg-chip px-4 py-3 text-muted"><Rich text={item.scenario} /></p>}
       <h2 className="text-2xl font-extrabold leading-snug"><Rich text={item.prompt} /></h2>
-      {item.kind === 'mcq' ? (
+      {item.kind === 'confirm' ? (
+        <fieldset className="mt-5 grid grid-cols-2 gap-3" disabled={disabled}>
+          <legend className="sr-only">Yes or no</legend>
+          {([[true, 'Yes'], [false, 'No']] as const).map(([v, label]) => (
+            <label key={label} className={`flex cursor-pointer items-center justify-center rounded-2xl border px-4 py-4 text-lg font-bold transition ${answer.value === v ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:bg-chip'}`}>
+              <input type="radio" className="sr-only" name={`q${item.position}`} checked={answer.value === v} onChange={() => onChange({ value: v })} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      ) : item.kind === 'number' ? (
+        <div className="mt-5">
+          <div className="flex items-center gap-3">
+            {item.unit === '₦' && <span className="text-2xl font-extrabold text-muted" aria-hidden>₦</span>}
+            <input inputMode="numeric" autoComplete="off" disabled={disabled} aria-label="Your answer" placeholder={item.unit === '₦' ? 'Amount in naira' : 'Type a number'}
+              value={typeof answer.value === 'number' ? answer.value.toLocaleString('en-NG') : ''}
+              onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 12); onChange(raw === '' ? {} : { value: Number(raw) }) }}
+              className="w-full max-w-xs select-text rounded-2xl border border-line bg-white px-4 py-3 text-2xl font-bold outline-none focus:border-ink" />
+            {item.unit && item.unit !== '₦' && <span className="text-lg text-muted">{item.unit}</span>}
+          </div>
+        </div>
+      ) : item.kind === 'mcq' ? (
         <fieldset className="mt-5 space-y-2.5" disabled={disabled}>
           <legend className="sr-only">{item.multi ? 'Choose all that apply' : 'Choose one'}</legend>
           {item.multi && <p className="text-sm font-semibold text-muted">Choose all that apply.</p>}
@@ -60,7 +81,7 @@ type Live = Extract<TakeAttempt, { status: 'in_progress' }>
 function Runner({ id, attempt }: { id: string; attempt: Live }) {
   const queryClient = useQueryClient()
   const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, { selected?: string[]; text?: string }>>(() => attempt.answers ?? {})
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => attempt.answers ?? {})
   const [left, setLeft] = useState<number | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
@@ -145,10 +166,10 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
   if (result) return <ResultView result={result} attemptId={id} />
 
   const item = attempt.items[index]
-  const answered = (n: number) => { const a = answers[String(n)]; return Boolean(a?.selected?.length || a?.text?.trim()) }
+  const answered = (n: number) => { const a = answers[String(n)]; return Boolean(a?.selected?.length || a?.text?.trim() || a?.value !== undefined) }
   const unanswered = attempt.items.filter((i) => !answered(i.position)).length
 
-  function change(a: { selected?: string[]; text?: string }) {
+  function change(a: Answer) {
     setAnswers((cur) => ({ ...cur, [String(item.position)]: a }))
     window.clearTimeout(timers.current[item.position])
     timers.current[item.position] = window.setTimeout(() => void saveAnswer(id, item.position, a).catch(() => setError('We could not save your last answer. Check your connection.')), 400)
@@ -207,11 +228,12 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <Kicker>{result.title}</Kicker>
-      <h1 className="mt-2 text-5xl font-extrabold tracking-tight">{result.percent ?? 0}%</h1>
-      <p className="mt-2 text-lg text-muted">
-        {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
-        {result.needs_review && ' Written answers are not in this score. A person reads those.'}
-      </p>
+      {result.pack ? <h1 className="mt-2 text-4xl font-extrabold tracking-tight">Thank you. Your answers are in.</h1> : <>
+        <h1 className="mt-2 text-5xl font-extrabold tracking-tight">{result.percent ?? 0}%</h1>
+        <p className="mt-2 text-lg text-muted">
+          {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
+          {result.needs_review && ' Written answers are not in this score. A person reads those.'}
+        </p></>}
       {attemptId && result.status === 'submitted' && <PartnerBack attemptId={attemptId} />}
       {real && (
         <Card className="mt-6">
@@ -220,12 +242,12 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
       )}
       {real && jobSlug && (
         <Card className="mt-4 border-ink">
-          <p className="font-semibold">{result.passed ? 'You passed. You can apply for the job now.' : 'This test was part of a job application.'}</p>
+          <p className="font-semibold">{result.passed ? (result.pack ? 'You can apply for the job now.' : 'You passed. You can apply for the job now.') : 'This test was part of a job application.'}</p>
           <Link to={`/j/${jobSlug}`} className="mt-3 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">{result.passed ? 'Continue to apply' : 'Back to the job'}</Link>
         </Card>
       )}
-      {attemptId && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
-      {attemptId && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && !result.pack && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && !result.pack && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
       {result.review && (
         <ol className="mt-8 space-y-4">
           {result.review.map((q, n) => {

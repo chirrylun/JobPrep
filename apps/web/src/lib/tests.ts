@@ -11,21 +11,30 @@ export type AttemptRow = {
   started_at: string; submitted_at: string | null
   template_id: string | null; test_id: string | null; track: string; level: string
 }
+/** What a person has answered: options picked, text written, or (for ready-made role tests) a yes/no or a number. */
+export type Answer = { selected?: string[]; text?: string; value?: boolean | number }
 export type TakeItem = {
-  position: number; section_title: string; section_scenario: string; kind: 'mcq' | 'written' | 'code'
-  prompt: string; scenario: string; points: number; difficulty?: number | null; multi: boolean | null; options: { id: string; text: string }[] | null
+  position: number; section_title: string; section_scenario: string; kind: 'mcq' | 'written' | 'code' | 'confirm' | 'number'
+  prompt: string; scenario: string; points: number; unit?: string | null; difficulty?: number | null; multi: boolean | null; options: { id: string; text: string }[] | null
 }
 export type TakeAttempt =
   | { id: string; title: string; status: 'submitted' | 'expired'; mode: string }
-  | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; expires_at: string | null; now: string; answers: Record<string, { selected?: string[]; text?: string }>; items: TakeItem[] }
+  | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; expires_at: string | null; now: string; answers: Record<string, Answer>; items: TakeItem[] }
 export type ReviewItem = {
   position: number; kind: string; difficulty?: number | null; prompt: string; explanation: string | null; selected: string[] | null; text: string | null
   options: { id: string; text: string; correct: boolean; why: string }[] | null; model_answer: string | null
   key_points: { point: string }[] | null
 }
-export type Result = { status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null }
+export type Result = { status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null; pack?: boolean }
 export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; listed: boolean; taken: number; average: number | null; max_attempts: number; allow_sharing?: boolean }
-export type ResultRow = { attempt: string; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number; attempts?: number }
+/** How a person did on a ready-made role test: weighted by what matters for the role. */
+export type ScoreResult = {
+  band: string; overall: number; missing: string[]
+  competencies: { key: string; name: string; weight: number; ratio: number }[]
+  claims: { label: string; value: number | null; needed: number | null; unit: string }[]
+}
+export const MISSING_BAND = 'Missing a must-have'
+export type ResultRow = { attempt: string; result?: ScoreResult | null; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number; attempts?: number }
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
 export type TestPreview = {
   title: string; duration_minutes: number | null; track: string; level: string; pass_mark: number; company: string | null
@@ -64,6 +73,8 @@ const MESSAGES: Record<string, string> = {
   'no other questions': 'We have no other questions at this level to use.',
   'bad title': 'Give the test a title.',
   'bad role title': 'Type the role in a few words, for example "Product designer". Frontend, Backend and Data analyst are in the list above.',
+  'pack not found': 'We could not find that role.',
+  'too many': 'You have sent a lot of requests today. Please try again tomorrow.',
   'own questions only': 'For another role, write your own questions. Add at least one.',
 }
 export class TestError extends Error {}
@@ -174,3 +185,31 @@ export const removeTestItem = (item: string) => rpc<void>('remove_test_item', { 
 export const replaceTestItem = (item: string, custom: CustomQuestion | null = null) => rpc<void>('replace_test_item', { p_item: item, p_custom: custom })
 export const addTestItem = (test: string, custom: CustomQuestion | null = null) => rpc<void>('add_test_item', { p_test: test, p_custom: custom })
 export const deleteRecruiterTest = (test: string) => rpc<void>('delete_recruiter_test', { p_test: test })
+
+/** Ready-made tests for a role. Recruiters never see the word "pack". */
+export type RoleVariable = { key: string; label: string; default: number; min: number; max: number; kind: 'naira' | 'count' }
+export type RolePack = { slug: string; name: string; area: string; aliases: string[]; variables: RoleVariable[]; minutes: number }
+export type RolePreview = { slug: string; name: string; minutes: number; musts: string[]; checks: string[] }
+export const useRolePacks = () => useQuery({ queryKey: ['tests', 'role-packs'], queryFn: () => rpc<RolePack[]>('role_packs_list'), staleTime: 10 * 60 * 1000 })
+export const useRolePreview = (slug: string | null, vars: Record<string, number>) =>
+  useQuery({ queryKey: ['tests', 'role-preview', slug, vars], enabled: Boolean(slug), queryFn: () => rpc<RolePreview>('role_pack_preview', { p_slug: slug, p_vars: vars }), placeholderData: (x) => x })
+export const createTestFromPack = (slug: string, vars: Record<string, number>, title?: string) =>
+  rpc<{ id: string; slug: string }>('create_test_from_pack', { p_slug: slug, p_vars: vars, p_title: title ?? null })
+export const requestRole = (role: string) => rpc<void>('request_role_pack', { p_role: role })
+
+const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean)
+/** The ready-made test that fits a job title, if we have one. */
+export function matchRolePack(title: string, packs: RolePack[]): RolePack | null {
+  const t = words(title).join(' ')
+  if (!t) return null
+  let best: { p: RolePack; score: number } | null = null
+  for (const p of packs) {
+    for (const a of [p.name, ...p.aliases]) {
+      const k = words(a).join(' ')
+      if (!k) continue
+      const hit = t === k ? 100 + k.length : (` ${t} `).includes(` ${k} `) ? k.length : 0
+      if (hit > 0 && (!best || hit > best.score)) best = { p, score: hit }
+    }
+  }
+  return best?.p ?? null
+}

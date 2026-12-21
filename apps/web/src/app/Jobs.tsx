@@ -12,6 +12,7 @@ import {
 import type { Stage } from '../lib/jobs'
 import { clearDraft, setJobFlow, setJobTest, startTestChange } from '../lib/jobs'
 import { useLaunchedTests } from '../lib/tests'
+import { BandChip, ScoreDetail } from '../components/RoleScore'
 
 const Head = ({ title, text }: { title: string; text?: string }) => (
   <div>
@@ -253,8 +254,9 @@ export function JobDetailPage() {
                 {a.note && <p className="mt-2 whitespace-pre-line text-sm">{a.note}</p>}
                 <p className="mt-1 text-xs text-muted">Applied {day(a.created_at)}</p>
               </div>
-              {job.guarded && <div className="text-right"><p className="text-3xl font-extrabold leading-none">{a.percent ?? 0}%</p><p className="text-xs text-muted">test score</p></div>}
+              {job.guarded && <div className="text-right"><p className="text-3xl font-extrabold leading-none">{a.percent ?? 0}%</p><p className="mt-1 text-xs text-muted">{a.result ? <BandChip band={a.result.band} /> : 'test score'}</p></div>}
             </div>
+            {a.result && <ScoreDetail result={a.result} />}
             <div className="mt-3 flex flex-wrap gap-2">
               {(['shortlisted', 'rejected', 'new'] as Stage[]).filter((s) => s !== a.stage).map((s) => (
                 <button key={s} type="button" onClick={() => void act(() => setApplicationStage(a.id, s))}

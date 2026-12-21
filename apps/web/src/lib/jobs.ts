@@ -36,7 +36,7 @@ export type MyJob = {
 }
 export type Stage = 'new' | 'shortlisted' | 'rejected'
 export type Applicant = {
-  id: string; name: string; email: string; phone: string; link: string; note: string; percent: number | null
+  id: string; name: string; email: string; phone: string; link: string; note: string; percent: number | null; result?: import('./tests').ScoreResult | null
   stage: Stage; created_at: string
 }
 export type Applicants = {

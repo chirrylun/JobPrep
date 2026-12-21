@@ -18,9 +18,12 @@ import LimitNotice from './LimitNotice'
 import { NO_FILTERS, filterTemplates, guess } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
-  finished, LAUNCHED_KEY, deleteRecruiterTest, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
+  finished, LAUNCHED_KEY, createTestFromPack, deleteRecruiterTest, refreshTestData, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
+import { BandChip, ScoreDetail } from '../components/RoleScore'
+import RoleTestPicker from './RoleTestPicker'
+import type { PackChoice } from './RoleTestPicker'
 
 const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -492,7 +495,25 @@ export function NewTestPage() {
   const [start] = useState<Filters>(() => (forJob ? guess(forJob, '') : NO_FILTERS))
   const [filters, setFilters] = useState<Filters>(start)
   const [showAny, setShowAny] = useState(false)
+  const [pack, setPack] = useState<PackChoice | null>(null)
+  const [making, setMaking] = useState(false)
+  const [packError, setPackError] = useState('')
+  const navigate = useNavigate()
+  const qc = useQueryClient()
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
+
+  async function makeFromPack() {
+    if (!pack) return
+    setMaking(true); setPackError('')
+    try {
+      const r = await createTestFromPack(pack.slug, pack.vars)
+      await refreshTestData(qc)
+      navigate(`/app/tests/${r.id}`, { state: { created: true } })
+    } catch (e) {
+      setPackError(e instanceof TestError && (e.message === 'FREE_LIMIT' || e.message === 'PRO_LIMIT') ? 'You have used all the tests your plan allows. Upgrade to add more.' : e instanceof TestError ? e.message : 'Could not create the test.')
+      setMaking(false)
+    }
+  }
   const all = (data ?? []).filter((t) => t.mode === 'real')
   const noMatchForJob = Boolean(forJob) && !start.track && !showAny && !filters.track
   const list = noMatchForJob ? [] : filterTemplates(all, filters)
@@ -502,6 +523,15 @@ export function NewTestPage() {
       <Link to="/app/tests/new" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Build your own instead</Link>
       <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send, and you can edit it afterwards." />
       <TemplateError error={use.error} />
+      {!forJob && (
+        <section aria-label="Ready-made test for a role" className="space-y-3">
+          <h2 className="text-2xl">Hiring for a specific role?</h2>
+          <RoleTestPicker jobTitle="" value={pack} onChange={setPack} />
+          {pack && <div className="flex items-center gap-3"><Button type="button" disabled={making} onClick={() => void makeFromPack()}>{making ? 'Creating…' : 'Create the test'}</Button></div>}
+          {packError && <p role="alert" className="font-semibold text-accent">{packError}</p>}
+        </section>
+      )}
+      {!forJob && <h2 className="pt-2 text-2xl">Or pick a technical test</h2>}
       {isLoading && <p className="text-muted">Loading…</p>}
       {all.length > 0 && <TemplateFilters items={all} value={filters} onChange={setFilters} />}
       {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No tests are ready to send yet. Check back soon.</p></Card>}
@@ -556,12 +586,13 @@ export function TestResultsPage() {
             <li key={x.attempt} className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-white p-5">
               <span className="w-6 text-lg font-bold text-muted">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="font-extrabold">{x.name}</p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold">{x.name}{x.result && <BandChip band={x.result.band} />}</p>
                 {x.email ? <a href={`mailto:${x.email}`} className="text-sm text-muted underline">{x.email}</a> : <p className="text-sm text-muted">No email given</p>}
                 {x.guest && <p className="text-xs text-muted">Took it without an account</p>}
                 <p className="mt-1 text-xs text-muted">
                   {x.attempts && x.attempts > 1 ? `${x.attempts} attempts, best shown · ` : ''}{x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}{x.needs_review ? ' · has written answers to read' : ''}
                 </p>
+                {x.result && <ScoreDetail result={x.result} />}
               </div>
               <span className="text-2xl font-extrabold">{x.percent ?? 0}%</span>
             </li>

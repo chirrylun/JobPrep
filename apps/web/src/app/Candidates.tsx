@@ -8,6 +8,7 @@ import BulkEmail from './BulkEmail'
 import { LEVEL, TRACK, useCandidates } from '../lib/candidates'
 import type { CandidateFilters } from '../lib/candidates'
 import { useLaunchedTests } from '../lib/tests'
+import { BandChip, ScoreDetail } from '../components/RoleScore'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -92,7 +93,7 @@ export default function Candidates() {
                     checked={!!x.email && picked.has(x.email.toLowerCase())} onChange={() => x.email && toggle(x.email.toLowerCase())} />
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold"><span className="break-words">{x.name}</span>
-                      {x.passed && <span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-semibold text-leaf">Passed</span>}
+                      {x.result ? <BandChip band={x.result.band} /> : x.passed && <span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-semibold text-leaf">Passed</span>}
                       {x.needs_review && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Answers to read</span>}
                     </p>
                     {x.email ? <a href={`mailto:${x.email}`} className="break-all text-sm text-muted underline">{x.email}</a> : <p className="text-sm text-muted">No email given</p>}
@@ -108,6 +109,7 @@ export default function Candidates() {
                   </div>
                   <span className="shrink-0 text-2xl font-extrabold">{x.percent ?? 0}%</span>
                 </div>
+                {x.result && <ScoreDetail result={x.result} />}
                 {x.profile && (
                   <div className="mt-3 border-t border-line pt-3">
                     <button type="button" aria-expanded={open === x.attempt} className="text-sm font-semibold underline" onClick={() => setOpen(open === x.attempt ? null : x.attempt)}>

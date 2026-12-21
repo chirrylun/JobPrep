@@ -3,7 +3,9 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, setTestRetakes, useLaunchedTests } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createTestFromPack, setTestRetakes, useLaunchedTests } from '../lib/tests'
+import RoleTestPicker from './RoleTestPicker'
+import type { PackChoice } from './RoleTestPicker'
 import {
   JOB_LEVEL, JOB_TYPE, WORK_MODE, JobError, MY_JOBS_KEY, clearDraft, createJob, inJobFlow, labelOf, loadDraft, saveDraft, setJobFlow,
 } from '../lib/jobs'
@@ -15,7 +17,7 @@ import { Choice } from '../admin/ui'
 const setFlow = setJobFlow
 
 type Gate = 'test' | 'open' | null
-type Source = 'template' | 'mine' | 'build' | null
+type Source = 'role' | 'template' | 'mine' | 'build' | null
 type Draft = {
   title: string; company: string; location: string; workMode: WorkMode; jobType: JobType; level: JobLevel
   salary: string; description: string; gate: Gate; source: Source; test: string | null
@@ -58,6 +60,9 @@ export default function PostJob() {
   const [gate, setGate] = useState<Gate>(back ? 'test' : (saved?.gate ?? null))
   const [source, setSource] = useState<Source>(saved?.source ?? null)
   const [test, setTest] = useState<string | null>(back ? returned : (saved?.test ?? null))
+  const [pack, setPack] = useState<PackChoice | null>(null)
+  const [made, setMade] = useState<string | null>(null) // the test we already made for this job, if posting failed after
+  const [otherWays, setOtherWays] = useState(Boolean(back || (saved?.source && saved.source !== 'role')))
   const [retakes, setRetakes] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -82,13 +87,19 @@ export default function PostJob() {
     setBusy(true); setError('')
     try {
       // How many times someone can retry a failed test is a setting on the test itself.
-      if (gate === 'test' && chosen && retakesNow !== chosen.max_attempts - 1) await setTestRetakes(chosen.id, retakesNow)
+      let testId = test
+      if (gate === 'test' && source === 'role' && pack) { testId = made ?? (await createTestFromPack(pack.slug, pack.vars)).id; setMade(testId) }
+      if (gate === 'test' && source !== 'role' && chosen && retakesNow !== chosen.max_attempts - 1) await setTestRetakes(chosen.id, retakesNow)
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: gate === 'test' ? test : null })
+      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: gate === 'test' ? testId : null })
       clearDraft(); setFlow(false)
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
       navigate(`/app/jobs/${r.id}`, { state: { created: true, slug: r.slug } })
-    } catch (e) { setError(e instanceof JobError ? e.message : 'Could not post the job.'); setBusy(false) }
+    } catch (e) {
+      const limit = e instanceof TestError && (e.message === 'FREE_LIMIT' || e.message === 'PRO_LIMIT')
+      setError(e instanceof JobError ? e.message : limit ? 'You have used all the tests your plan allows. Upgrade, or choose a test you already made.' : e instanceof TestError ? e.message : 'Could not post the job.')
+      setBusy(false)
+    }
   }
 
   const steps: WizardStep[] = ([
@@ -147,10 +158,16 @@ export default function PostJob() {
       ),
     },
     ...(gate === 'test' ? [{
-      key: 'test', title: 'Which test should they take?', help: 'People must score at least the pass mark to apply.',
-      canContinue: Boolean(test),
-      body: (
+      key: 'test', title: 'How should applicants be screened?', help: source === 'role' || !otherWays ? 'Everyone who finishes can apply. You see them ranked, best first.' : 'People must score at least the pass mark to apply.',
+      canContinue: source === 'role' || !otherWays ? Boolean(pack) : Boolean(test),
+      body: !otherWays ? (
+        <div className="space-y-4">
+          <RoleTestPicker jobTitle={title} value={pack} onChange={(v) => { setPack((cur) => { if (JSON.stringify(cur) !== JSON.stringify(v)) setMade(null); return v }); setSource(v ? 'role' : null) }} />
+          <button type="button" className="font-semibold underline" onClick={() => { setOtherWays(true); setPack(null); setSource(null) }}>Use a different test</button>
+        </div>
+      ) : (
         <div className="grid gap-3">
+          <button type="button" className="mb-1 w-fit font-semibold underline" onClick={() => { setOtherWays(false); setTest(null); setSource(null) }}>← Back to the ready-made test for a role</button>
           <Choice selected={source === 'template'} onClick={() => leaveToBuild('template')} title="Use one of our tests" hint="Ready-made tests written by our team. We make your own copy." />
           <Choice selected={source === 'mine'} onClick={() => setSource('mine')} title="Use a test I already made" hint={tests.data?.length ? `${tests.data.length} to choose from` : 'You have not made one yet'} />
           {source === 'mine' && (
@@ -163,7 +180,7 @@ export default function PostJob() {
             </ul>
           )}
           <Choice selected={source === 'build'} onClick={() => leaveToBuild('build')} title="Build a new test" hint="Pick the role, level and topics, or write your own questions." />
-          {chosen && (
+          {chosen && source !== 'role' && (
             <div className="rounded-2xl border border-line bg-white p-4">
               <p className="font-semibold">If someone does not pass, can they try again?</p>
               <div role="group" aria-label="Retakes" className="mt-3 flex flex-wrap gap-2">
@@ -182,8 +199,12 @@ export default function PostJob() {
       body: (
         <div className="space-y-4">
           <p className="text-lg text-muted">Your job goes live straight away, on the jobs page and on its own link.</p>
-          {gate === 'test' && !chosen && !tests.isLoading && <p className="font-semibold text-accent">Pick a test first, or go back and let people apply directly.</p>}
-          {gate === 'test' && chosen && (
+          {gate === 'test' && !chosen && !pack && !tests.isLoading && <p className="font-semibold text-accent">Pick a test first, or go back and let people apply directly.</p>}
+          {gate === 'test' && pack && source === 'role' && (
+            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">Ready-made test for {pack.name}</span><br />
+              <span className="text-muted">Applicants take it before they apply. You see them ranked, best first.</span></p>
+          )}
+          {gate === 'test' && chosen && source !== 'role' && (
             <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{chosen.title}</span><br />
               <span className="text-muted">Applicants must take this test and pass before they can apply.</span></p>
           )}
@@ -194,7 +215,7 @@ export default function PostJob() {
   ] as WizardStep[])
 
   const idx = Math.min(i, steps.length - 1)
-  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (gate === 'open' || (gate === 'test' && Boolean(chosen)))
+  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (gate === 'open' || (gate === 'test' && (Boolean(chosen) || (source === 'role' && Boolean(pack)))))
 
   const preview = (
     <article className="rounded-3xl border border-line bg-white p-6">
@@ -206,7 +227,7 @@ export default function PostJob() {
       {salary && <p className="mt-3 text-sm font-semibold">{salary}</p>}
       {description && <p className="mt-3 line-clamp-4 whitespace-pre-line text-sm text-muted">{description}</p>}
       <div className="mt-4 rounded-2xl bg-chip p-3 text-sm">
-        {gate === 'test' ? <><span className="font-semibold">Take a test to apply</span>{chosen && <span className="text-muted"> · {chosen.title}</span>}</> : gate === 'open' ? <span className="font-semibold">Apply directly</span> : <span className="text-muted">How to apply: not chosen yet</span>}
+        {gate === 'test' ? <><span className="font-semibold">Take a test to apply</span>{source === 'role' && pack ? <span className="text-muted"> · {pack.name}</span> : chosen && <span className="text-muted"> · {chosen.title}</span>}</> : gate === 'open' ? <span className="font-semibold">Apply directly</span> : <span className="text-muted">How to apply: not chosen yet</span>}
       </div>
     </article>
   )

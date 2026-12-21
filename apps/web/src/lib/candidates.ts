@@ -1,8 +1,9 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { rpc } from './tests'
+import type { ScoreResult } from './tests'
 
 export type CandidateRow = {
-  attempt: string; test_id: string; test: string; percent: number | null; passed: boolean | null; needs_review: boolean
+  attempt: string; test_id: string; test: string; percent: number | null; passed: boolean | null; needs_review: boolean; result?: ScoreResult | null
   submitted_at: string; guest: boolean; name: string; email: string; profile: string | null
   track: string | null; level: string | null; place: string | null
   blur: number; paste: number
