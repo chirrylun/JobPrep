@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { IllegalAction, act, randomSeed, replay, scoreAttempt, start, validateScenario, view, type PlayerAction, type Scenario, type SimState } from '@jobprep/sim'
+import { IllegalAction, act, randomSeed, replay, scoreAttempt, start, validateScenario, view, type PlayerAction, type Result as ScoreResult, type Scenario, type SimState } from '@jobprep/sim'
 
 // Simulation routes. The browser only ever sends which button was pressed.
 // State, hidden rules and scoring stay here, and the score is rebuilt from the saved log.
-//   POST /sim/start              { slug }                       start, or carry on with an unfinished attempt
+//   POST /sim/start              { testAttemptId }              open the simulation of a test the person has started (or carry on)
 //   GET  /sim/attempts/:id                                      the current screen (for refresh or a dropped connection)
 //   POST /sim/attempts/:id/act   { seq, actionId, thingId? }    one decision
 //   POST /sim/attempts/:id/finish                               the score
@@ -53,27 +53,44 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
   }
 
   app.post('/sim/start', async (req, reply) => {
-    const body = z.object({ slug: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/) }).safeParse(req.body)
+    const body = z.object({ testAttemptId: z.string().uuid() }).safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: 'Bad request' })
     const uid = userId(req)
-    const scenarioId = await latestPublished(db, body.data.slug)
+
+    // A simulation is only ever opened from a test the person started, so retakes, limits and links all work as for any test.
+    const { data: ta } = await db.from('test_attempts').select('id, status, test_id').eq('id', body.data.testAttemptId).eq('user_id', uid).maybeSingle()
+    if (!ta) return reply.code(404).send({ error: 'Not found' })
+    if (ta.status !== 'in_progress') return reply.code(409).send({ error: 'Finished' })
+    const { data: test } = await db.from('tests').select('settings').eq('id', ta.test_id).maybeSingle()
+    const slug = (test?.settings as { sim?: string } | null)?.sim
+    if (!slug) return reply.code(404).send({ error: 'Not found' })
+
+    // Carry on where they stopped.
+    const { data: open } = await db.from('sim_attempts').select('*').eq('test_attempt_id', ta.id).maybeSingle()
+    if (open) {
+      const loadedOpen = await loadById(db, open.scenario_id)
+      if (!loadedOpen) return reply.code(500).send({ error: 'This test is not ready' })
+      return { attemptId: open.id, status: open.status, view: view(loadedOpen.scenario, open.state as SimState) }
+    }
+
+    const scenarioId = await latestPublished(db, slug)
     if (!scenarioId) return reply.code(404).send({ error: 'Not found' })
     const loaded = await loadById(db, scenarioId)
     if (!loaded) return reply.code(500).send({ error: 'This test is not ready' })
-
-    // Carry on where they stopped, if there is a live attempt.
-    const { data: open } = await db.from('sim_attempts').select('*').eq('user_id', uid).eq('scenario_id', scenarioId).eq('status', 'in_progress').order('started_at', { ascending: false }).limit(1).maybeSingle()
-    if (open && !expired(open)) return { attemptId: open.id, view: view(loaded.scenario, open.state as SimState) }
-
     const seed = randomSeed()
     const state = start(loaded.scenario, seed)
     const limit = loaded.scenario.timeLimitSeconds
     const { data, error } = await db.from('sim_attempts').insert({
-      user_id: uid, scenario_id: scenarioId, seed, state, turn: 0,
+      user_id: uid, scenario_id: scenarioId, seed, state, turn: 0, test_attempt_id: ta.id,
       expires_at: limit ? new Date(Date.now() + limit * 1000).toISOString() : null,
     }).select('id').single()
-    if (error || !data) return reply.code(500).send({ error: 'Could not start' })
-    return { attemptId: data.id, view: view(loaded.scenario, state) }
+    if (error || !data) {
+      // Two taps at once: the other one won. Use its attempt.
+      const { data: again } = await db.from('sim_attempts').select('*').eq('test_attempt_id', ta.id).maybeSingle()
+      if (again) return { attemptId: again.id, status: again.status, view: view(loaded.scenario, again.state as SimState) }
+      return reply.code(500).send({ error: 'Could not start' })
+    }
+    return { attemptId: data.id, status: 'in_progress', view: view(loaded.scenario, state) }
   })
 
   app.get('/sim/attempts/:id', async (req, reply) => {
@@ -142,7 +159,11 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     const sc = loaded.scenario
 
     // Already scored: give the same answer again.
-    if (a.status === 'submitted' && a.result) return seekerResult(a.result)
+    if (a.status === 'submitted' && a.result) {
+      // If saving the score to the test failed last time, finish that now. It does nothing when already saved.
+      if (a.test_attempt_id) await db.rpc('finish_sim_test_attempt', { p_attempt: a.test_attempt_id, p_result: testResult(sc, a.result) })
+      return seekerResult(a.result)
+    }
 
     const { data: events } = await db.from('sim_events').select('seq, action_id, thing_id').eq('attempt_id', id).order('seq')
     const log: PlayerAction[] = (events ?? []).map((e) => ({ actionId: e.action_id, thingId: e.thing_id ?? undefined }))
@@ -153,8 +174,27 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     const result = scoreAttempt(sc, Number(a.seed), log)
     const { error } = await db.from('sim_attempts').update({ status: 'submitted', finished_at: new Date().toISOString(), result }).eq('id', id).eq('status', 'in_progress')
     if (error) return reply.code(500).send({ error: 'Could not save' })
+    // Put the score where every other test's score lives, so ranking, results and job applications read it as usual.
+    if (a.test_attempt_id) {
+      const { error: tErr } = await db.rpc('finish_sim_test_attempt', { p_attempt: a.test_attempt_id, p_result: testResult(sc, result) })
+      if (tErr) return reply.code(500).send({ error: 'Could not save' })
+    }
     return seekerResult(result)
   })
+}
+
+/** The same shape the ranking screens already read for role tests: a band, an overall score and one ratio per area. */
+function testResult(sc: Scenario, r: ScoreResult) {
+  const weight = new Map(sc.scoring.skills.map((s) => [s.id, s.weight]))
+  return {
+    band: r.band,
+    overall: r.overall,
+    competencies: r.skills.map((s) => ({ key: s.id, name: s.label, weight: weight.get(s.id) ?? 1, ratio: Math.round(s.score) / 100 })),
+    missing: [] as string[],
+    claims: [] as unknown[],
+    strongest: r.strongest,
+    weakest: r.weakest,
+  }
 }
 
 /** The seeker sees a score, a short status and at most one strength and one gap. Nothing else. */

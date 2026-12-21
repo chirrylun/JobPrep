@@ -97,13 +97,17 @@ export default function TestLanding() {
               <div className="mt-4 flex flex-wrap gap-2"><span className={chip}>{trackName(t.track)}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty ? <span className={chip}><Stars level={t.difficulty} size={12} /></span> : null}</div>
 
               <ul className="mt-8 space-y-3 text-lg">
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.max_attempts > 1 ? `${t.max_attempts} attempts allowed (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'One attempt.'} Pass mark {t.pass_mark}%</li>
+                {t.questions === 0
+                  ? <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />A hands-on test: you make a few decisions, one at a time.</li>
+                  : <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>}
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions === 0 ? (t.duration_minutes ? `About ${t.duration_minutes} minutes. Your progress is saved if you lose connection.` : 'Your progress is saved if you lose connection.') : t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
+                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.max_attempts > 1 ? `${t.max_attempts} attempts allowed (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'One attempt.'}{t.pass_mark > 0 && <> Pass mark {t.pass_mark}%</>}</li>
               </ul>
-              <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
-                Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score. Copying the questions is switched off during the test.
-              </p>
+              {t.questions > 0 && (
+                <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
+                  Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score. Copying the questions is switched off during the test.
+                </p>
+              )}
               {!member && (
                 <p className="mt-3 max-w-xl px-1 text-sm text-muted">
                   That is all they see if you take it as a guest. If you create a profile with your skills and projects, they can see those next to your score too.

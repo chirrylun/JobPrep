@@ -70,9 +70,13 @@ function Apply({ job }: { job: JobDetail }) {
       <h2 className="text-2xl">Take a short test to apply</h2>
       <p className="mt-2 text-muted">{job.company} asks everyone to pass this test first, so your skills are seen before your CV.</p>
       <ul className="mt-4 space-y-1 text-lg">
-        <li><span className="font-semibold">{t.questions}</span> questions</li>
-        <li>{t.duration_minutes ? <><span className="font-semibold">{t.duration_minutes}</span> minutes</> : 'No time limit'}</li>
-        <li>Pass mark <span className="font-semibold">{t.pass_mark}%</span></li>
+        {t.questions === 0
+          ? <li>A short hands-on test: you make a few decisions, one at a time</li>
+          : <>
+              <li><span className="font-semibold">{t.questions}</span> questions</li>
+              <li>{t.duration_minutes ? <><span className="font-semibold">{t.duration_minutes}</span> minutes</> : 'No time limit'}</li>
+            </>}
+        {t.pass_mark > 0 && <li>Pass mark <span className="font-semibold">{t.pass_mark}%</span></li>}
       </ul>
       {t.best && <p className="mt-4 rounded-2xl bg-chip p-4 font-semibold">Your last score was {t.best.percent ?? 0}%. You need {t.pass_mark}%.</p>}
       {used

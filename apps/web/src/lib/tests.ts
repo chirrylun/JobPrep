@@ -19,16 +19,18 @@ export type TakeItem = {
 }
 export type TakeAttempt =
   | { id: string; title: string; status: 'submitted' | 'expired'; mode: string }
-  | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; expires_at: string | null; now: string; answers: Record<string, Answer>; items: TakeItem[] }
+  | { id: string; title: string; status: 'in_progress'; mode: 'real'; sim: true; minutes: number | null }
+  | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; sim?: undefined; expires_at: string | null; now: string; answers: Record<string, Answer>; items: TakeItem[] }
 export type ReviewItem = {
   position: number; kind: string; difficulty?: number | null; prompt: string; explanation: string | null; selected: string[] | null; text: string | null
   options: { id: string; text: string; correct: boolean; why: string }[] | null; model_answer: string | null
   key_points: { point: string }[] | null
 }
-export type Result = { status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null; pack?: boolean }
+export type Result = { sim?: boolean; band?: string | null; strongest?: string | null; weakest?: string | null; status: string; title: string; mode: 'practice' | 'real'; percent: number | null; passed: boolean | null; pass_mark: number; needs_review: boolean; review: ReviewItem[] | null; pack?: boolean }
 export type LaunchedTest = { id: string; title: string; slug: string; track: string; level: string; duration_minutes: number | null; created_at: string; listed: boolean; taken: number; average: number | null; max_attempts: number; allow_sharing?: boolean }
 /** How a person did on a ready-made role test: weighted by what matters for the role. */
 export type ScoreResult = {
+  sim?: boolean; strongest?: string; weakest?: string
   band: string; overall: number; missing: string[]
   competencies: { key: string; name: string; weight: number; ratio: number }[]
   claims: { label: string; value: number | null; needed: number | null; unit: string }[]
@@ -37,6 +39,7 @@ export const MISSING_BAND = 'Missing a must-have'
 export type ResultRow = { attempt: string; result?: ScoreResult | null; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number; attempts?: number }
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
 export type TestPreview = {
+  sim?: boolean
   title: string; duration_minutes: number | null; track: string; level: string; pass_mark: number; company: string | null
   questions: number; own: boolean; max_attempts: number; attempts_used: number; difficulty: number | null
   attempt: { id: string; status: string; percent: number | null; passed: boolean | null; submitted_at: string | null } | null

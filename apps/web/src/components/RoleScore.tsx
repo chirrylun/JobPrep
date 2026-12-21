@@ -16,6 +16,11 @@ const shown = (v: number | null, unit: string) =>
 
 /** How a person did on a ready-made role test: what is missing, what they said, and each area. Opens on tap. */
 export function ScoreDetail({ result }: { result: ScoreResult }) {
+  // Simulation tests: the recruiter gets one strength and one gap, nothing more.
+  if (result.sim) {
+    const line = [result.strongest, result.weakest].filter(Boolean).join(' · ')
+    return line ? <p className="mt-3 text-sm text-muted">{line}</p> : null
+  }
   return (
     <details className="mt-3 rounded-2xl bg-chip px-4 py-3">
       <summary className="cursor-pointer text-sm font-semibold">See the breakdown</summary>

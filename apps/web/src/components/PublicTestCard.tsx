@@ -19,7 +19,7 @@ export default function PublicTestCard({ t }: { t: PublicTest }) {
         </div>
         <h3 className="mt-1 text-xl font-extrabold leading-tight">{t.title}</h3>
         <div className="mt-3 flex flex-wrap gap-2"><span className={chip}>{trackName(t.track)}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty ? <span className={chip}><Stars level={t.difficulty} size={12} /></span> : null}</div>
-        <p className="mt-auto pt-4 text-sm text-muted">{t.questions} questions · {t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}</p>
+        <p className="mt-auto pt-4 text-sm text-muted">{t.questions === 0 ? 'Hands-on test' : `${t.questions} questions`} · {t.duration_minutes ? `${t.duration_minutes} min` : t.questions === 0 ? 'a few minutes' : 'no time limit'}</p>
       </Link>
     </li>
   )

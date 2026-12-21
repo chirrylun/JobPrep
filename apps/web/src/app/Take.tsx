@@ -14,6 +14,7 @@ import { rememberedJob, usePublicJob } from '../lib/jobs'
 import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestError, usePublicTests } from '../lib/tests'
 import type { Answer, Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
+import { SimRunner } from './SimPlayer'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -73,10 +74,11 @@ export function TestRunner() {
   if (load.isLoading) return <p className="text-muted">Loading your test…</p>
   if (load.error || !load.data) return <Card><p>We could not open that test.</p><Link className="mt-3 inline-block font-semibold underline" to="/">Back to JobPrep</Link></Card>
   if (load.data.status !== 'in_progress') return <ResultLoader id={id} />
+  if (load.data.sim) return <SimRunner key={id} id={id} title={load.data.title} />
   return <Runner key={id} id={id} attempt={load.data} />
 }
 
-type Live = Extract<TakeAttempt, { status: 'in_progress' }>
+type Live = Extract<TakeAttempt, { status: 'in_progress'; items: TakeItem[] }>
 
 function Runner({ id, attempt }: { id: string; attempt: Live }) {
   const queryClient = useQueryClient()
@@ -228,7 +230,15 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
   return (
     <div className="mx-auto max-w-2xl fade-up">
       <Kicker>{result.title}</Kicker>
-      {result.pack ? <h1 className="mt-2 text-4xl font-extrabold tracking-tight">Thank you. Your answers are in.</h1> : <>
+      {result.pack ? <h1 className="mt-2 text-4xl font-extrabold tracking-tight">Thank you. Your answers are in.</h1> : result.sim ? <>
+        <h1 className="mt-2 text-5xl font-extrabold tracking-tight">{result.percent ?? 0}%</h1>
+        {(result.strongest || result.weakest) && (
+          <details className="mt-3 max-w-sm rounded-2xl bg-chip px-4 py-3">
+            <summary className="cursor-pointer font-semibold">How you did</summary>
+            {result.strongest && <p className="mt-2">{result.strongest}</p>}
+            {result.weakest && <p className="mt-1">{result.weakest}</p>}
+          </details>
+        )}</> : <>
         <h1 className="mt-2 text-5xl font-extrabold tracking-tight">{result.percent ?? 0}%</h1>
         <p className="mt-2 text-lg text-muted">
           {result.passed ? `You passed (pass mark ${result.pass_mark}%).` : `Pass mark is ${result.pass_mark}%.`}
@@ -242,12 +252,12 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
       )}
       {real && jobSlug && (
         <Card className="mt-4 border-ink">
-          <p className="font-semibold">{result.passed ? (result.pack ? 'You can apply for the job now.' : 'You passed. You can apply for the job now.') : 'This test was part of a job application.'}</p>
+          <p className="font-semibold">{result.passed ? (result.pack || result.sim ? 'You can apply for the job now.' : 'You passed. You can apply for the job now.') : 'This test was part of a job application.'}</p>
           <Link to={`/j/${jobSlug}`} className="mt-3 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">{result.passed ? 'Continue to apply' : 'Back to the job'}</Link>
         </Card>
       )}
-      {attemptId && !result.pack && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
-      {attemptId && !result.pack && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && !result.pack && !result.sim && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
+      {attemptId && !result.pack && !result.sim && result.status === 'submitted' && <ShareCard attemptId={attemptId} percent={result.percent ?? 0} />}
       {result.review && (
         <ol className="mt-8 space-y-4">
           {result.review.map((q, n) => {
