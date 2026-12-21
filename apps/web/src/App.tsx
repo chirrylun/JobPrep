@@ -28,6 +28,7 @@ import Candidates from './app/Candidates'
 import Discover from './app/Discover'
 import SharesPage from './admin/SharesPage'
 import AdminJobsPage from './admin/JobsPage'
+import RoleRequestsPage from './admin/RoleRequestsPage'
 import ReferPage from './app/ReferPage'
 import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="guests" element={<GuestsPage />} />
         <Route path="shares" element={<SharesPage />} />
         <Route path="jobs" element={<AdminJobsPage />} />
+        <Route path="requests" element={<RoleRequestsPage />} />
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="templates" element={<TemplatesPage />} />

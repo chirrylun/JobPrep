@@ -393,6 +393,17 @@ export type AdminJobRow = {
   id: string; title: string; company: string; location: string; status: 'open' | 'closed'; guarded: boolean
   created_at: string; owner_id: string; owner: string; test_title: string | null; applications: number; shortlisted: number
 }
+export type RoleRequest = { id: string; role: string; status: 'open' | 'done'; created_at: string; done_at: string | null; user_id: string; email: string }
+export const ROLE_REQUESTS_KEY = ['admin', 'role-requests'] as const
+export async function fetchRoleRequests(): Promise<RoleRequest[]> {
+  const { data, error } = await db().rpc('admin_role_requests')
+  if (error) throw error
+  return data as RoleRequest[]
+}
+export async function finishRoleRequest(id: string): Promise<void> {
+  const { error } = await db().rpc('admin_finish_role_request', { p_id: id })
+  if (error) throw error
+}
 export const JOB_STATS_KEY = ['admin', 'job-stats'] as const
 export const JOBS_KEY = ['admin', 'jobs'] as const
 export async function fetchJobStats(): Promise<JobStats> {

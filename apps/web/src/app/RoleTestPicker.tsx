@@ -21,8 +21,9 @@ export default function RoleTestPicker({ jobTitle, value, onChange }: { jobTitle
   const [stage, setStage] = useState<Stage | null>(null)
   const [pack, setPack] = useState<RolePack | null>(null)
   const [vars, setVars] = useState<Record<string, number>>(value?.vars ?? {})
-  const [ask, setAsk] = useState('')
-  const [sent, setSent] = useState(false)
+  const [ask, setAsk] = useState(jobTitle.trim().slice(0, 80))
+  const [sent, setSent] = useState('')
+  const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
 
   const fromValue = value ? all.find((p) => p.slug === value.slug) : undefined
@@ -43,8 +44,9 @@ export default function RoleTestPicker({ jobTitle, value, onChange }: { jobTitle
     setStage(p.variables.length ? 'numbers' : 'done')
   }
   async function tell() {
-    setErr('')
-    try { await requestRole(ask); setSent(true) } catch { setErr('Please type the role in a few words.') }
+    setErr(''); setSending(true)
+    try { await requestRole(ask); setSent(ask.trim()) } catch (e) { setErr(e instanceof Error && e.message !== 'Something went wrong. Please try again.' ? e.message : 'We could not send that. Please check the role and try again.') }
+    setSending(false)
   }
 
   if (now === 'suggest' && chosenPack) {
@@ -72,13 +74,21 @@ export default function RoleTestPicker({ jobTitle, value, onChange }: { jobTitle
             </div>
           </div>
         ))}
-        <details className="rounded-2xl border border-line bg-white p-4">
+        <details className="rounded-2xl border border-line bg-white p-4" open={!match}>
           <summary className="cursor-pointer font-semibold">Can't find your role?</summary>
-          {sent ? <p className="mt-3 text-muted">Thank you. We have noted it and will build it. You can use your own questions in the meantime.</p> : (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <input aria-label="Your role" value={ask} maxLength={80} onChange={(e) => setAsk(e.target.value)} placeholder="Type the role, for example Fleet Manager"
-                className="min-w-0 flex-1 rounded-2xl border border-line bg-white px-4 py-3 outline-none focus:border-ink" />
-              <Button type="button" disabled={ask.trim().length < 2} onClick={() => void tell()}>Tell us</Button>
+          {sent ? (
+            <div role="status" className="mt-3 rounded-2xl bg-leaf-soft p-4">
+              <p className="font-semibold text-leaf">We have your request for "{sent}".</p>
+              <p className="mt-1 text-sm">A member of our team will reach out to you within 24 hours, and we will tell you in your inbox when it is done.</p>
+            </div>
+          ) : (
+            <div className="mt-3">
+              <p className="mb-2 text-sm text-muted">Tell us the role and we will build a ready-made test for it.</p>
+              <div className="flex flex-wrap gap-2">
+                <input aria-label="Your role" value={ask} maxLength={80} onChange={(e) => setAsk(e.target.value)} placeholder="Type the role, for example Fleet Manager"
+                  className="min-w-0 flex-1 rounded-2xl border border-line bg-white px-4 py-3 outline-none focus:border-ink" />
+                <Button type="button" disabled={ask.trim().length < 2 || sending} onClick={() => void tell()}>{sending ? 'Sending…' : 'Tell us'}</Button>
+              </div>
             </div>
           )}
           {err && <p role="alert" className="mt-2 font-semibold text-accent">{err}</p>}

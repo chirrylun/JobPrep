@@ -9,6 +9,7 @@ const NAV = [
   { to: '/admin/guests', label: 'Guests' },
   { to: '/admin/shares', label: 'Shares' },
   { to: '/admin/jobs', label: 'Jobs' },
+  { to: '/admin/requests', label: 'Role requests' },
   { to: '/admin/questions', label: 'Questions' },
   { to: '/admin/templates', label: 'Templates' },
   { to: '/admin/tests', label: 'Tests' },
