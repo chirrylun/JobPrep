@@ -1,0 +1,21 @@
+{
+  "name": "@jobprep/sim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scenario-driven simulation engine for role screening. Pure TypeScript, no database or network.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  }
+}

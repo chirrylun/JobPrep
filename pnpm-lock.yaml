@@ -199,6 +199,9 @@ importers:
       '@jobprep/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@jobprep/sim':
+        specifier: workspace:*
+        version: link:../../packages/sim
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
@@ -327,6 +330,22 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/sim:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
 
 packages:
 
