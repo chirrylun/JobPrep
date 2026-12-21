@@ -1,6 +1,6 @@
 import { trackName } from '../../../../packages/shared/src/index'
 import { useToast } from '../components/toastContext'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
@@ -18,12 +18,12 @@ import LimitNotice from './LimitNotice'
 import { NO_FILTERS, filterTemplates, guess } from '../components/templateFilter'
 import type { Filters } from '../components/templateFilter'
 import {
-  finished, LAUNCHED_KEY, createTestFromPack, deleteRecruiterTest, refreshTestData, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
+  finished, LAUNCHED_KEY, deleteRecruiterTest, matchRolePack, useRolePacks, launchTest, rpc, setTestListed, setTestRetakes, setTestSharing, slugFrom, startPractice, takenByTemplate, TestError, useAvailableTests, useLaunchedTests, useMyAttempts, usePublicTests,
 } from '../lib/tests'
 import type { AvailableTest, TestResults } from '../lib/tests'
 import { BandChip, ScoreDetail } from '../components/RoleScore'
-import RoleTestPicker from './RoleTestPicker'
-import type { PackChoice } from './RoleTestPicker'
+import { RoleDetails, RoleGrid } from './PickRole'
+import { roleOptions } from './roleOptions'
 
 const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -489,66 +489,57 @@ function RecruiterTests() {
 export function NewTestPage() {
   const account = useAccount()
   const { data, isLoading } = useAvailableTests()
+  const packs = useRolePacks()
   const use = useUseTemplate()
+  const navigate = useNavigate()
   // Coming from "post a job": start on the role that job is for, so a sales job is not shown a frontend test.
   const forJob = inJobFlow() ? loadDraft<{ title?: string }>()?.title?.trim() ?? '' : ''
-  const [start] = useState<Filters>(() => (forJob ? guess(forJob, '') : NO_FILTERS))
-  const [filters, setFilters] = useState<Filters>(start)
-  const [showAny, setShowAny] = useState(false)
-  const [pack, setPack] = useState<PackChoice | null>(null)
-  const [making, setMaking] = useState(false)
-  const [packError, setPackError] = useState('')
-  const navigate = useNavigate()
-  const qc = useQueryClient()
+  const all = useMemo(() => (data ?? []).filter((t) => t.mode === 'real'), [data])
+  const options = useMemo(() => roleOptions(all, packs.data ?? []), [all, packs.data])
+  const suggested = useMemo(() => {
+    if (!forJob) return null
+    const pack = matchRolePack(forJob, packs.data ?? [])
+    if (pack) return `pack:${pack.slug}`
+    const track = guess(forJob, '').track
+    return track && options.some((o) => o.key === `track:${track}`) ? `track:${track}` : null
+  }, [forJob, packs.data, options])
+  const [picked, setPicked] = useState<string | null | undefined>(undefined)
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   if (account && account.active !== 'recruiter') return <Navigate to="/app/tests" replace />
 
-  async function makeFromPack() {
-    if (!pack) return
-    setMaking(true); setPackError('')
-    try {
-      const r = await createTestFromPack(pack.slug, pack.vars)
-      await refreshTestData(qc)
-      navigate(`/app/tests/${r.id}`, { state: { created: true } })
-    } catch (e) {
-      setPackError(e instanceof TestError && (e.message === 'FREE_LIMIT' || e.message === 'PRO_LIMIT') ? 'You have used all the tests your plan allows. Upgrade to add more.' : e instanceof TestError ? e.message : 'Could not create the test.')
-      setMaking(false)
-    }
-  }
-  const all = (data ?? []).filter((t) => t.mode === 'real')
-  const noMatchForJob = Boolean(forJob) && !start.track && !showAny && !filters.track
-  const list = noMatchForJob ? [] : filterTemplates(all, filters)
+  const current = picked === undefined ? suggested : picked
+  const role = options.find((o) => o.key === current)
+  const pack = role?.slug ? (packs.data ?? []).find((p) => p.slug === role.slug) : undefined
+  const build = () => navigate('/app/tests/new')
+  const list = role?.track ? filterTemplates(all, { ...filters, track: role.track }) : []
 
   return (
     <div className="space-y-6 fade-up">
-      <Link to="/app/tests/new" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Build your own instead</Link>
-      <Head kicker="Tests" title="Pick a test" text="Choose one of ours. We make your own copy with a link you can send, and you can edit it afterwards." />
+      {role
+        ? <button type="button" className="inline-block pb-3 font-medium text-muted hover:text-ink" onClick={() => { setPicked(null); setFilters(NO_FILTERS) }}>← All roles</button>
+        : <Link to="/app/tests/new" className="inline-block pb-3 font-medium text-muted hover:text-ink">← Build your own instead</Link>}
+      <Head kicker="Tests" title={role ? role.name : 'What role are you hiring for?'}
+        text={role ? 'Choose a test for this role. We make your own copy with a link you can send, and you can edit it afterwards.' : 'Pick the role and we will show the tests for it.'} />
       <TemplateError error={use.error} />
-      {!forJob && (
-        <section aria-label="Ready-made test for a role" className="space-y-3">
-          <h2 className="text-2xl">Hiring for a specific role?</h2>
-          <RoleTestPicker jobTitle="" value={pack} onChange={setPack} />
-          {pack && <div className="flex items-center gap-3"><Button type="button" disabled={making} onClick={() => void makeFromPack()}>{making ? 'Creating…' : 'Create the test'}</Button></div>}
-          {packError && <p role="alert" className="font-semibold text-accent">{packError}</p>}
-        </section>
+      {(isLoading || packs.isLoading) && <p className="text-muted">Loading…</p>}
+      {!role && !isLoading && !packs.isLoading && (
+        <>
+          {forJob && <p className="rounded-2xl bg-chip p-4">We do not have a ready-made test for "{forJob}" yet. Pick the closest role below, or build your own.</p>}
+          <RoleGrid options={options} onPick={(k) => { setPicked(k); setFilters(NO_FILTERS) }} onBuild={build} />
+        </>
       )}
-      {!forJob && <h2 className="pt-2 text-2xl">Or pick a technical test</h2>}
-      {isLoading && <p className="text-muted">Loading…</p>}
-      {all.length > 0 && <TemplateFilters items={all} value={filters} onChange={setFilters} />}
-      {!isLoading && all.length === 0 && <Card><p className="text-lg text-muted">No tests are ready to send yet. Check back soon.</p></Card>}
-      {noMatchForJob && (
-        <Card>
-          <p className="text-lg font-semibold">We do not have a ready-made test for "{forJob}" yet.</p>
-          <p className="mt-1 text-muted">Our tests cover frontend, backend and data analyst roles. For anything else, build one with your own questions so applicants are tested on the real job.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Link to="/app/tests/new" className="rounded-full bg-ink px-6 py-3 font-semibold text-white">Build your own test</Link>
-            <button type="button" className="font-semibold underline" onClick={() => setShowAny(true)}>Browse all our tests anyway</button>
-          </div>
-        </Card>
+      {role && pack && <RoleDetails pack={pack} onBuild={build} />}
+      {role?.track && (
+        <>
+          <TemplateFilters items={all.filter((t) => t.track === role.track)} value={{ ...filters, track: role.track }}
+            onChange={(f) => { if (f.track !== role.track) setPicked(f.track ? `track:${f.track}` : null); setFilters(f) }} />
+          {list.length === 0 && <Card><p className="text-lg text-muted">No tests match those filters. <button type="button" className="font-semibold underline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button></p></Card>}
+          <ul className="grid gap-4 md:grid-cols-2">
+            {list.map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
+          </ul>
+          <button type="button" className="font-semibold underline" onClick={build}>Not what you need? Build your own test</button>
+        </>
       )}
-      {!noMatchForJob && all.length > 0 && list.length === 0 && <Card><p className="text-lg text-muted">No tests match those filters. <button type="button" className="font-semibold underline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button></p></Card>}
-      <ul className="grid gap-4 md:grid-cols-2">
-        {list.map((t) => <TemplateCard key={t.id} t={t} busy={use.busy === t.id} onUse={() => void use.go(t)} />)}
-      </ul>
     </div>
   )
 }

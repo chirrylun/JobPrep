@@ -5,11 +5,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { afterTestMade, inJobFlow } from '../lib/jobs'
-import { LAUNCHED_KEY, TestError, createRecruiterTest, createTestFromPack, setTestAiTraining, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createRecruiterTest, setTestAiTraining, setTestRetakes, useBankCount, useBankSummary, useSamples } from '../lib/tests'
 import type { BuilderSlot, CustomQuestion } from '../lib/tests'
 import CustomQuestions from './CustomQuestions'
-import RoleTestPicker from './RoleTestPicker'
-import type { PackChoice } from './RoleTestPicker'
 import LimitNotice from './LimitNotice'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
@@ -73,10 +71,9 @@ export default function BuildTest() {
   const suggestedLevel = (LEVELS.map((l) => l.value) as string[]).includes(first(answers.hireLevel) ?? '') ? (first(answers.hireLevel) as Level) : null
 
   const [i, setI] = useState(0)
-  const [start, setStart] = useState<'build' | 'pick' | 'role' | null>(null)
+  const [start, setStart] = useState<'build' | 'pick' | null>(null)
   const [track, setTrack] = useState<TrackChoice | null>(null)
   const [otherRole, setOtherRole] = useState('')
-  const [pack, setPack] = useState<PackChoice | null>(null)
   const [level, setLevel] = useState<Level | null>(suggestedLevel)
   const [source, setSource] = useState<'ours' | 'mine' | 'both' | null>(null)
   const [aiOk, setAiOk] = useState(false)
@@ -118,19 +115,6 @@ export default function BuildTest() {
   const useMine = src === 'mine' || src === 'both'
   const tooMany = useOurs && count !== null && count > have
 
-  async function createFromPack() {
-    if (!pack) return
-    setBusy(true); setError('')
-    try {
-      const r = await createTestFromPack(pack.slug, pack.vars)
-      await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      navigate(inJobFlow() ? afterTestMade(r.id) : `/app/tests/${r.id}`, { state: { created: true } })
-    } catch (e) {
-      setError(e instanceof TestError && (e.message === 'FREE_LIMIT' || e.message === 'PRO_LIMIT') ? 'You have used all the tests your plan allows. Upgrade to add more.' : e instanceof TestError ? e.message : 'Could not create the test.')
-      setBusy(false)
-    }
-  }
-
   async function create() {
     if (!track || !roleOk || !level || (useOurs && !count) || (useMine && custom.length === 0)) return
     setBusy(true); setError('')
@@ -155,17 +139,8 @@ export default function BuildTest() {
       canContinue: start === 'build',
       body: (
         <div className="grid gap-3">
-          <Choice selected={start === 'role'} onClick={() => { setStart('role'); setPack(null) }} title="Ready-made test for a role"
-            hint="Sales, management and more. We set the questions and rank your applicants for you." badge={<span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-bold text-leaf">Recommended</span>} />
-          {start === 'role' && (
-            <div className="space-y-4 pl-1">
-              <RoleTestPicker jobTitle="" value={pack} onChange={setPack} />
-              {pack && <Button type="button" disabled={busy} onClick={() => void createFromPack()}>{busy ? 'Creating…' : 'Create the test and get the link'}</Button>}
-              {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
-            </div>
-          )}
           <Choice selected={start === 'build'} onClick={() => { setStart('build'); setI((n) => n + 1) }} title="Build my own" hint="Pick the role, level, number of questions and topics. Takes about a minute." />
-          <Choice selected={start === 'pick'} onClick={() => { setStart('pick'); navigate('/app/tests/pick') }} title="Use one of ours" hint="Ready-made tests, written by our team" />
+          <Choice selected={start === 'pick'} onClick={() => { setStart('pick'); navigate('/app/tests/pick') }} title="Use one of ours" hint="Pick the role, then a ready-made test written by our team" />
         </div>
       ),
     },
