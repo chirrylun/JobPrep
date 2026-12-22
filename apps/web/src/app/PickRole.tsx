@@ -73,7 +73,8 @@ export function RoleRequest({ initial = '' }: { initial?: string }) {
 
 /** Step two for a ready-made role test: what applicants must have, what we check, then use it. */
 export function RoleDetails({ pack, onBuild }: { pack: RolePack; onBuild: () => void }) {
-  const preview = useRolePreview(pack.slug, {})
+  const [minutes, setMinutes] = useState(pack.minutes)
+  const preview = useRolePreview(pack.slug, { minutes })
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -81,28 +82,32 @@ export function RoleDetails({ pack, onBuild }: { pack: RolePack; onBuild: () => 
   async function use() {
     setBusy(true); setError('')
     try {
-      const r = await createTestFromPack(pack.slug, {})
+      const r = await createTestFromPack(pack.slug, { minutes })
       await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       navigate(inJobFlow() ? afterTestMade(r.id) : `/app/tests/${r.id}`, { state: { created: true } })
     } catch (e) { setError(e instanceof TestError ? e.message : 'Could not create the test.'); setBusy(false) }
   }
   const p = preview.data
+  const lo = pack.min_minutes, hi = pack.max_minutes
+  const choices = [...new Set([lo, 10, 15, 20, 30, 45, 60, hi, pack.minutes].filter((m) => m >= lo && m <= hi))].sort((a, b) => a - b)
   return (
     <div className="space-y-4">
       {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : error ? <p role="alert" className="font-semibold text-accent">{error}</p> : null}
       <Card>
         <h2 className="text-2xl font-extrabold">{pack.name}</h2>
-        <p className="mt-1 text-muted">Applicants confirm their experience and answer real scenarios. You see them ranked, with their strengths and gaps.</p>
-        {p ? (
-          <>
-            {p.musts.length > 0 && <>
-              <p className="mt-4 text-sm font-semibold text-muted">Applicants must have</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">{p.musts.map((m) => <li key={m}>{m}</li>)}</ul>
-            </>}
-            <p className="mt-4 text-sm font-semibold text-muted">What it checks</p>
-            <p className="mt-1 flex flex-wrap gap-2">{p.checks.map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1 text-sm">{c}</span>)}</p>
-          </>
-        ) : <p className="mt-4 text-muted">Loading…</p>}
+        <p className="mt-1 text-muted">Applicants do real tasks from the job. You see them ranked, with their strengths and gaps.</p>
+        <p className="mt-4 text-sm font-semibold text-muted">Time limit</p>
+        <div role="group" aria-label="Time limit" className="mt-2 flex flex-wrap gap-2">
+          {choices.map((m) => (
+            <button key={m} type="button" aria-pressed={m === minutes} onClick={() => setMinutes(m)}
+              className={`rounded-full px-4 py-2 font-semibold transition ${m === minutes ? 'bg-ink text-paper' : 'bg-chip hover:bg-line'}`}>{m} min</button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-muted">{p ? `About ${p.decisions} decisions. A longer limit means more decisions and a fuller picture.` : 'Loading…'}</p>
+        {p && p.checks.length > 0 && <>
+          <p className="mt-4 text-sm font-semibold text-muted">What it checks</p>
+          <p className="mt-1 flex flex-wrap gap-2">{p.checks.map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1 text-sm">{c}</span>)}</p>
+        </>}
         <div className="mt-5"><Button type="button" disabled={busy || !p} onClick={() => void use()}>{busy ? 'Creating…' : 'Use this test'}</Button></div>
       </Card>
       <button type="button" className="font-semibold underline" onClick={onBuild}>Build my own test instead</button>

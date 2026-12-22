@@ -23,7 +23,7 @@ export class SimError extends Error {
   constructor(message: string, code: number, view?: SimView) { super(message); this.code = code; this.view = view }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const { data: s } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
   const token = s.session?.access_token
   if (!token) throw new SimError('Please sign in again.', 401)

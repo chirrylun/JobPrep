@@ -189,10 +189,9 @@ export const replaceTestItem = (item: string, custom: CustomQuestion | null = nu
 export const addTestItem = (test: string, custom: CustomQuestion | null = null) => rpc<void>('add_test_item', { p_test: test, p_custom: custom })
 export const deleteRecruiterTest = (test: string) => rpc<void>('delete_recruiter_test', { p_test: test })
 
-/** Ready-made tests for a role. Recruiters never see the word "pack". */
-export type RoleVariable = { key: string; label: string; default: number; min: number; max: number; kind: 'naira' | 'count' }
-export type RolePack = { slug: string; name: string; area: string; aliases: string[]; variables: RoleVariable[]; minutes: number }
-export type RolePreview = { slug: string; name: string; minutes: number; musts: string[]; checks: string[] }
+/** Ready-made tests for a role. Recruiters never see the word "pack". They choose the time limit; the decisions follow from it. */
+export type RolePack = { slug: string; name: string; area: string; aliases: string[]; minutes: number; min_minutes: number; max_minutes: number }
+export type RolePreview = { slug: string; name: string; minutes: number; min_minutes: number; max_minutes: number; decisions: number; checks: string[] }
 export const useRolePacks = () => useQuery({ queryKey: ['tests', 'role-packs'], queryFn: () => rpc<RolePack[]>('role_packs_list'), staleTime: 10 * 60 * 1000 })
 export const useRolePreview = (slug: string | null, vars: Record<string, number>) =>
   useQuery({ queryKey: ['tests', 'role-preview', slug, vars], enabled: Boolean(slug), queryFn: () => rpc<RolePreview>('role_pack_preview', { p_slug: slug, p_vars: vars }), placeholderData: (x) => x })
