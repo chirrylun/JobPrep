@@ -114,22 +114,3 @@ const RETURN_KEY = 'jobprep.jobreturn.v1'
 export const rememberJob = (slug: string) => { try { sessionStorage.setItem(RETURN_KEY, slug) } catch { /* private window */ } }
 export const rememberedJob = () => { try { return sessionStorage.getItem(RETURN_KEY) } catch { return null } }
 export const forgetJob = () => { try { sessionStorage.removeItem(RETURN_KEY) } catch { /* private window */ } }
-
-/** A job being posted, kept while the recruiter goes off to build a test. */
-const DRAFT_KEY = 'jobprep.jobdraft.v1'
-export function saveDraft(d: unknown) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)) } catch { /* private window */ } }
-export function loadDraft<T>(): T | null { try { const s = sessionStorage.getItem(DRAFT_KEY); return s ? (JSON.parse(s) as T) : null } catch { return null } }
-export function clearDraft() { try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* private window */ } }
-
-/** Set while a recruiter is away building or picking a test for a job. The test screens read it to send them back. */
-const FLOW_KEY = 'jobprep.jobflow.v1'
-export const inJobFlow = () => { try { return sessionStorage.getItem(FLOW_KEY) === '1' } catch { return false } }
-export const setJobFlow = (on: boolean) => { try { if (on) sessionStorage.setItem(FLOW_KEY, '1'); else sessionStorage.removeItem(FLOW_KEY) } catch { /* private window */ } }
-
-/** Changing the test on a job that is already live: remember which job, then reuse the pick/build screens. */
-export function startTestChange(jobId: string, title: string) { saveDraft({ title, changeJob: jobId }); setJobFlow(true) }
-/** Where the pick/build screens send the recruiter once a test exists. */
-export function afterTestMade(testId: string): string {
-  const d = loadDraft<{ changeJob?: string }>()
-  return d?.changeJob ? `/app/jobs/${d.changeJob}?test=${testId}` : `/app/jobs/new?test=${testId}`
-}

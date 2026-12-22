@@ -122,7 +122,7 @@ export default function Start() {
     void supabase.from('account_roles').select('role').then(({ data }) => {
       if (!live || !data?.length) return // no roles yet: this is a new person finishing sign-up
       const role = wantedPath === 'hire' ? 'recruiter' : 'seeker'
-      navigate(`/app/switch/${role}${role === 'recruiter' ? '?next=/app/tests/new' : ''}`, { replace: true })
+      navigate(`/app/switch/${role}${role === 'recruiter' ? '?next=/app/jobs/new' : ''}`, { replace: true })
     })
     return () => { live = false }
   }, [signedIn, wantedPath, navigate])

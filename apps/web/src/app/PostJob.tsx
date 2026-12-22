@@ -1,25 +1,19 @@
-import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, setTestRetakes, useLaunchedTests } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createTestFromPack, matchRolePack, useRolePacks } from '../lib/tests'
+import { RoleChooser } from './PickRole'
+import type { RolePick } from './PickRole'
+import LimitNotice from './LimitNotice'
 import {
-  JOB_LEVEL, JOB_TYPE, WORK_MODE, JobError, MY_JOBS_KEY, clearDraft, createJob, inJobFlow, labelOf, loadDraft, saveDraft, setJobFlow,
+  JOB_LEVEL, JOB_TYPE, WORK_MODE, JobError, MY_JOBS_KEY, createJob, labelOf,
 } from '../lib/jobs'
 import type { JobLevel, JobType, WorkMode } from '../lib/jobs'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
-
-const setFlow = setJobFlow
-
-type Gate = 'test' | 'open' | null
-type Source = 'template' | 'mine' | 'build' | null
-type Draft = {
-  title: string; company: string; location: string; workMode: WorkMode; jobType: JobType; level: JobLevel
-  salary: string; description: string; gate: Gate; source: Source; test: string | null
-}
 
 const input = 'block w-full rounded-2xl border border-line bg-white px-4 py-4 text-xl outline-none focus:border-ink'
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
@@ -33,62 +27,44 @@ function Round({ on, children, onClick }: { on: boolean; children: React.ReactNo
   )
 }
 
-/** Recruiters: post a job one question at a time. Applicants can be asked to pass a test first. */
+/** Recruiters: post a job one question at a time. The job is protected by the role's test, and they get a link for the job. */
 export default function PostJob() {
   const account = useAccount()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [params] = useSearchParams()
-  const returned = params.get('test')
-  const tests = useLaunchedTests()
+  const packs = useRolePacks()
 
-  const saved = inJobFlow() ? loadDraft<Draft>() : null
   const company0 = first(account?.roles.recruiter?.answers?.company) ?? ''
-
-  const back = Boolean(returned && saved)
-  const [i, setI] = useState(back ? 99 : 0)
-  const [title, setTitle] = useState(saved?.title ?? '')
-  const [company, setCompany] = useState(saved?.company ?? '')
-  const [location, setLocation] = useState(saved?.location ?? '')
-  const [workMode, setWorkMode] = useState<WorkMode>(saved?.workMode ?? 'onsite')
-  const [jobType, setJobType] = useState<JobType>(saved?.jobType ?? 'full-time')
-  const [level, setLevel] = useState<JobLevel>(saved?.level ?? 'junior')
-  const [salary, setSalary] = useState(saved?.salary ?? '')
-  const [description, setDescription] = useState(saved?.description ?? '')
-  const [gate, setGate] = useState<Gate>(back ? 'test' : (saved?.gate ?? null))
-  const [source, setSource] = useState<Source>(saved?.source ?? null)
-  const [test, setTest] = useState<string | null>(back ? returned : (saved?.test ?? null))
-  const [retakes, setRetakes] = useState<number | null>(null)
+  const [i, setI] = useState(0)
+  const [title, setTitle] = useState('')
+  const [company, setCompany] = useState('')
+  const [location, setLocation] = useState('')
+  const [workMode, setWorkMode] = useState<WorkMode>('onsite')
+  const [jobType, setJobType] = useState<JobType>('full-time')
+  const [level, setLevel] = useState<JobLevel>('junior')
+  const [salary, setSalary] = useState('')
+  const [description, setDescription] = useState('')
+  const [pick, setPick] = useState<RolePick | null>(null)
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  // Back from building or picking a test: the test is already chosen and we start on the last step.
-  useEffect(() => { if (back) setFlow(false) }, [back])
 
   if (account && account.active !== 'recruiter') return <Navigate to="/app" replace />
 
   const shownCompany = company || company0
-  const chosen = tests.data?.find((t) => t.id === test) ?? null
-  const retakesNow = retakes ?? Math.max(0, (chosen?.max_attempts ?? 1) - 1)
-  const draft = (): Draft => ({ title, company: shownCompany, location, workMode, jobType, level, salary, description, gate, source, test })
-
-  function leaveToBuild(kind: 'template' | 'build') {
-    saveDraft({ ...draft(), source: kind }); setFlow(true)
-    navigate(kind === 'template' ? '/app/tests/pick' : '/app/tests/new')
-  }
-  function cancel() { clearDraft(); setFlow(false); navigate('/app/jobs') }
+  const role = packs.data?.find((p) => p.slug === pick?.slug) ?? null
+  const suggested = matchRolePack(title, packs.data ?? [])?.slug ?? null
+  function cancel() { navigate('/app/jobs') }
 
   async function post() {
     setBusy(true); setError('')
     try {
-      // How many times someone can retry a failed test is a setting on the test itself.
-      if (gate === 'test' && chosen && retakesNow !== chosen.max_attempts - 1) await setTestRetakes(chosen.id, retakesNow)
-      await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: gate === 'test' ? test : null })
-      clearDraft(); setFlow(false)
+      const made = pick ? await createTestFromPack(pick.slug, { minutes: pick.minutes }) : null
+      if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
+      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
       navigate(`/app/jobs/${r.id}`, { state: { created: true, slug: r.slug } })
-    } catch (e) { setError(e instanceof JobError ? e.message : 'Could not post the job.'); setBusy(false) }
+    } catch (e) { setError(e instanceof JobError || e instanceof TestError ? e.message : 'Could not post the job.'); setBusy(false) }
   }
 
   const steps: WizardStep[] = ([
@@ -140,66 +116,33 @@ export default function PostJob() {
       ),
     },
     {
-      key: 'apply', title: 'How should people apply?', help: 'A test shows you who can do the job before you read a single CV.',
-      canContinue: gate !== null,
+      key: 'protect', title: 'Which role is this for?', help: 'We attach the test for that role. Applicants do real tasks from the job before they can apply, and you see them ranked.',
+      canContinue: Boolean(pick) || open,
       body: (
-        <div className="grid gap-3">
-          <Choice selected={gate === 'test'} onClick={() => { setGate('test'); setI((n) => n + 1) }} title="They take a test first"
-            hint="Applicants must pass a JobsPrep test before the apply button opens. Only people who can do the work reach you." badge={<span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-bold text-leaf">Recommended</span>} />
-          <Choice selected={gate === 'open'} onClick={() => { setGate('open'); setTest(null); setI((n) => n + 1) }} title="They apply directly" hint="Anyone can apply straight away. No test." />
+        <div className="space-y-4">
+          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} pick={pick} suggested={suggested} onPick={(p) => { setPick(p); setOpen(false) }} />
+          <Choice selected={open} onClick={() => { setOpen(true); setPick(null) }} title="Skip the test for now" hint="Anyone can apply straight away. You can add the test later from the job." />
         </div>
       ),
     },
-    ...(gate === 'test' ? [{
-      key: 'test', title: 'Which test should they take?', help: 'You pick the role first, then a test for it. Applicants take it before they apply.',
-      canContinue: Boolean(test),
-      body: (
-        <div className="grid gap-3">
-          <Choice selected={source === 'template'} onClick={() => leaveToBuild('template')} title="Pick a test for the role" hint="Choose the role, then one of our ready-made tests for it. We make your own copy."
-            badge={<span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-bold text-leaf">Recommended</span>} />
-          <Choice selected={source === 'mine'} onClick={() => setSource('mine')} title="Use a test I already made" hint={tests.data?.length ? `${tests.data.length} to choose from` : 'You have not made one yet'} />
-          {source === 'mine' && (
-            <ul className="space-y-2 pl-2">
-              {tests.isLoading && <li className="text-muted">Loading…</li>}
-              {tests.data?.length === 0 && <li className="text-muted">No tests yet. Pick one of ours or build a new one.</li>}
-              {tests.data?.map((t) => (
-                <li key={t.id}><Choice selected={test === t.id} onClick={() => setTest(t.id)} title={t.title} hint={`${t.taken} taken · ${t.duration_minutes ? `${t.duration_minutes} min` : 'no time limit'}`} /></li>
-              ))}
-            </ul>
-          )}
-          <Choice selected={source === 'build'} onClick={() => leaveToBuild('build')} title="Build a new test" hint="Pick the role, level and topics, or write your own questions." />
-          {chosen && (
-            <div className="rounded-2xl border border-line bg-white p-4">
-              <p className="font-semibold">If someone does not pass, can they try again?</p>
-              <div role="group" aria-label="Retakes" className="mt-3 flex flex-wrap gap-2">
-                {[0, 1, 2, 3].map((n) => (
-                  <Round key={n} on={retakesNow === n} onClick={() => setRetakes(n)}>{n === 0 ? 'No retakes' : n === 1 ? '1 retake' : `${n} retakes`}</Round>
-                ))}
-              </div>
-              <p className="mt-2 text-sm text-muted">This is saved on the test, so it also applies anywhere else you share it.</p>
-            </div>
-          )}
-        </div>
-      ),
-    }] : []),
     {
       key: 'review', title: 'Check and post', canContinue: true,
       body: (
         <div className="space-y-4">
           <p className="text-lg text-muted">Your job goes live straight away, on the jobs page and on its own link.</p>
-          {gate === 'test' && !chosen && !tests.isLoading && <p className="font-semibold text-accent">Pick a test first, or go back and let people apply directly.</p>}
-          {gate === 'test' && chosen && (
-            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{chosen.title}</span><br />
-              <span className="text-muted">Applicants must take this test and pass before they can apply.</span></p>
+          {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : null}
+          {pick && role && (
+            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{role.name} test · {pick.minutes} min</span><br />
+              <span className="text-muted">Applicants take this before they can apply.</span></p>
           )}
-          {gate === 'open' && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly. You can still add a test later by posting a new job.</p>}
+          {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly. You can add a test later from the job.</p>}
         </div>
       ),
     },
   ] as WizardStep[])
 
   const idx = Math.min(i, steps.length - 1)
-  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (gate === 'open' || (gate === 'test' && Boolean(chosen)))
+  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (open || Boolean(pick))
 
   const preview = (
     <article className="rounded-3xl border border-line bg-white p-6">
@@ -211,7 +154,7 @@ export default function PostJob() {
       {salary && <p className="mt-3 text-sm font-semibold">{salary}</p>}
       {description && <p className="mt-3 line-clamp-4 whitespace-pre-line text-sm text-muted">{description}</p>}
       <div className="mt-4 rounded-2xl bg-chip p-3 text-sm">
-        {gate === 'test' ? <><span className="font-semibold">Take a test to apply</span>{chosen && <span className="text-muted"> · {chosen.title}</span>}</> : gate === 'open' ? <span className="font-semibold">Apply directly</span> : <span className="text-muted">How to apply: not chosen yet</span>}
+        {pick && role ? <><span className="font-semibold">Take a test to apply</span><span className="text-muted"> · {role.name}</span></> : open ? <span className="font-semibold">Apply directly</span> : <span className="text-muted">Test: not chosen yet</span>}
       </div>
     </article>
   )
@@ -219,7 +162,7 @@ export default function PostJob() {
   return (
     <div className="fade-up">
       <Wizard
-        heading="Post a job" steps={steps} index={idx} onIndex={setI} preview={preview} error={error} onCancel={cancel}
+        heading="Post a job" steps={steps} index={idx} onIndex={setI} preview={preview} error={error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? '' : error} onCancel={cancel}
         lastActions={<Button type="button" disabled={!canPost || busy} onClick={() => void post()}>{busy ? 'Posting…' : 'Post the job'}</Button>}
       />
     </div>

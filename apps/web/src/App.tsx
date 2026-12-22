@@ -1,5 +1,3 @@
-import BuildTest from './app/BuildTest'
-import EditTest from './app/EditTest'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Start from './pages/Start'
@@ -35,7 +33,7 @@ import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
-import { MyTestsPage, NewTestPage, PractisePage, ProgressPage, TestResultsPage } from './app/Tests'
+import { MyTestsPage, PractisePage, ProgressPage } from './app/Tests'
 import { TestRunner } from './app/Take'
 import ShareLanding from './pages/ShareLanding'
 import TestLanding from './pages/TestLanding'
@@ -48,7 +46,7 @@ import UsersPage from './admin/UsersPage'
 import UserDetail from './admin/UserDetail'
 import ImportPage from './admin/ImportPage'
 import MessagesPage from './admin/MessagesPage'
-import { QuestionsPage, TemplatesPage, TestsPage } from './admin/QuestionsPage'
+import { QuestionsPage, TemplatesPage } from './admin/QuestionsPage'
 
 /** Old links pointed inside the app. Test links are public now. */
 function OldTestLink() {
@@ -91,10 +89,6 @@ export default function App() {
         <Route path="jobs/new" element={<PostJob />} />
         <Route path="jobs/:id" element={<JobDetailPage />} />
         <Route path="tests" element={<MyTestsPage />} />
-        <Route path="tests/new" element={<BuildTest />} />
-        <Route path="tests/pick" element={<NewTestPage />} />
-        <Route path="tests/:id/edit" element={<EditTest />} />
-        <Route path="tests/:id" element={<TestResultsPage />} />
         <Route path="t/:slug" element={<OldTestLink />} />
         <Route path="take/:id" element={<TestRunner />} />
         <Route path="progress" element={<ProgressPage />} />
@@ -120,7 +114,6 @@ export default function App() {
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="templates" element={<TemplatesPage />} />
-        <Route path="tests" element={<TestsPage />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="partners" element={<PartnersPage />} />
         <Route path="partners/:id" element={<PartnerDetailPage />} />

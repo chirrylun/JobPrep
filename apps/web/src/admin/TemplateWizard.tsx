@@ -27,7 +27,7 @@ function available(slot: Slot, d: TemplateDraft, bank: QuestionRow[]) {
 const slotText = (s: Slot) =>
   `${s.count} × ${KIND_LABEL[s.kind]}${s.difficulty ? ` · ${starText(s.difficulty)}` : ''}${s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}`
 
-const BASE = 7 // name, description, mode, role, level, time, pass mark
+const BASE = 6 // name, description, role, level, time, pass mark
 
 function Preview({ d, bank, focus }: { d: TemplateDraft; bank: QuestionRow[]; focus: number }) {
   const total = d.blueprint.sections.reduce((n, s) => n + s.slots.reduce((m, x) => m + (x.count || 0), 0), 0)
@@ -89,15 +89,6 @@ export default function TemplateWizard({
       key: 'description', title: 'Describe it in a sentence', help: 'Who is it for, and what does it check? You can skip this.',
       canContinue: true, nextLabel: d.description.trim() ? 'Continue' : 'Skip',
       body: <input className={input} autoFocus value={d.description} maxLength={500} onChange={(e) => set('description', e.target.value)} aria-label="Description" />,
-    },
-    {
-      key: 'mode', title: 'Is it for practice, or for real?', canContinue: true,
-      body: (
-        <div className="grid gap-3">
-          <Choice selected={d.mode === 'practice'} onClick={() => set('mode', 'practice')} title="Practise" hint="Friendly. People see explanations as they go." />
-          <Choice selected={d.mode === 'real'} onClick={() => set('mode', 'real')} title="Real" hint="Timed, one attempt. Used by recruiters to compare people." />
-        </div>
-      ),
     },
     {
       key: 'role', title: 'Which kind of work is it for?', canContinue: true,

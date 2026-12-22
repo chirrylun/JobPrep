@@ -37,11 +37,11 @@ export default function Candidates() {
 
   return (
     <div className="fade-up space-y-6">
-      <Head kicker="Candidates" title="Candidates" text="Pick a test to see the people who took it, best scores first." />
+      <Head kicker="Candidates" title="Candidates" text="Pick a role to see the people who took its test, best scores first." />
 
       {tests.length === 0 ? (
-        <Card><p className="text-lg text-muted">You have not sent a test yet.</p>
-          <Link to="/app/tests/new" className="mt-3 inline-block font-semibold underline">Create your first test</Link></Card>
+        <Card><p className="text-lg text-muted">No one has taken a test yet.</p>
+          <Link to="/app/jobs/new" className="mt-3 inline-block font-semibold underline">Post your first job</Link></Card>
       ) : (
         <>
           <div>

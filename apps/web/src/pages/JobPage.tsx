@@ -78,7 +78,7 @@ function Apply({ job }: { job: JobDetail }) {
             </>}
         {t.pass_mark > 0 && <li>Pass mark <span className="font-semibold">{t.pass_mark}%</span></li>}
       </ul>
-      {t.best && <p className="mt-4 rounded-2xl bg-chip p-4 font-semibold">Your last score was {t.best.percent ?? 0}%. You need {t.pass_mark}%.</p>}
+      {t.best && t.pass_mark > 0 && <p className="mt-4 rounded-2xl bg-chip p-4 font-semibold">Your last score was {t.best.percent ?? 0}%. You need {t.pass_mark}%.</p>}
       {used
         ? <p className="mt-4 font-semibold text-accent">You have used all your attempts on this test.</p>
         : <Button className="mt-5" onClick={() => { rememberJob(job.slug); navigate(`/t/${t.slug}`) }}>{t.best ? 'Try again' : 'Take the test'}</Button>}

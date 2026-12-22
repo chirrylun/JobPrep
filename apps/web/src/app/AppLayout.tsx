@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { claimPartnerRef } from '../lib/partnerRef'
 import { REFERRAL_KEY, claimReferral } from '../lib/referral'
 import { useQueryClient } from '@tanstack/react-query'
 import { takeReturn } from '../lib/partnerLaunch'
-import { setJobFlow } from '../lib/jobs'
 import Logo from '../components/Logo'
 import AccountGate from './AccountGate'
 import AccountMenu from './AccountMenu'
@@ -22,11 +21,6 @@ function Shell({ account }: { account: Account }) {
   useEffect(() => { void claimReferral().then((r) => { if (r) void qc.invalidateQueries({ queryKey: REFERRAL_KEY }) }) }, [qc])
   // A recruiter who signed in from a partner's setup window goes straight back to it.
   useEffect(() => { const back = takeReturn(); if (back) navigate(back, { replace: true }) }, [navigate])
-  const { pathname } = useLocation()
-  // Walking away from the job steps ends the job flow, so a later test is not sent back to a job by mistake.
-  useEffect(() => {
-    if (!['/app/jobs/new', '/app/tests/new', '/app/tests/pick'].includes(pathname)) setJobFlow(false)
-  }, [pathname])
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
