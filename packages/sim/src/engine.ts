@@ -5,6 +5,8 @@ export type ThingState = { id: string; stats: Record<string, number> }
 
 export type SimState = {
   seed: number
+  /** How many decisions this run has. Worked out from the minutes the recruiter set. */
+  total: number
   turn: number // decisions made so far
   draws: number // random numbers used so far
   world: Record<string, number>
@@ -33,7 +35,7 @@ export function evalExpr(e: Expr, ctx: Ctx): number {
   if ('ref' in e) {
     const r = e.ref
     if (r === 'turn') return ctx.state.turn
-    if (r === 'turnsLeft') return ctx.scenario.turns.total - ctx.state.turn
+    if (r === 'turnsLeft') return ctx.state.total - ctx.state.turn
     const [scope, key] = r.split('.')
     if (scope === 'world') return ctx.state.world[key] ?? 0
     if (scope === 'self') {
@@ -160,12 +162,21 @@ function pickValue(r: number, v: number | { min: number; max: number; step?: num
   return Math.min(v.max, Math.max(v.min, v.min + Math.round((raw - v.min) / v.step) * v.step))
 }
 
+/** The turns an event may happen on, from its window as a share of the run. */
+function windowTurns(total: number, during?: { from: number; to: number }): [number, number] {
+  if (!during) return [0, total - 1]
+  const first = Math.ceil(during.from * total - 1e-9)
+  const last = Math.max(first, Math.ceil(during.to * total - 1e-9) - 1)
+  return [Math.min(first, total - 1), Math.min(last, total - 1)]
+}
+
 /** Start of a turn: events that are due happen now. */
 function runEvents(sc: Scenario, state: SimState): void {
   const out: string[] = []
   for (const ev of sc.events) {
     if (state.firedEvents.includes(ev.id)) continue
-    if (ev.turn && (state.turn < ev.turn.from || state.turn > ev.turn.to)) continue
+    const [first, last] = windowTurns(state.total, ev.during)
+    if (state.turn < first || state.turn > last) continue
     let self: ThingState | undefined
     const target = ev.target
     if (typeof target === 'object' && 'thing' in target) self = state.things.find((t) => t.id === target.thing)
@@ -173,16 +184,16 @@ function runEvents(sc: Scenario, state: SimState): void {
       const tag = target.tag
       const pool = state.things.filter((t) => thingDef(sc, t.id).tags.includes(tag))
       if (pool.length) self = pool[Math.floor(draw(state.seed, state.draws++) * pool.length)]
-    } else if (ev.target === 'random') {
+    } else if (target === 'random') {
       self = state.things[Math.floor(draw(state.seed, state.draws++) * state.things.length)]
     }
     const ctx: Ctx = { state, scenario: sc, self }
     if (ev.when && !evalCond(ev.when, ctx)) continue
-    // Spread chance over the window so the event lands somewhere inside it, once.
-    // A sure event (chance 1) is guaranteed to happen by the last turn of its window.
-    const window = ev.turn ? ev.turn.to - state.turn + 1 : 1
+    // Spread the chance over the window so the event lands somewhere inside it, once.
+    // A sure event (chance 1) is guaranteed by the last turn of its window.
+    const remaining = last - state.turn + 1
     const roll = draw(state.seed, state.draws++)
-    const hit = window <= 1 ? roll < ev.chance : ev.chance >= 1 ? roll < 1 / window : roll < ev.chance / window
+    const hit = ev.chance >= 1 ? roll < 1 / remaining : roll < ev.chance / remaining
     if (!hit) continue
     state.firedEvents.push(ev.id)
     if (ev.text) out.push(say(ev.text, ctx))
@@ -191,8 +202,22 @@ function runEvents(sc: Scenario, state: SimState): void {
   state.messages.push(...out)
 }
 
-export function start(sc: Scenario, seed: number): SimState {
-  const state: SimState = { seed: seed >>> 0, turn: 0, draws: 0, world: {}, things: [], firedEvents: [], messages: [], points: {}, done: false }
+/** How many decisions a run of this many minutes has: the pace sets it, within the scenario's own limits. */
+export function decisionsFor(sc: Scenario, minutes: number): number {
+  const L = sc.length
+  return Math.min(L.max, Math.max(L.min, Math.round((minutes * 60) / L.secondsPerDecision)))
+}
+
+/** The shortest and longest test, in whole minutes, this scenario makes sense for. */
+export function minutesRange(sc: Scenario): { min: number; max: number } {
+  const L = sc.length
+  return { min: Math.ceil((L.min * L.secondsPerDecision) / 60), max: Math.ceil((L.max * L.secondsPerDecision) / 60) }
+}
+
+/** Starts a run. `total` is the number of decisions; it defaults to the scenario's reference length. */
+export function start(sc: Scenario, seed: number, total = sc.length.reference): SimState {
+  const len = Math.min(sc.length.max, Math.max(sc.length.min, Math.round(total)))
+  const state: SimState = { seed: seed >>> 0, total: len, turn: 0, draws: 0, world: {}, things: [], firedEvents: [], messages: [], points: {}, done: false }
   for (const [k, v] of Object.entries(sc.world)) state.world[k] = pickValue(draw(state.seed, state.draws++), v)
   for (const t of sc.things) {
     const stats: Record<string, number> = {}
@@ -251,14 +276,14 @@ export function act(sc: Scenario, prev: SimState, a: PlayerAction): SimState {
     }
   }
   state.turn += 1
-  if (state.turn >= sc.turns.total) state.done = true
+  if (state.turn >= state.total) state.done = true
   else runEvents(sc, state)
   return state
 }
 
 /** Rebuilds a finished or half-finished attempt from its seed and its action log. */
-export function replay(sc: Scenario, seed: number, log: PlayerAction[]): SimState {
-  let s = start(sc, seed)
+export function replay(sc: Scenario, seed: number, log: PlayerAction[], total?: number): SimState {
+  let s = start(sc, seed, total)
   for (const a of log) s = act(sc, s, a)
   return s
 }
@@ -272,23 +297,22 @@ export type PlayerView = {
   things: { id: string; name: string; note?: string; stats: { label: string; value: string }[]; actions: string[] }[]
   actions: { id: string; label: string; hint?: string; applies: 'thing' | 'world' }[]
   worldStats: { label: string; value: string }[]
-  timeLimitSeconds?: number
 }
 
 /** What the browser is allowed to see. Hidden stats, rules, events still to come and scoring never leave the server. */
 export function view(sc: Scenario, state: SimState): PlayerView {
   const opts = legalOptions(sc, state)
   const visible = (scope: 'thing' | 'world') => sc.stats.filter((s) => s.scope === scope && s.visible)
-  const stageSize = sc.turns.stage?.size
-  const shown = Math.min(state.turn, sc.turns.total - 1)
+  const parts = sc.length.stages ? Math.min(sc.length.stages.parts, state.total) : 0
+  const shown = Math.min(state.turn, state.total - 1)
   return {
     title: sc.title,
     brief: sc.brief,
     done: state.done,
     progress: {
       turn: state.turn,
-      of: sc.turns.total,
-      ...(stageSize ? { stage: { label: sc.turns.stage!.label, index: Math.floor(shown / stageSize) + 1, of: Math.ceil(sc.turns.total / stageSize) } } : {}),
+      of: state.total,
+      ...(parts ? { stage: { label: sc.length.stages!.label, index: Math.floor((shown * parts) / state.total) + 1, of: parts } } : {}),
     },
     messages: state.messages,
     things: state.things.map((t) => {
@@ -305,6 +329,5 @@ export function view(sc: Scenario, state: SimState): PlayerView {
       .filter((a) => opts.some((o) => o.actionId === a.id))
       .map((a) => ({ id: a.id, label: a.label, hint: a.hint, applies: a.applies })),
     worldStats: visible('world').map((s) => ({ label: s.label, value: fmt(sc, s.key, state.world[s.key] ?? 0) })),
-    timeLimitSeconds: sc.timeLimitSeconds,
   }
 }

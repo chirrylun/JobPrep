@@ -9,7 +9,7 @@ export const shop: ScenarioInput = {
   version: 1,
   title: 'Test shop',
   brief: 'Serve your customers well.',
-  turns: { total: 6, stage: { size: 2, label: 'Day' } },
+  length: { secondsPerDecision: 30, min: 4, max: 12, reference: 6, stages: { parts: 3, label: 'Day' } },
   stats: [
     { key: 'value', label: 'Order', scope: 'thing', format: 'money', visible: true },
     { key: 'warmth', label: 'Interest', scope: 'thing', format: 'number', visible: false },
@@ -33,7 +33,7 @@ export const shop: ScenarioInput = {
     { id: 'chase', label: 'Chase payment', applies: 'thing', when: { cmp: 'gt', a: { ref: 'self.owed' }, b: 0 }, effects: [{ do: 'add', stat: 'cash', on: 'world', value: { ref: 'self.owed' } }, { do: 'set', stat: 'owed', value: 0 }, { say: 'You collected from {self.name}.' }] },
     { id: 'wait', label: 'Wait', applies: 'world', effects: [{ say: 'You waited.' }] },
   ],
-  events: [{ id: 'surprise', turn: { from: 2, to: 4 }, chance: 1, target: { tag: 'small' }, text: '{self.name} asks to order today.', effects: [{ do: 'add', stat: 'warmth', value: 3, max: 10 }] }],
+  events: [{ id: 'surprise', during: { from: 0.3, to: 0.8 }, chance: 1, target: { tag: 'small' }, text: '{self.name} asks to order today.', effects: [{ do: 'add', stat: 'warmth', value: 3, max: 10 }] }],
   rules: [{ id: 'cool', when: { cmp: 'eq', a: { ref: 'self.chosen' }, b: 0 }, effects: [{ do: 'add', stat: 'warmth', value: -0.3, min: 0 }] }],
   scoring: {
     outcomeWeight: 0.6,
@@ -59,7 +59,7 @@ export const tickets: ScenarioInput = {
   version: 1,
   title: 'Test queue',
   brief: 'Clear the queue.',
-  turns: { total: 5 },
+  length: { secondsPerDecision: 20, min: 3, max: 5, reference: 5 },
   stats: [
     { key: 'age', label: 'Waiting (hours)', scope: 'thing', format: 'number', visible: true },
     { key: 'angry', label: 'Mood', scope: 'thing', format: 'number', visible: false },
@@ -81,4 +81,18 @@ export const tickets: ScenarioInput = {
       { skill: 'oldest', when: { all: [{ action: 'reply' }, { cmp: 'gt', a: { ref: 'self.age' }, b: 15 }] }, points: 1 },
     ],
   },
+}
+
+/** A job where more time means more work done: used to check that scoring stretches with the length. */
+export const counter: ScenarioInput = {
+  schemaVersion: 1, id: 'test_counter', version: 1, title: 'Test counter', brief: 'Serve people.',
+  length: { secondsPerDecision: 30, min: 4, max: 12, reference: 6 },
+  stats: [{ key: 'line', label: 'Line', scope: 'thing', format: 'number', visible: true }, { key: 'served', label: 'Served', scope: 'world', format: 'number', visible: true }],
+  world: { served: 0 },
+  things: [{ id: 'desk', name: 'Desk', stats: { line: 1 } }],
+  actions: [
+    { id: 'serve', label: 'Serve', applies: 'thing', effects: [{ do: 'add', stat: 'served', on: 'world', value: 1 }] },
+    { id: 'rest', label: 'Rest', applies: 'thing', effects: [] },
+  ],
+  scoring: { outcomes: [{ id: 'served', label: 'People served', value: { ref: 'world.served' }, floor: 0, ceiling: 6 }], skills: [], behaviours: [] },
 }

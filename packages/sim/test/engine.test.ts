@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { IllegalAction, act, checkScenario, legalOptions, replay, scoreAttempt, start, validateScenario, view, calibrate, type Scenario, type PlayerAction } from '../src'
-import { shop, tickets } from './fixtures'
+import { IllegalAction, act, checkScenario, legalOptions, replay, scoreAttempt, start, validateScenario, view, calibrate, decisionsFor, minutesRange, combineResults, planDecisions, playGame, makeStrongBot, randomBot, spamBot, type Scenario, type PlayerAction } from '../src'
+import { shop, tickets, counter } from './fixtures'
 
 const ok = (raw: unknown): Scenario => {
   const v = validateScenario(raw)
@@ -121,3 +121,91 @@ for (const [name, raw] of [['shop', shop], ['tickets', tickets]] as const) {
     void sc
   })
 }
+
+test('the number of decisions follows the minutes, within the scenario limits', () => {
+  const sc = ok(shop) // 30 seconds each, 4 to 12 decisions
+  assert.equal(decisionsFor(sc, 3), 6)
+  assert.equal(decisionsFor(sc, 1), 4) // too short: not fewer than the minimum
+  assert.equal(decisionsFor(sc, 20), 12) // too long: not more than the maximum
+  assert.deepEqual(minutesRange(sc), { min: 2, max: 6 })
+  assert.equal(start(sc, 1, 9).total, 9)
+  assert.equal(start(sc, 1, 100).total, 12)
+  assert.equal(view(sc, start(sc, 1, 9)).progress.of, 9)
+})
+
+test('stages follow the length: three days whether the run is short or long', () => {
+  const sc = ok(shop)
+  for (const total of [4, 6, 12]) {
+    const v = view(sc, start(sc, 2, total))
+    assert.equal(v.progress.stage?.of, 3)
+    assert.equal(v.progress.of, total)
+  }
+})
+
+test('a run of any length plays through to the end and replays the same', () => {
+  const sc = ok(shop)
+  for (const total of [4, 7, 12]) {
+    let s = start(sc, 5, total)
+    const log: PlayerAction[] = []
+    while (!s.done) { const o = legalOptions(sc, s)[0]; log.push(o); s = act(sc, s, o) }
+    assert.equal(log.length, total)
+    assert.deepEqual(replay(sc, 5, log, total), s)
+    assert.throws(() => scoreAttempt(sc, 5, log.slice(0, 2), { total }))
+    assert.ok(scoreAttempt(sc, 5, log.slice(0, 2), { total, partial: true }).overall >= 0)
+  }
+})
+
+test('the surprise lands inside its window at every length, exactly once', () => {
+  const sc = ok(shop) // window: 30% to 80% of the run
+  for (const total of [4, 6, 12]) {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      let s = start(sc, seed, total)
+      const at: number[] = []
+      while (!s.done) {
+        s = act(sc, s, legalOptions(sc, s)[0])
+        if (s.messages.some((m) => m.includes('asks to order today'))) at.push(s.turn)
+      }
+      assert.equal(at.length, 1, `total ${total} seed ${seed}`)
+      assert.ok(at[0] >= Math.ceil(0.3 * total) && at[0] <= Math.ceil(0.8 * total), `landed at ${at[0]} of ${total}`)
+    }
+  }
+})
+
+test('score ranges stretch with the length: the same effort scores the same at any length', () => {
+  const sc = ok(counter)
+  const serveAll = (total: number) => playGame(sc, 1, spamBot('serve'), total).result.overall
+  const restAll = (total: number) => playGame(sc, 1, spamBot('rest'), total).result.overall
+  for (const total of [4, 6, 12]) { assert.equal(serveAll(total), 100); assert.equal(restAll(total), 0) }
+  const half = (total: number) => { const xs = Array.from({ length: 40 }, (_, i) => playGame(sc, 300 + i, randomBot, total).result.overall); return xs.reduce((a, b) => a + b, 0) / xs.length }
+  const [s4, s6, s12] = [half(4), half(6), half(12)]
+  assert.ok(Math.abs(s4 - 50) < 15 && Math.abs(s6 - 50) < 15 && Math.abs(s12 - 50) < 15, `${s4} ${s6} ${s12}`)
+  // switched off, a longer run just scores higher
+  const flat = ok({ ...counter, scoring: { ...counter.scoring, scaleWithLength: false } })
+  assert.equal(playGame(flat, 1, spamBot('serve'), 12).result.overall, 100)
+  assert.ok(playGame(flat, 1, randomBot, 4).result.overall < 100)
+})
+
+test('a role test made of modules: time is shared by weight, scores combine by weight, same areas merge', () => {
+  const a = ok(shop), b = ok(tickets)
+  const mods = [{ scenario: a, weight: 2 }, { scenario: b, weight: 1 }]
+  assert.deepEqual(planDecisions(mods, 3), [decisionsFor(a, 2), decisionsFor(b, 1)])
+  const ra = { overall: 80, band: 'Strong', outcomes: [], skills: [{ id: 'priorities', label: 'Prioritising', score: 90 }, { id: 'collections', label: 'Collections', score: 40 }] }
+  const rb = { overall: 50, band: 'Consider', outcomes: [], skills: [{ id: 'priorities', label: 'Prioritising', score: 60 }] }
+  const c = combineResults(mods, [ra, rb])
+  assert.equal(c.overall, Math.round((80 * 2 + 50) / 3))
+  assert.equal(c.skills.find((s) => s.id === 'priorities')?.score, Math.round((90 * 2 + 60) / 3))
+  assert.equal(c.skills.length, 2)
+  assert.match(c.strongest ?? '', /prioritising/i)
+  assert.match(c.weakest ?? '', /collections/i)
+  // time ran out before the second module: it counts as 0
+  assert.equal(combineResults(mods, [ra, null]).overall, Math.round((80 * 2) / 3))
+})
+
+test('lengths that make no sense are refused', () => {
+  const bad = structuredClone(shop) as any
+  bad.length.min = 20
+  assert.equal(validateScenario(bad).ok, false)
+  const bad2 = structuredClone(shop) as any
+  bad2.length.reference = 99
+  assert.equal(validateScenario(bad2).ok, false)
+})

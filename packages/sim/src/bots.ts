@@ -68,9 +68,9 @@ export const spamBot = (actionId: string): Bot => (sc, st, rng) => {
   return opts.find((o) => o.actionId === actionId) ?? pick(opts, rng)
 }
 
-export function playGame(sc: Scenario, seed: number, bot: Bot) {
+export function playGame(sc: Scenario, seed: number, bot: Bot, total = sc.length.reference) {
   const rng = rngFor(seed)
-  const end = playout(sc, start(sc, seed), bot, rng)
+  const end = playout(sc, start(sc, seed, total), bot, rng)
   return { state: end, result: scoreState(sc, end) }
 }
 
@@ -87,10 +87,10 @@ export type Check = {
 }
 
 /** Runs the bots over many seeds and says whether the scenario separates good play from bad. */
-export function checkScenario(sc: Scenario, opts: { seeds?: number; rollouts?: number } = {}): Check {
+export function checkScenario(sc: Scenario, opts: { seeds?: number; rollouts?: number; total?: number } = {}): Check {
   const seeds = Array.from({ length: opts.seeds ?? 20 }, (_, i) => 1000 + i)
   const strongBot = makeStrongBot(opts.rollouts ?? 8)
-  const avg = (bot: Bot) => seeds.map((s) => playGame(sc, s, bot).result.overall)
+  const avg = (bot: Bot) => seeds.map((s) => playGame(sc, s, bot, opts.total).result.overall)
   const random = avg(randomBot)
   const greedy = avg(greedyBot)
   const strong = avg(strongBot)
@@ -111,6 +111,7 @@ export function checkScenario(sc: Scenario, opts: { seeds?: number; rollouts?: n
  * The scenario author pastes these in, so "74" means the same thing next month.
  */
 export function calibrate(sc: Scenario, opts: { seeds?: number; rollouts?: number } = {}): Scenario['scoring'] {
+  // Always at the reference length. Other lengths stretch from it.
   const seeds = Array.from({ length: opts.seeds ?? 30 }, (_, i) => 5000 + i)
   const strongBot = makeStrongBot(opts.rollouts ?? 8)
   const collect = (bot: Bot) => seeds.map((s) => playGame(sc, s, bot).state)

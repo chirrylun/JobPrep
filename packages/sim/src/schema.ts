@@ -77,13 +77,19 @@ export const scenarioSchema = z.strictObject({
   title: text(80),
   /** Plain-words intro shown once before the first decision. */
   brief: text(600),
-  /** How the player describes the job's limited resource, e.g. "decisions". Shown in the progress bar. */
-  turns: z.strictObject({
-    total: z.number().int().min(1).max(60),
+  /**
+   * How long a run is. The recruiter sets the minutes for the whole test, and the number of decisions follows
+   * from the pace: minutes x 60 / secondsPerDecision, kept between min and max.
+   */
+  length: z.strictObject({
+    secondsPerDecision: z.number().int().min(10).max(300),
+    min: z.number().int().min(1).max(60),
+    max: z.number().int().min(1).max(60),
+    /** The number of decisions the score ranges were calibrated at. Other lengths scale from it. */
+    reference: z.number().int().min(1).max(60),
     /** Group decisions into stages like "Day 2 of 3". */
-    stage: z.strictObject({ size: z.number().int().min(1).max(60), label: text(20) }).optional(),
+    stages: z.strictObject({ parts: z.number().int().min(1).max(10), label: text(20) }).optional(),
   }),
-  timeLimitSeconds: z.number().int().min(30).max(7200).optional(),
   stats: z
     .array(
       z.strictObject({
@@ -127,7 +133,8 @@ export const scenarioSchema = z.strictObject({
     .array(
       z.strictObject({
         id,
-        turn: z.strictObject({ from: z.number().int().min(0), to: z.number().int().min(0) }).optional(),
+        /** When it can happen, as a share of the run: {from: 0.3, to: 0.7} is the middle 40%. Scales with the length. */
+        during: z.strictObject({ from: z.number().min(0).max(1), to: z.number().min(0).max(1) }).optional(),
         chance: z.number().min(0).max(1).default(1),
         when: cond.optional(),
         /** Which thing the event is about. 'none' = world only. */
@@ -144,6 +151,8 @@ export const scenarioSchema = z.strictObject({
     .max(8)
     .default([]),
   scoring: z.strictObject({
+    /** Floors and ceilings are for the reference length. A longer or shorter run scales them in proportion. */
+    scaleWithLength: z.boolean().default(true),
     /** Share of the final score that comes from results. The rest comes from how the player played. */
     outcomeWeight: z.number().min(0).max(1).default(0.6),
     outcomes: z
@@ -264,11 +273,13 @@ export function validateScenario(raw: unknown): { ok: true; scenario: Scenario }
   const thingIds = new Set(s.things.map((t) => t.id))
   for (const e of s.events) {
     if (typeof e.target === 'object' && 'thing' in e.target && !thingIds.has(e.target.thing)) errors.push(`Event "${e.id}" is about unknown thing "${e.target.thing}".`)
-    if (e.turn && e.turn.to < e.turn.from) errors.push(`Event "${e.id}" ends before it starts.`)
-    if (e.turn && e.turn.from >= s.turns.total) errors.push(`Event "${e.id}" starts after the last decision.`)
+    if (e.during && e.during.to <= e.during.from) errors.push(`Event "${e.id}" ends before it starts.`)
   }
   for (const o of s.scoring.outcomes) if (o.ceiling === o.floor) errors.push(`Outcome "${o.id}" has the same floor and ceiling.`)
-  if (!s.actions.some((a) => a.applies === 'world') && !s.things.length) errors.push('Nothing to act on.')
+  const L = s.length
+  if (L.min > L.max) errors.push('The shortest run is longer than the longest run.')
+  if (L.reference < L.min || L.reference > L.max) errors.push('The reference length must be between the shortest and longest run.')
+  if (L.stages && L.stages.parts > L.min) errors.push('There are more stages than decisions in the shortest run.')
   if (s.scoring.bands.every((b) => b.min > 0)) errors.push('Bands need one that starts at 0.')
 
   return errors.length ? { ok: false, errors } : { ok: true, scenario: s }
