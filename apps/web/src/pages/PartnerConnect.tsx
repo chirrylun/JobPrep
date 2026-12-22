@@ -117,7 +117,7 @@ function Setup({ launch, info }: { launch: Launch; info: LaunchInfo }) {
         <p className="mt-3 max-w-xl text-lg text-muted">Applicants for <strong className="text-ink">{info.title || 'this job'}</strong> will take it before they can apply. Scores reach you in your JobsPrep dashboard.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <a href={back} className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Back to {info.partner}</a>
-          <Button variant="ghost" onClick={() => navigate('/app/tests')}>See my tests</Button>
+          <Button variant="ghost" onClick={() => navigate('/app/jobs')}>See my jobs</Button>
         </div>
         <p className="mt-4 text-sm text-muted">This window closes by itself when it can. If it does not, use the button above.</p>
       </Frame>

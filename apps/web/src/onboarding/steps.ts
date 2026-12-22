@@ -1,4 +1,5 @@
 import type { OnboardingAnswers, Path } from '../../../../packages/shared/src/index'
+import { isTechSeeker } from '../lib/seekerKind'
 
 export type Answers = OnboardingAnswers
 type Value = string | string[]
@@ -13,6 +14,8 @@ type Base = {
   question: (a: Answers) => string
   help?: string
   optional?: boolean
+  /** Hide the question for some answers, e.g. skip the code questions for a sales job. */
+  when?: (a: Answers) => boolean
   /** What JobsPrep says back after an answer. Return null for no reply. */
   reply: (v: Value, a: Answers) => string | null
 }
@@ -91,6 +94,7 @@ const TRACKS: Option[] = [
   { value: 'frontend', label: 'Frontend', hint: 'The parts of an app people see and tap' },
   { value: 'backend', label: 'Backend', hint: 'The engine that works behind the scenes' },
   { value: 'data-analyst', label: 'Data analyst', hint: 'Finding answers in numbers, with SQL, spreadsheets and charts' },
+  { value: 'other', label: 'Something else', hint: 'Sales, operations, marketing, finance, management and more' },
 ]
 
 const LEVELS: Option[] = [
@@ -242,7 +246,9 @@ export const STEPS: Step[] = [
         ? 'Frontend, so everything people see and click.'
         : one(v) === 'backend'
           ? 'Backend, so the part that runs behind the scenes.'
-          : 'Data analyst, so finding answers in numbers.',
+          : one(v) === 'other'
+            ? "Okay. Tell us the job title in a moment and we'll look for jobs like it."
+            : 'Data analyst, so finding answers in numbers.',
   },
   {
     id: 'level',
@@ -282,6 +288,7 @@ export const STEPS: Step[] = [
     paths: SEEKERS,
     short: 'Skills',
     optional: true,
+    when: isTechSeeker,
     question: () => 'What are you already good at?',
     help: 'Pick whatever applies. Skipping is fine.',
     options: (a) => (SKILLS[one(a.track ?? 'frontend')] ?? SKILLS.frontend).map((s) => ({ value: s, label: s })),
@@ -299,7 +306,7 @@ export const STEPS: Step[] = [
     short: 'Target job',
     optional: true,
     question: () => 'What job title are you going for?',
-    placeholder: 'For example: Frontend Developer',
+    placeholder: 'For example: Sales Lead or Frontend Developer',
     maxLength: 80,
     reply: (v) => (one(v).trim() ? `${one(v).trim()}, noted. We'll aim your practice at that.` : null),
   },
@@ -406,7 +413,7 @@ export const STEPS: Step[] = [
     paths: ['seen'],
     short: 'Link',
     optional: true,
-    question: () => 'Do you have a GitHub or LinkedIn link?',
+    question: (a) => (isTechSeeker(a) ? 'Do you have a GitHub or LinkedIn link?' : 'Do you have a LinkedIn or portfolio link?'),
     help: "Gives recruiters more to look at. Skip it if you'd rather not.",
     placeholder: 'Paste a link',
     maxLength: 200,
@@ -531,7 +538,7 @@ export const STEPS: Step[] = [
 export function activeSteps(a: Answers): Step[] {
   const p = one(a.path ?? '')
   if (!p) return STEPS.filter((s) => s.id === 'path')
-  return STEPS.filter((s) => s.paths.includes(p as Path))
+  return STEPS.filter((s) => s.paths.includes(p as Path) && (!s.when || s.when(a)))
 }
 
 export function isAnswered(s: Step, a: Answers) {

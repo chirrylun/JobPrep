@@ -1,5 +1,6 @@
 import { STEPS, isAnswered, readable } from '../onboarding/steps'
 import type { Answers } from '../onboarding/steps'
+import { isTechSeeker } from '../lib/seekerKind'
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''))
 
@@ -26,14 +27,18 @@ export function weeklyGoal(a: Answers) {
 
 export type CheckItem = { label: string; done: boolean }
 
-/** What makes a profile stronger. The last one is true once they take a test. */
+/** What makes a profile stronger. Developers get GitHub prompts. Everyone else gets LinkedIn and portfolio ones. The last one is true once they take a test. */
 export function profileChecklist(a: Answers, extra: { hasCv?: boolean; projects?: number; cvLinks?: string[]; testsTaken?: number } = {}): CheckItem[] {
+  const tech = isTechSeeker(a)
+  const links = extra.cvLinks ?? []
   return [
     { label: 'Add your name', done: Boolean(text(a, 'name')) },
     { label: 'Say which job you want', done: Boolean(text(a, 'role')) },
-    { label: 'Pick the skills you are good at', done: picked(a, 'skills').length > 0 },
+    ...(tech ? [{ label: 'Pick the skills you are good at', done: picked(a, 'skills').length > 0 }] : []),
     { label: 'Say where you are based', done: Boolean(text(a, 'place')) },
-    { label: 'Add a GitHub or LinkedIn link', done: Boolean(text(a, 'link')) || (extra.cvLinks ?? []).some((u) => /github\.com|linkedin\.com/i.test(u)) },
+    tech
+      ? { label: 'Add a GitHub or LinkedIn link', done: Boolean(text(a, 'link')) || links.some((u) => /github\.com|linkedin\.com/i.test(u)) }
+      : { label: 'Add a LinkedIn or portfolio link', done: Boolean(text(a, 'link')) || links.length > 0 },
     { label: 'Add your CV', done: Boolean(extra.hasCv) },
     { label: 'Add a project to your portfolio', done: (extra.projects ?? 0) > 0 },
     { label: 'Take your first test', done: (extra.testsTaken ?? 0) > 0 },

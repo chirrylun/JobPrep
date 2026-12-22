@@ -9,7 +9,6 @@ export function navFor(account: Account): NavItem[] {
     return [
       { to: '/app', label: 'Home', icon: 'home', end: true },
       { to: '/app/practise', label: 'Practise', icon: 'practise' },
-      { to: '/app/tests', label: 'Tests', icon: 'tests' },
       { to: '/app/jobs', label: 'Jobs', icon: 'jobs' },
       { to: '/app/progress', label: 'Progress', icon: 'progress' },
     ]

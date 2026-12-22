@@ -86,12 +86,12 @@ function NextStep({ answers }: { answers: RoleRow }) {
           <p className="mt-4 max-w-lg text-paper/75">
             {real.length
               ? `You have passed ${realPassed} of ${real.length} real ${real.length === 1 ? 'test' : 'tests'}. Keep practising to push your scores up.`
-              : 'You are ready for a real test. When a recruiter sends you a test link, open it on the Tests page.'}
+              : 'You are ready for a real test. Jobs that come with a test let you take it when you apply.'}
           </p>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-5">
-          <Link to="/app/tests" className="inline-flex items-center justify-center rounded-full bg-paper px-6 py-3 font-semibold text-ink transition hover:bg-chip">Go to real tests</Link>
+          <Link to="/app/jobs" className="inline-flex items-center justify-center rounded-full bg-paper px-6 py-3 font-semibold text-ink transition hover:bg-chip">Browse jobs</Link>
           <Link to="/app/practise" className="font-semibold text-paper/80 underline hover:text-paper">Practise more</Link>
         </div>
       </section>
@@ -121,7 +121,7 @@ function JobsForYou({ answers }: { answers: RoleRow }) {
   const jobs = usePublicJobs('')
   const applied = useMyApplications()
   const slugs = new Set((applied.data ?? []).map((a) => a.slug))
-  const top = rankJobs(jobs.data ?? [], text(answers.answers, 'track'), text(answers.answers, 'level')).filter((j) => !slugs.has(j.slug)).slice(0, 3)
+  const top = rankJobs(jobs.data ?? [], text(answers.answers, 'track'), text(answers.answers, 'level'), text(answers.answers, 'role')).filter((j) => !slugs.has(j.slug)).slice(0, 3)
   if (top.length === 0) return null
   return (
     <section aria-label="Jobs for you">

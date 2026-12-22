@@ -13,7 +13,7 @@ const label = 'mb-1 block text-sm font-semibold'
 type Draft = { id?: string; title: string; description: string; url: string; repo_url: string; tags: string }
 const blank: Draft = { title: '', description: '', url: '', repo_url: '', tags: '' }
 
-function ProjectForm({ draft, busy, onSave, onCancel }: { draft: Draft; busy: boolean; onSave: (d: Draft) => void; onCancel: () => void }) {
+function ProjectForm({ draft, busy, tech, onSave, onCancel }: { draft: Draft; busy: boolean; tech: boolean; onSave: (d: Draft) => void; onCancel: () => void }) {
   const [d, setD] = useState(draft)
   const bad = (v: string) => v.trim() !== '' && !cleanUrl(v)
   const invalid = bad(d.url) || bad(d.repo_url)
@@ -22,8 +22,8 @@ function ProjectForm({ draft, busy, onSave, onCancel }: { draft: Draft; busy: bo
       <div><label className={label} htmlFor="p-title">Project name</label><input id="p-title" required className={field} maxLength={100} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></div>
       <div><label className={label} htmlFor="p-desc">What is it? What did you do?</label><textarea id="p-desc" rows={3} className={field} maxLength={600} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></div>
       <div><label className={label} htmlFor="p-url">Live link (optional)</label><input id="p-url" inputMode="url" className={field} maxLength={300} value={d.url} onChange={(e) => setD({ ...d, url: e.target.value })} aria-invalid={bad(d.url)} /></div>
-      <div><label className={label} htmlFor="p-repo">Code link, for example GitHub (optional)</label><input id="p-repo" inputMode="url" className={field} maxLength={300} value={d.repo_url} onChange={(e) => setD({ ...d, repo_url: e.target.value })} aria-invalid={bad(d.repo_url)} /></div>
-      {invalid && <p role="alert" className="text-sm font-semibold text-accent">Use a full web link, like https://github.com/you/project.</p>}
+      {tech && <div><label className={label} htmlFor="p-repo">Code link, for example GitHub (optional)</label><input id="p-repo" inputMode="url" className={field} maxLength={300} value={d.repo_url} onChange={(e) => setD({ ...d, repo_url: e.target.value })} aria-invalid={bad(d.repo_url)} /></div>}
+      {invalid && <p role="alert" className="text-sm font-semibold text-accent">Use a full web link, like {tech ? 'https://github.com/you/project' : 'https://example.com/my-work'}.</p>}
       <div><label className={label} htmlFor="p-tags">Built with (separate with commas)</label><input id="p-tags" className={field} value={d.tags} onChange={(e) => setD({ ...d, tags: e.target.value })} /></div>
       <div className="flex gap-3">
         <Button type="submit" disabled={busy || invalid || !d.title.trim()}>{busy ? 'Saving…' : 'Save project'}</Button>
@@ -33,7 +33,7 @@ function ProjectForm({ draft, busy, onSave, onCancel }: { draft: Draft; busy: bo
   )
 }
 
-export default function PortfolioSection({ userId }: { userId: string }) {
+export default function PortfolioSection({ userId, tech = true }: { userId: string; tech?: boolean }) {
   const queryClient = useQueryClient()
   const { data: projects = [] } = useProjects(userId)
   const [editing, setEditing] = useState<Draft | null>(null)
@@ -77,7 +77,7 @@ export default function PortfolioSection({ userId }: { userId: string }) {
         ))}
       </ul>
       {editing ? (
-        <div className="mt-5"><ProjectForm draft={editing} busy={busy} onSave={(d) => void save(d)} onCancel={() => setEditing(null)} /></div>
+        <div className="mt-5"><ProjectForm draft={editing} busy={busy} tech={tech} onSave={(d) => void save(d)} onCancel={() => setEditing(null)} /></div>
       ) : projects.length < MAX_PROJECTS ? (
         <Button type="button" className="mt-5" onClick={() => setEditing(blank)}>Add a project</Button>
       ) : (

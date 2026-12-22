@@ -33,7 +33,7 @@ import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
 import ProfilePage from './app/ProfilePage'
 import BillingPage from './app/BillingPage'
-import { MyTestsPage, PractisePage, ProgressPage } from './app/Tests'
+import { PractisePage, ProgressPage } from './app/Tests'
 import { TestRunner } from './app/Take'
 import ShareLanding from './pages/ShareLanding'
 import TestLanding from './pages/TestLanding'
@@ -88,7 +88,8 @@ export default function App() {
         <Route path="jobs" element={<JobsPage />} />
         <Route path="jobs/new" element={<PostJob />} />
         <Route path="jobs/:id" element={<JobDetailPage />} />
-        <Route path="tests" element={<MyTestsPage />} />
+        {/* Real tests now come with a job, so the old Tests page sends people to Jobs. */}
+        <Route path="tests" element={<Navigate to="/app/jobs" replace />} />
         <Route path="t/:slug" element={<OldTestLink />} />
         <Route path="take/:id" element={<TestRunner />} />
         <Route path="progress" element={<ProgressPage />} />

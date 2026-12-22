@@ -77,10 +77,15 @@ export type MyApplication = {
 export const MY_APPLICATIONS_KEY = ['jobs', 'applied'] as const
 export const useMyApplications = () => useQuery({ queryKey: MY_APPLICATIONS_KEY, queryFn: () => rpc<MyApplication[]>('my_applications'), refetchOnMount: 'always' })
 
-/** Best fit first: same experience level, and the job title names the kind of work they chose. */
-export function rankJobs(jobs: JobCard[], track: string, level: string): JobCard[] {
-  const word = ({ frontend: 'front', backend: 'back', data: 'data' } as Record<string, string>)[track] ?? ''
-  const score = (j: JobCard) => (j.level === level ? 2 : 0) + (word && j.title.toLowerCase().includes(word) ? 3 : 0)
+/** Best fit first: same experience level, and the job title names the kind of work they chose or typed. */
+export function rankJobs(jobs: JobCard[], track: string, level: string, role = ''): JobCard[] {
+  const word = ({ frontend: 'front', backend: 'back', 'data-analyst': 'data' } as Record<string, string>)[track] ?? ''
+  // Words from the job title they typed, so a Sales Lead sees sales jobs first.
+  const wanted = role.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3)
+  const score = (j: JobCard) => {
+    const title = j.title.toLowerCase()
+    return (j.level === level ? 2 : 0) + (word && title.includes(word) ? 3 : 0) + (wanted.some((w) => title.includes(w)) ? 4 : 0)
+  }
   return [...jobs].sort((a, b) => score(b) - score(a))
 }
 

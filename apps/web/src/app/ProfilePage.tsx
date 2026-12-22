@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAccount } from '../lib/useAccount'
+import { isTechSeeker } from '../lib/seekerKind'
 import { Card, Kicker } from './Card'
 import CvSection from './CvSection'
 import GithubImport from './GithubImport'
@@ -26,6 +27,7 @@ export default function ProfilePage() {
   const row = account.roles.seeker
   if (!row) return <Navigate to="/app" replace />
   const a = row.answers
+  const tech = isTechSeeker(a)
 
   return (
     <div className="fade-up space-y-5">
@@ -41,8 +43,8 @@ export default function ProfilePage() {
         <div className="space-y-5">
           <RecruiterView account={account} />
           <div id="cv" className="scroll-mt-24"><CvSection userId={account.userId} /></div>
-          <GithubImport userId={account.userId} answersLink={typeof a.link === 'string' ? a.link : ''} />
-          <div id="portfolio" className="scroll-mt-24"><PortfolioSection userId={account.userId} /></div>
+          {tech && <GithubImport userId={account.userId} answersLink={typeof a.link === 'string' ? a.link : ''} />}
+          <div id="portfolio" className="scroll-mt-24"><PortfolioSection userId={account.userId} tech={tech} /></div>
         </div>
         <div className="space-y-5 lg:sticky lg:top-24">
           <StrengthCard answers={row} userId={account.userId} showEditLink />
