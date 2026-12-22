@@ -6,8 +6,8 @@ A role is a scenario file (plain data). The engine knows nothing about sales, da
 - **things**: what the candidate deals with (customers, tickets, deliveries, invoices), each with a few numbers.
 - **world**: shared numbers (cash, sold, complaints).
 - **actions**: the buttons, with effects. `applies: 'thing'` needs a target, `'world'` does not.
-- **events**: things that happen at a set turn or by chance. **rules**: passive change after every decision.
-- **turns**: how many decisions there are; an optional `stage` groups them ("Day 2 of 3").
+- **events**: things that happen inside a window of the run (`during`) or by chance. **rules**: passive change after every decision.
+- **length**: seconds per decision, shortest / normal / longest run. The recruiter sets the minutes and the number of decisions follows. Optional `stages` group them ("Day 2 of 5"). If nothing is left to do, the run ends early.
 - **scoring**: outcomes (results), behaviours (judged on the state before each decision) mapped to skills, bands.
 
 Effects and conditions use a small fixed vocabulary (see `src/schema.ts`). A scenario cannot contain code.
@@ -19,3 +19,10 @@ appended to `sim_events`, and the score is rebuilt with `scoreAttempt(scenario, 
 `view()` is the only thing sent to the browser and leaves out hidden stats, upcoming events and scoring.
 
 `pnpm --filter @jobprep/sim test`
+
+## Writing scenarios in a spreadsheet
+
+`compileWorkbook(sheets)` turns a filled-in workbook (Scenario, Numbers, Items, Actions, Events, Rules, Results, Skills, Judged, optional Bands and Role)
+into a scenario, in plain words ("trust + 2 max 10", "order > 0 and owed = 0"). Mistakes are reported by sheet and row.
+The admin reads the .xlsx in the browser and the server still runs `validateScenario` before anything is saved.
+Examples: `apps/web/public/templates/scenarios/` (Sales Lead, General Manager). Each has a "How to fill this in" sheet.

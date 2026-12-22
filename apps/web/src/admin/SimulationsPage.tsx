@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card } from '../app/Card'
 import { Field, Pill } from './ui'
+import { ScenarioImport } from './ScenarioImport'
+import type { Imported } from './ScenarioImport'
 import { PACKS_KEY, SCENARIOS_KEY, STARTER, checkScenarioText, deletePack, getScenario, listPacks, listScenarios, saveScenario, savePack } from '../lib/simAdmin'
 import type { AdminPack, CheckRow, PackModule } from '../lib/simAdmin'
 
@@ -102,7 +104,12 @@ function Scenarios() {
         ))}
       </ul>
       {list.data?.length === 0 && <Card><p className="text-muted">No scenarios yet.</p></Card>}
-      {!open && <Button type="button" onClick={() => { setText(JSON.stringify(STARTER, null, 2)); setOpen(true); setErrors([]); setReport(null); setNote('') }}>New scenario</Button>}
+      {!open && (
+        <div className="space-y-4">
+          <Button type="button" onClick={() => { setText(JSON.stringify(STARTER, null, 2)); setOpen(true); setErrors([]); setReport(null); setNote('') }}>New scenario</Button>
+          <ScenarioImport onImported={(i) => { setText(JSON.stringify(i.scenario, null, 2)); setOpen(true); setErrors([]); setReport(null); setNote(`Imported “${i.scenario.title}” from the sheet. Press Check, then Save draft or Publish.`) }} />
+        </div>
+      )}
       {open && (
         <Card>
           <Field label="Scenario" hint="The id decides its short name. Saving again makes a new version.">
@@ -123,6 +130,18 @@ function Scenarios() {
   )
 }
 
+function ImportBlock({ publishNow, setPublishNow, onImported, label }: { publishNow: boolean; setPublishNow: (b: boolean) => void; onImported: (i: Imported) => void | Promise<void>; label?: string }) {
+  return (
+    <div className="space-y-2">
+      <ScenarioImport label={label ?? 'Import a role test from a sheet'} onImported={onImported} />
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={publishNow} onChange={(e) => setPublishNow(e.target.checked)} />
+        Make the scenario live straight away (it is checked with the test players first)
+      </label>
+    </div>
+  )
+}
+
 type Draft = { slug: string; name: string; area: string; level: string; aliases: string; modules: PackModule[]; minutes: number; status: 'draft' | 'published'; isNew: boolean }
 const blank: Draft = { slug: '', name: '', area: 'Sales', level: 'mid', aliases: '', modules: [], minutes: 15, status: 'draft', isNew: true }
 
@@ -133,7 +152,35 @@ function Packs() {
   const [d, setD] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [publishNow, setPublishNow] = useState(false)
   const live = scenarios.data?.filter((s) => s.published) ?? []
+
+  /** A sheet can hold the scenario and the role. The scenario is saved, and the role form is filled in, ready to save. */
+  async function fromSheet(i: Imported) {
+    setError(''); setNote('')
+    let version = 0
+    try {
+      const r = await saveScenario(i.scenario, publishNow)
+      version = r.version
+    } catch {
+      let msg = 'Could not save the scenario from this sheet.'
+      try { const c = await checkScenarioText(i.scenario); if (!c.ok) msg = c.errors.join(' ') } catch { /* keep the general message */ }
+      setError(msg); return
+    }
+    await qc.invalidateQueries({ queryKey: SCENARIOS_KEY })
+    const mod: PackModule = { slug: i.scenario.id, weight: i.role?.weight ?? 1 }
+    const base: Draft = d ?? {
+      ...blank,
+      slug: i.role?.slug ?? i.scenario.id.replace(/_/g, '-'), name: i.role?.name ?? i.scenario.title, area: i.role?.area ?? blank.area,
+      level: i.role?.level ?? blank.level, aliases: (i.role?.aliases ?? []).join(', '), minutes: i.role?.minutes ?? blank.minutes,
+    }
+    const modules = base.modules.some((m) => m.slug === mod.slug) ? base.modules : [...base.modules, mod].slice(0, 4)
+    setD({ ...base, modules })
+    setNote(publishNow
+      ? `“${i.scenario.title}” is live (version ${version}) and added below. Check the role details, then save.`
+      : `“${i.scenario.title}” is saved as a draft (version ${version}) and added below. Publish it in Scenarios before the role test goes live.`)
+  }
 
   function edit(p: AdminPack) {
     setError(''); setD({ slug: p.slug, name: p.name, area: p.area, level: p.level, aliases: p.aliases.join(', '), modules: p.modules, minutes: p.minutes, status: p.status, isNew: false })
@@ -171,7 +218,13 @@ function Packs() {
         ))}
       </ul>
       {packs.data?.length === 0 && <Card><p className="text-muted">No role tests yet. Publish a scenario first, then put it in a role test.</p></Card>}
-      {!d && <Button type="button" onClick={() => { setError(''); setD(blank) }}>New role test</Button>}
+      {note && <p role="status" className="font-semibold text-leaf">{note}</p>}
+      {!d && (
+        <div className="space-y-4">
+          <Button type="button" onClick={() => { setError(''); setNote(''); setD(blank) }}>New role test</Button>
+          <ImportBlock publishNow={publishNow} setPublishNow={setPublishNow} onImported={fromSheet} />
+        </div>
+      )}
       {d && (
         <Card>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -186,6 +239,7 @@ function Packs() {
           </div>
           <div className="mt-4"><Field label="Other names for this role" hint="Used to find it when a recruiter types a job title"><input className={input} value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="sales agent, account executive" /></Field></div>
 
+          <div className="mt-5"><ImportBlock publishNow={publishNow} setPublishNow={setPublishNow} onImported={fromSheet} label="Add a scenario from a sheet" /></div>
           <p className="mt-5 text-sm font-semibold">Scenarios <span className="font-normal text-muted">Weight says how much time and score each one gets.</span></p>
           <ul className="mt-2 space-y-2">
             {d.modules.map((m, i) => (

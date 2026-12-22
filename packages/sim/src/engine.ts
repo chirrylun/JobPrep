@@ -226,6 +226,7 @@ export function start(sc: Scenario, seed: number, total = sc.length.reference): 
   }
   for (const s of sc.scoring.skills) state.points[s.id] = 0
   runEvents(sc, state)
+  if (legalOptions(sc, state).length === 0) state.done = true
   return state
 }
 
@@ -277,7 +278,11 @@ export function act(sc: Scenario, prev: SimState, a: PlayerAction): SimState {
   }
   state.turn += 1
   if (state.turn >= state.total) state.done = true
-  else runEvents(sc, state)
+  else {
+    runEvents(sc, state)
+    // Nothing left to do (for example everything is solved): the run ends here rather than stalling.
+    if (legalOptions(sc, state).length === 0) state.done = true
+  }
   return state
 }
 

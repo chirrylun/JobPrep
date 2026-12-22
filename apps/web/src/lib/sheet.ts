@@ -50,27 +50,27 @@ const colIndex = (ref: string) => {
   return n - 1
 }
 
-export async function readXlsx(file: File): Promise<string[][]> {
+/** Every sheet of an .xlsx file, by name. */
+export async function readWorkbook(file: File): Promise<Record<string, string[][]>> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const entries = listZip(bytes)
   const get = async (name: string) => {
     const e = entries.find((x) => x.name === name)
     return e ? readEntry(bytes, e) : null
   }
-
-  // Which file is the first sheet?
   const wb = await get('xl/workbook.xml')
   const rels = await get('xl/_rels/workbook.xml.rels')
-  let sheetPath = 'xl/worksheets/sheet1.xml'
+  const relNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+  const sheets: { name: string; path: string }[] = []
   if (wb && rels) {
-    const first = xml(wb).getElementsByTagName('sheet')[0]
-    const rid = first?.getAttribute('r:id') ?? first?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')
-    const rel = Array.from(xml(rels).getElementsByTagName('Relationship')).find((r) => r.getAttribute('Id') === rid)
-    const target = rel?.getAttribute('Target')
-    if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target}`
+    const relList = Array.from(xml(rels).getElementsByTagName('Relationship'))
+    for (const s of Array.from(xml(wb).getElementsByTagName('sheet'))) {
+      const rid = s.getAttribute('r:id') ?? s.getAttributeNS(relNs, 'id')
+      const target = relList.find((r) => r.getAttribute('Id') === rid)?.getAttribute('Target')
+      if (target) sheets.push({ name: s.getAttribute('name') ?? '', path: target.startsWith('/') ? target.slice(1) : `xl/${target}` })
+    }
   }
-  const sheet = await get(sheetPath)
-  if (!sheet) throw new Error('Could not find a sheet in that file.')
+  if (!sheets.length) sheets.push({ name: 'Sheet1', path: 'xl/worksheets/sheet1.xml' })
 
   const sharedXml = await get('xl/sharedStrings.xml')
   const shared = sharedXml
@@ -78,24 +78,36 @@ export async function readXlsx(file: File): Promise<string[][]> {
         Array.from(si.getElementsByTagName('t')).map((t) => t.textContent ?? '').join(''))
     : []
 
-  const rows: string[][] = []
-  for (const row of Array.from(xml(sheet).getElementsByTagName('row'))) {
-    const r = Number(row.getAttribute('r')) - 1
-    const cells: string[] = []
-    for (const c of Array.from(row.getElementsByTagName('c'))) {
-      const at = colIndex(c.getAttribute('r') ?? '')
-      const type = c.getAttribute('t')
-      let text: string
-      if (type === 'inlineStr') text = Array.from(c.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('')
-      else {
-        const val = c.getElementsByTagName('v')[0]?.textContent ?? ''
-        text = type === 's' ? (shared[Number(val)] ?? '') : val
+  const out: Record<string, string[][]> = {}
+  for (const sh of sheets) {
+    const sheet = await get(sh.path)
+    if (!sheet) continue
+    const rows: string[][] = []
+    for (const row of Array.from(xml(sheet).getElementsByTagName('row'))) {
+      const r = Number(row.getAttribute('r')) - 1
+      const cells: string[] = []
+      for (const c of Array.from(row.getElementsByTagName('c'))) {
+        const at = colIndex(c.getAttribute('r') ?? '')
+        const type = c.getAttribute('t')
+        let text: string
+        if (type === 'inlineStr') text = Array.from(c.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('')
+        else {
+          const val = c.getElementsByTagName('v')[0]?.textContent ?? ''
+          text = type === 's' ? (shared[Number(val)] ?? '') : val
+        }
+        cells[at] = text
       }
-      cells[at] = text
+      rows[Number.isFinite(r) && r >= 0 ? r : rows.length] = Array.from(cells, (x) => x ?? '')
     }
-    rows[Number.isFinite(r) && r >= 0 ? r : rows.length] = Array.from(cells, (x) => x ?? '')
+    out[sh.name] = Array.from(rows, (r) => r ?? [])
   }
-  return Array.from(rows, (r) => r ?? [])
+  if (!Object.keys(out).length) throw new Error('Could not find a sheet in that file.')
+  return out
+}
+
+/** The first sheet only. */
+export async function readXlsx(file: File): Promise<string[][]> {
+  return Object.values(await readWorkbook(file))[0]
 }
 
 /** Small CSV reader: quotes, commas and line breaks inside quotes. */
