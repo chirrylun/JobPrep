@@ -19,7 +19,7 @@ export type TakeItem = {
 }
 export type TakeAttempt =
   | { id: string; title: string; status: 'submitted' | 'expired'; mode: string }
-  | { id: string; title: string; status: 'in_progress'; mode: 'real'; sim: true; minutes: number | null }
+  | { id: string; title: string; status: 'in_progress'; mode: 'real'; sim: true; expires_at: string | null; now: string }
   | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; sim?: undefined; expires_at: string | null; now: string; answers: Record<string, Answer>; items: TakeItem[] }
 export type ReviewItem = {
   position: number; kind: string; difficulty?: number | null; prompt: string; explanation: string | null; selected: string[] | null; text: string | null

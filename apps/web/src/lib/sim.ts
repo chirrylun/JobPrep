@@ -12,7 +12,9 @@ export type SimView = {
   actions: { id: string; label: string; hint?: string; applies: 'thing' | 'world' }[]
   worldStats: { label: string; value: string }[]
 }
-export type SimStart = { attemptId: string; status: string; view: SimView }
+export type SimModule = { index: number; of: number; title: string }
+/** One screen: the view, which part of the test it belongs to and the seconds left on the test's clock. */
+export type SimScreen = { done?: boolean; view?: SimView; module?: SimModule; secondsLeft: number | null }
 export type SimScore = { score: number; band: string; strongest?: string; weakest?: string }
 
 export class SimError extends Error {
@@ -36,7 +38,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   return data
 }
 
-export const simStart = (testAttemptId: string) => call<SimStart>('POST', '/sim/start', { testAttemptId })
-export const simAct = (attemptId: string, seq: number, actionId: string, thingId?: string) =>
-  call<{ view: SimView }>('POST', `/sim/attempts/${attemptId}/act`, { seq, actionId, ...(thingId ? { thingId } : {}) })
-export const simFinish = (attemptId: string) => call<SimScore>('POST', `/sim/attempts/${attemptId}/finish`)
+export const simStart = (ta: string) => call<SimScreen>('POST', `/sim/${ta}/start`)
+export const simAct = (ta: string, seq: number, actionId: string, thingId?: string) =>
+  call<SimScreen>('POST', `/sim/${ta}/act`, { seq, actionId, ...(thingId ? { thingId } : {}) })
+export const simFinish = (ta: string) => call<SimScore>('POST', `/sim/${ta}/finish`)

@@ -5,7 +5,7 @@ import { Button } from '../components/Button'
 import { Card, Kicker } from './Card'
 import { refreshTestData } from '../lib/tests'
 import { SimError, simAct, simFinish, simStart } from '../lib/sim'
-import type { SimView } from '../lib/sim'
+import type { SimModule, SimScreen, SimView } from '../lib/sim'
 
 /**
  * The player for tests that are simulations. One decision per screen: choose who or what to deal with,
@@ -14,33 +14,48 @@ import type { SimView } from '../lib/sim'
  */
 export function SimRunner({ id, title }: { id: string; title: string }) {
   const queryClient = useQueryClient()
-  const [attemptId, setAttemptId] = useState<string | null>(null)
   const [view, setView] = useState<SimView | null>(null)
-  const [intro, setIntro] = useState(true)
+  const [mod, setMod] = useState<SimModule | null>(null)
+  const [allDone, setAllDone] = useState(false)
+  const [introFor, setIntroFor] = useState<number | null>(null)
+  const [deadline, setDeadline] = useState<number | null>(null)
+  const [left, setLeft] = useState<number | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fatal, setFatal] = useState('')
   const finishing = useRef(false)
 
+  // Take a screen from the server. Keeps the clock in step with the server's and shows a module's brief when a new one begins.
+  const take = useCallback((r: SimScreen, first: boolean) => {
+    if (r.secondsLeft !== null) setDeadline(Date.now() + r.secondsLeft * 1000)
+    if (r.view) setView(r.view)
+    if (r.done) { setAllDone(true); return }
+    if (r.module) {
+      setMod((prev) => {
+        if (r.module && (prev === null ? !first || (r.view?.progress.turn ?? 0) === 0 : prev.index !== r.module.index)) setIntroFor(r.module.index)
+        return r.module ?? prev
+      })
+    }
+  }, [])
+
   const load = useCallback(async () => {
     setError(''); setFatal('')
-    try {
-      const s = await simStart(id)
-      setAttemptId(s.attemptId); setView(s.view)
-      if (s.view.progress.turn > 0) setIntro(false)
-    } catch (e) {
-      setFatal(e instanceof SimError ? e.message : 'We could not open this test.')
-    }
-  }, [id])
+    try { take(await simStart(id), true) }
+    catch (e) { setFatal(e instanceof SimError ? e.message : 'We could not open this test.') }
+  }, [id, take])
   useEffect(() => { void load() }, [load])
 
-  const finish = useCallback(async (aid: string) => {
+  const finish = useCallback(async () => {
     if (finishing.current) return
     finishing.current = true
     setBusy(true); setError('')
     try {
-      await simFinish(aid)
+      // Just after time runs out the server may be a second behind: try a few times.
+      for (let n = 0; ; n++) {
+        try { await simFinish(id); break }
+        catch (e) { if (n < 3 && e instanceof SimError && e.code === 409) { await new Promise((ok) => setTimeout(ok, 1200)); continue } throw e }
+      }
       // The score is now saved like any other test's. Reload the attempt and the screens that show scores.
       await refreshTestData(queryClient)
       await queryClient.invalidateQueries({ queryKey: ['tests', 'attempt', id] })
@@ -51,16 +66,30 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
     setBusy(false)
   }, [id, queryClient])
 
-  // A person who comes back to a test they had finished deciding gets their result without pressing anything.
-  useEffect(() => { if (view?.done && attemptId) void finish(attemptId) }, [view?.done, attemptId, finish])
+  // All decisions made: send the result without pressing anything.
+  useEffect(() => { if (allDone) void finish() }, [allDone, finish])
+
+  // The clock. When it reaches zero the decisions made so far are scored.
+  useEffect(() => {
+    if (deadline === null || allDone) return
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      setLeft(s)
+      if (s === 0) setAllDone(true)
+    }
+    tick()
+    const t = setInterval(tick, 1000)
+    return () => clearInterval(t)
+  }, [deadline, allDone])
 
   async function choose(actionId: string, thingId?: string) {
-    if (!attemptId || !view || busy) return
+    if (!view || busy) return
     setBusy(true); setError('')
     try {
-      const r = await simAct(attemptId, view.progress.turn, actionId, thingId)
-      setView(r.view); setPicked(null)
+      const r = await simAct(id, view.progress.turn, actionId, thingId)
+      take(r, false); setPicked(null)
     } catch (e) {
+      if (e instanceof SimError && e.code === 410) { setAllDone(true); setBusy(false); return }
       if (e instanceof SimError && e.view) setView(e.view) // out of step: show where things really stand
       setPicked(null)
       setError(e instanceof SimError ? e.message : 'Something went wrong. Please try again.')
@@ -76,20 +105,25 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
   )
   if (!view) return <p className="text-muted">Loading your test…</p>
 
-  if (view.done) return (
+  if (allDone) return (
     <div className="mx-auto max-w-xl text-center fade-up" role="status">
       <p className="text-xl font-extrabold">{busy ? 'Sending your result…' : error ? 'We could not send your result.' : 'Done'}</p>
-      {error && <><p role="alert" className="mt-2 font-semibold text-accent">{error}</p><Button className="mt-4" onClick={() => attemptId && void finish(attemptId)}>Send again</Button></>}
+      {error && <><p role="alert" className="mt-2 font-semibold text-accent">{error}</p><Button className="mt-4" onClick={() => void finish()}>Send again</Button></>}
     </div>
   )
 
-  if (intro) return (
+  const clock = left === null ? null : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+
+  if (introFor !== null && mod) return (
     <div className="mx-auto max-w-xl fade-up">
-      <Kicker>{title}</Kicker>
+      <div className="flex items-center justify-between gap-3">
+        <Kicker>{mod.of > 1 ? `${title} · Part ${mod.index + 1} of ${mod.of}` : title}</Kicker>
+        {clock && <span className="font-bold tabular-nums" aria-label="Time left">{clock}</span>}
+      </div>
       <h1 className="mt-2 text-3xl font-extrabold leading-tight">{view.title}</h1>
       <p className="mt-4 text-lg leading-snug">{view.brief}</p>
-      <p className="mt-3 text-muted">{view.progress.of} decisions. Your progress is saved.</p>
-      <Button className="mt-8 w-full py-4 text-lg" onClick={() => setIntro(false)}>Start</Button>
+      <p className="mt-3 text-muted">{view.progress.of} decisions in all. Your progress is saved.</p>
+      <Button className="mt-8 w-full py-4 text-lg" onClick={() => setIntroFor(null)}>{view.progress.turn > 0 && introFor === 0 ? 'Carry on' : 'Start'}</Button>
     </div>
   )
 
@@ -102,7 +136,7 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
     <div className="mx-auto max-w-xl fade-up">
       <div className="flex items-center justify-between gap-3 text-sm font-semibold text-muted">
         <span>{stage ? `${stage.label} ${stage.index} of ${stage.of}` : `Decision ${progress.turn + 1} of ${progress.of}`}</span>
-        <span>{progress.turn + 1} / {progress.of}</span>
+        {clock && <span className={`tabular-nums ${left !== null && left <= 60 ? 'text-accent' : ''}`} aria-label="Time left">{clock}</span>}
       </div>
       <div className="mt-2 h-1.5 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={progress.of} aria-valuenow={progress.turn}>
         <div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${(progress.turn / progress.of) * 100}%` }} />
