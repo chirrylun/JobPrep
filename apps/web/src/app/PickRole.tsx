@@ -93,7 +93,7 @@ export function RoleRequest({ initial = '' }: { initial?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          <p className="mb-2 text-sm text-muted">Tell us the role and we will build the test for it. You can post your job now and add the test when it is ready.</p>
+          <p className="mb-2 text-sm text-muted">Tell us the role and we will build the test for it.</p>
           <div className="flex flex-wrap gap-2">
             <input aria-label="Your role" value={ask} maxLength={80} onChange={(e) => setAsk(e.target.value)} placeholder="Type the role, for example Fleet Manager" className={`${field} min-w-0 flex-1`} />
             <Button type="button" disabled={ask.trim().length < 2 || busy} onClick={() => void tell()}>{busy ? 'Sending…' : 'Tell us'}</Button>

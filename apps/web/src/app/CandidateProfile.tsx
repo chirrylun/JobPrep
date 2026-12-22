@@ -25,7 +25,7 @@ export default function CandidateProfile({ id }: { id: string }) {
       )}
       {data.full && data.experience?.map((e, i) => <p key={i}><span className="font-semibold">{e.title}</span>{e.company ? ` · ${e.company}` : ''}{e.period ? ` · ${e.period}` : ''}</p>)}
       {data.full && data.projects?.map((p) => <p key={p.title}><span className="font-semibold">{p.title}</span>{p.description ? ` — ${p.description}` : ''}</p>)}
-      {data.full && data.links?.map((l) => { const href = safeUrl(l); return href ? <a key={l} href={href} target="_blank" rel="noopener noreferrer" className="block truncate underline">{l}</a> : <span key={l} className="block truncate text-muted">{l}</span> })}
+      {data.full && data.links?.map((l, i) => { const url = typeof l === 'string' ? l : l?.url ?? ''; const name = (typeof l === 'string' ? '' : l?.label) || url; const href = safeUrl(url); if (!url) return null; return href ? <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="block truncate underline">{name}</a> : <span key={i} className="block truncate text-muted">{name}</span> })}
       {!data.full && more > 0 && (
         <p className="rounded-xl bg-chip px-3 py-2 font-semibold text-muted">
           {data.capped

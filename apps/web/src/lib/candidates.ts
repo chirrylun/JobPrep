@@ -38,7 +38,7 @@ export const useFacets = (track: string) =>
 export type Preview = {
   full: boolean; headline: string | null; summary: string | null; skills: string[] | null
   experience?: { title?: string; company?: string; period?: string }[] | null; education?: unknown[] | null
-  links?: string[] | null; projects?: { title: string; description: string | null; url: string | null }[]
+  links?: { label?: string; url?: string }[] | null; projects?: { title: string; description: string | null; url: string | null }[]
   hidden?: { skills: number; experience: number; education: number; projects: number }
   /** Pro recruiters: how many full CVs they have opened this month. `capped` means this one stayed short because the limit is used up. */
   quota?: { used: number; limit: number; resets: string } | null

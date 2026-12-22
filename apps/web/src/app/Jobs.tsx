@@ -10,12 +10,6 @@ import {
   JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
 } from '../lib/jobs'
 import type { Stage } from '../lib/jobs'
-import { setJobTest } from '../lib/jobs'
-import { LAUNCHED_KEY, TestError, createTestFromPack, matchRolePack, useRolePacks } from '../lib/tests'
-import { Choice } from '../admin/ui'
-import LimitNotice from './LimitNotice'
-import { RoleChooser } from './PickRole'
-import type { RolePick } from './PickRole'
 import { BandChip, ScoreDetail } from '../components/RoleScore'
 
 const Head = ({ title, text }: { title: string; text?: string }) => (
@@ -143,52 +137,6 @@ export function JobsPage() {
   )
 }
 
-type JobTestInfo = { id: string; title: string; guarded: boolean; test_title: string | null; pass_mark: number | null }
-
-/** Add or change the role test on a live job, or take it off so anyone can apply. People who already applied keep their result. */
-function ChangeTest({ job, applicants, onDone }: { job: JobTestInfo; applicants: number; onDone: () => Promise<void> }) {
-  const qc = useQueryClient()
-  const packs = useRolePacks()
-  const [open, setOpen] = useState(false)
-  const [pick, setPick] = useState<RolePick | null>(null)
-  const [none, setNone] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const suggested = matchRolePack(job.title, packs.data ?? [])?.slug ?? null
-
-  function close() { setOpen(false); setPick(null); setNone(false); setErr('') }
-  async function save() {
-    setBusy(true); setErr('')
-    try {
-      if (pick) {
-        const made = await createTestFromPack(pick.slug, { minutes: pick.minutes })
-        await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-        await setJobTest(job.id, made.id)
-      } else await setJobTest(job.id, null)
-      close(); await onDone()
-    } catch (e) { setErr(e instanceof TestError ? e.message : 'Could not change the test. Try again.') }
-    setBusy(false)
-  }
-  return (
-    <Card title="Test for this job">
-      <p className="text-muted">{job.guarded ? `Applicants take the ${job.test_title ?? 'role'} test first.` : 'No test. Anyone can apply directly.'}</p>
-      {!open && <div className="mt-4"><Button variant="ghost" onClick={() => setOpen(true)}>{job.guarded ? 'Change test' : 'Add a test'}</Button></div>}
-      {open && (
-        <div className="mt-4 space-y-4">
-          {applicants > 0 && <p className="rounded-2xl bg-chip p-3 text-sm text-muted">{applicants} {applicants === 1 ? 'person has' : 'people have'} already applied. They keep their application and score. Only new applicants will take the new test.</p>}
-          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} pick={pick} suggested={suggested} onPick={(p) => { setPick(p); setNone(false) }} />
-          {job.guarded && <Choice selected={none} onClick={() => { setNone(true); setPick(null) }} title="Take the test off" hint="Anyone can apply straight away." />}
-          {err === 'FREE_LIMIT' || err === 'PRO_LIMIT' ? <LimitNotice error={err} /> : err ? <p role="alert" className="font-semibold text-accent">{err}</p> : null}
-          <div className="flex gap-3">
-            <Button onClick={() => void save()} disabled={busy || (!pick && !none)}>{busy ? 'Saving…' : 'Save'}</Button>
-            <Button variant="ghost" onClick={close}>Cancel</Button>
-          </div>
-        </div>
-      )}
-    </Card>
-  )
-}
-
 export function JobDetailPage() {
   const { id = '' } = useParams()
   const created = Boolean((useLocation().state as { created?: boolean } | null)?.created)
@@ -229,8 +177,6 @@ export function JobDetailPage() {
         </div>
         {err && <p role="alert" className="mt-3 font-semibold text-accent">{err}</p>}
       </Card>
-
-      <ChangeTest job={job} applicants={rows.length} onDone={refresh} />
 
       <h2 className="text-2xl">{rows.length} {rows.length === 1 ? 'applicant' : 'applicants'}</h2>
       {rows.length === 0 && <Card><p className="text-lg text-muted">No one has applied yet. Share the link above.</p></Card>}

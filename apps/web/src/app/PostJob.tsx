@@ -121,7 +121,7 @@ export default function PostJob() {
       body: (
         <div className="space-y-4">
           <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} pick={pick} suggested={suggested} onPick={(p) => { setPick(p); setOpen(false) }} />
-          <Choice selected={open} onClick={() => { setOpen(true); setPick(null) }} title="Skip the test for now" hint="Anyone can apply straight away. You can add the test later from the job." />
+          <Choice selected={open} onClick={() => { setOpen(true); setPick(null) }} title="Skip the test for now" hint="Anyone can apply straight away, with no test." />
         </div>
       ),
     },
@@ -135,7 +135,7 @@ export default function PostJob() {
             <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{role.name} test · {pick.minutes} min</span><br />
               <span className="text-muted">Applicants take this before they can apply.</span></p>
           )}
-          {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly. You can add a test later from the job.</p>}
+          {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly, with no test.</p>}
         </div>
       ),
     },
