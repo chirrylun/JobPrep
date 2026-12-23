@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card } from '../app/Card'
+import { SimError } from '../lib/sim'
 import { Field, Pill } from './ui'
 import { ScenarioImport } from './ScenarioImport'
 import type { Imported } from './ScenarioImport'
@@ -81,9 +82,10 @@ function Scenarios() {
       const r = await saveScenario(c, publish)
       setReport(r.report); setNote(publish ? `Published as version ${r.version}. Tests made from now on use it.` : `Draft saved (version ${r.version}).`)
       await qc.invalidateQueries({ queryKey: SCENARIOS_KEY })
-    } catch {
-      // Most often the scenario has a mistake: the check says what.
-      try { const r = await checkScenarioText(c); setErrors(r.ok ? ['Could not save. Please try again.'] : r.errors) } catch { setErrors(['Could not save. Please try again.']) }
+    } catch (e) {
+      // The server did not answer in time: do not start another slow request. Otherwise the scenario most likely has a mistake, and the check says what.
+      if (e instanceof SimError && (e.code === 0 || e.code >= 500)) setErrors(['The server did not answer in time. Wait a minute, press Check, then try again.'])
+      else try { const r = await checkScenarioText(c); setErrors(r.ok ? ['Could not save. Please try again.'] : r.errors) } catch { setErrors(['Could not save. Please try again.']) }
     }
     setBusy('')
   }

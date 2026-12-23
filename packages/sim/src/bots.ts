@@ -87,13 +87,14 @@ export type Check = {
 }
 
 /** Runs the bots over many seeds and says whether the scenario separates good play from bad. */
-export function checkScenario(sc: Scenario, opts: { seeds?: number; rollouts?: number; total?: number } = {}): Check {
+export function checkScenario(sc: Scenario, opts: { seeds?: number; rollouts?: number; total?: number; strongSeeds?: number } = {}): Check {
   const seeds = Array.from({ length: opts.seeds ?? 20 }, (_, i) => 1000 + i)
   const strongBot = makeStrongBot(opts.rollouts ?? 8)
   const avg = (bot: Bot) => seeds.map((s) => playGame(sc, s, bot, opts.total).result.overall)
   const random = avg(randomBot)
   const greedy = avg(greedyBot)
-  const strong = avg(strongBot)
+  // The careful bot is by far the slowest, so it can be run on fewer games than the others.
+  const strong = seeds.slice(0, opts.strongSeeds ?? seeds.length).map((s) => playGame(sc, s, strongBot, opts.total).result.overall)
   const tricks = sc.actions.map((a) => ({ action: a.id, score: mean(avg(spamBot(a.id))) }))
   const bestTrick = tricks.sort((a, b) => b.score - a.score)[0]
   const warnings: string[] = []

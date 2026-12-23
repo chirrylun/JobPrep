@@ -14,12 +14,17 @@ const userId = (req: any): string => req.user.id
 
 export type Report = { at: 'shortest' | 'normal' | 'longest'; decisions: number; random: number; greedy: number; strong: number; trick: string; trickScore: number; warnings: string[] }
 
-/** Plays the scenario with simple bots. Kept small so it answers in a few seconds. */
-export function runChecks(sc: Scenario): Report[] {
+/**
+ * Plays the scenario with simple bots. This runs inside a web request, so it has to stay quick: the careful bot
+ * is the slow one (its cost grows with the square of the run length), so it plays few games and the longest run
+ * is checked at no more than 20 decisions.
+ */
+export function runChecks(sc: Scenario, only?: Report['at']): Report[] {
   const L = sc.length
-  const points: [Report['at'], number][] = [['shortest', L.min], ['normal', L.reference], ['longest', L.max]]
+  const all: [Report['at'], number][] = [['shortest', L.min], ['normal', L.reference], ['longest', Math.min(L.max, 20)]]
+  const points = only ? all.filter(([at]) => at === only) : all
   return points.map(([at, total]) => {
-    const c = checkScenario(sc, { seeds: 8, rollouts: 4, total })
+    const c = checkScenario(sc, { seeds: 6, rollouts: 2, strongSeeds: 3, total })
     return { at, decisions: total, random: Math.round(c.random), greedy: Math.round(c.greedy), strong: Math.round(c.strong), trick: c.bestTrick.action, trickScore: Math.round(c.bestTrick.score), warnings: c.warnings }
   })
 }
@@ -77,7 +82,8 @@ export function registerSimAdminRoutes(app: FastifyInstance, db: SupabaseClient)
     const nextVersion = (rows?.[0]?.version ?? 0) + (draft ? 0 : 1)
     const version = draft ? draft.version : nextVersion
     const content = { ...(body.data.content as object), version }
-    const report = body.data.publish ? runChecks(sc) : null
+    // Publishing only records one quick check. The full check is the Check button.
+    const report = body.data.publish ? runChecks(sc, 'normal') : null
     const row = { slug, version, title: sc.title, content, status: body.data.publish ? 'published' : 'draft', check_report: report }
     const q = draft
       ? db.from('sim_scenarios').update(row).eq('id', draft.id)
