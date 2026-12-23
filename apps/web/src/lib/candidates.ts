@@ -21,19 +21,24 @@ export const useCandidates = (f: CandidateFilters) =>
 
 export type DiscoverRow = {
   id: string; name: string; track: string | null; level: string | null; place: string | null; role: string | null
-  skills: string[]; more: number; hits: number; best: number | null; tests: number; touched: string[]
+  skills: string[]; hits: number; has_cv: boolean; applied: string[]
 }
-export type DiscoverFilters = { track: string; level: string; skills: string[]; min: number; page: number; mine: boolean }
+export type DiscoverFilters = { track: string; level: string; skills: string[]; page: number; applied: boolean }
 
 export const useDiscover = (f: DiscoverFilters) =>
   useQuery({
-    queryKey: ['discover', f],
-    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_candidates', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_min: f.min, p_page: f.page, p_mine: f.mine }),
+    queryKey: ['discover', 'people', f],
+    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_people', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_page: f.page, p_applied: f.applied }),
     placeholderData: keepPreviousData,
   })
 
-export const useFacets = (track: string) =>
-  useQuery({ queryKey: ['discover', 'facets', track], queryFn: () => rpc<{ skills: { name: string; n: number }[] }>('discover_facets', { p_track: track }), placeholderData: keepPreviousData })
+/** Categories that have people (with counts) and the most common skills for the chosen category. */
+export const useCategories = (track: string) =>
+  useQuery({
+    queryKey: ['discover', 'categories', track],
+    queryFn: () => rpc<{ tracks: { name: string; n: number }[]; skills: { name: string; n: number }[] }>('discover_categories', { p_track: track }),
+    placeholderData: keepPreviousData,
+  })
 
 export type Preview = {
   full: boolean; headline: string | null; summary: string | null; skills: string[] | null
@@ -49,6 +54,7 @@ export const usePreview = (id: string, enabled: boolean) =>
 
 export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend', 'data-analyst': 'Data analyst' }
+export const trackLabel = (t: string) => TRACK[t] ?? (t.charAt(0).toUpperCase() + t.slice(1).replace(/[-_]/g, ' '))
 
 export type Activity = {
   days: { d: string; n: number }[]; total: number; active_days: number; real_total?: number
