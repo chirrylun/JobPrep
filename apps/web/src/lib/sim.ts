@@ -37,7 +37,7 @@ export async function call<T>(method: 'GET' | 'POST', path: string, body?: unkno
   for (let n = 0; n < (patient ? 6 : 1); n++) {
     r = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), authorization: `Bearer ${token}` },
       body: body === undefined ? undefined : JSON.stringify(body),
     }).catch(() => null)
     if (r && ![502, 503, 504].includes(r.status)) break
