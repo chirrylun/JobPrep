@@ -4,11 +4,14 @@ import { Button } from '../components/Button'
 import { Head } from './filters'
 import FilterBar, { Group, Segmented, SkillPicker } from '../components/FilterBar'
 import CandidateProfile from './CandidateProfile'
-import { LEVEL, trackLabel, useCategories, useDiscover } from '../lib/candidates'
+import { LEVEL, savePerson, trackLabel, useCategories, useDiscover } from '../lib/candidates'
+import { MY_JOBS_KEY, setJobMatch, useMyJobs } from '../lib/jobs'
+import JobMatch from './JobMatch'
+import { useQueryClient } from '@tanstack/react-query'
 import type { DiscoverFilters, DiscoverRow } from '../lib/candidates'
 
 const PAGE = 18
-const EMPTY: DiscoverFilters = { track: '', level: '', skills: [], page: 0, applied: false }
+const EMPTY: DiscoverFilters = { track: '', level: '', skills: [], page: 0, applied: false, saved: false }
 
 /** A plain word instead of a number: how many of the skills you picked this person has. */
 function matchLabel(hits: number, picked: number): string | null {
@@ -29,27 +32,66 @@ function chips(c: DiscoverRow, picked: string[]) {
 export default function Discover() {
   const [f, setF] = useState<DiscoverFilters>(EMPTY)
   const [open, setOpen] = useState<string | null>(null)
+  const [jobId, setJobId] = useState('')
+  const [editing, setEditing] = useState(false)
+  const qc = useQueryClient()
+  const jobs = (useMyJobs().data ?? []).filter((j) => j.status === 'open')
+  const job = jobs.find((j) => j.id === jobId) ?? null
   const cats = useCategories(f.track).data
   const { data, isLoading, error, isFetching } = useDiscover(f)
   const set = (p: Partial<DiscoverFilters>) => setF((x) => ({ ...x, page: 0, ...p }))
   const filtered = f.track !== '' || f.level !== '' || f.skills.length > 0
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1
-  const everyone = (cats?.tracks ?? []).reduce((a, t) => a + t.n, 0)
+  function pickJob(id: string) {
+    setJobId(id); setEditing(false)
+    const j = jobs.find((x) => x.id === id)
+    setF((x) => ({ ...x, page: 0, track: j?.track ?? '', level: j?.level ?? '', skills: j?.skills ?? [] }))
+  }
+  async function saveMatch(track: string, skills: string[]) {
+    if (!job) return
+    await setJobMatch(job.id, track, skills)
+    await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
+    setF((x) => ({ ...x, page: 0, track, skills }))
+  }
+  async function toggleSave(c: { id: string; saved: boolean }) {
+    await savePerson(c.id, !c.saved)
+    await qc.invalidateQueries({ queryKey: ['discover', 'people'] })
+  }
 
   return (
     <div className="fade-up space-y-6">
       <Head kicker="Discover" title="Discover" text="Job seekers who chose to be seen. People matching more of your skills come first." />
 
-      <Segmented label="Who to show" value={f.applied ? 'applied' : 'all'} onChange={(v) => set({ applied: v === 'applied' })}
-        options={[['all', 'Everyone'], ['applied', 'Applied to my jobs']]} />
+      {jobs.length > 0 && (
+        <div className="space-y-3">
+          <label className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
+            Find people for
+            <select value={jobId} onChange={(e) => pickJob(e.target.value)}
+              className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink outline-none focus:border-ink">
+              <option value="">Any role</option>
+              {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.location ? ` (${j.location})` : ''}</option>)}
+            </select>
+          </label>
+          {job && job.skills.length === 0 && !editing && (
+            <p className="text-sm text-muted">This job has no category or skills yet, so we cannot match people to it. <button type="button" className="font-semibold text-ink underline" onClick={() => setEditing(true)}>Add them</button></p>
+          )}
+          {job && (editing || (job.skills.length > 0 && editing)) && (
+            <MatchEditor track={job.track} skills={job.skills} onSave={(t, s) => saveMatch(t, s).then(() => setEditing(false))} onCancel={() => setEditing(false)} />
+          )}
+          {job && job.skills.length > 0 && !editing && <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => setEditing(true)}>Change this job's category and skills</button>}
+        </div>
+      )}
+
+      <Segmented label="Who to show" value={f.applied ? 'applied' : f.saved ? 'saved' : 'all'} onChange={(v) => set({ applied: v === 'applied', saved: v === 'saved' })}
+        options={[['all', 'Everyone'], ['applied', 'Applied to my jobs'], ['saved', 'Saved']]} />
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex items-center gap-2 text-sm font-semibold text-muted">
           Category
           <select value={f.track} onChange={(e) => set({ track: e.target.value, skills: [] })}
             className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink outline-none focus:border-ink">
-            <option value="">All categories{everyone ? ` (${everyone})` : ''}</option>
-            {(cats?.tracks ?? []).map((t) => <option key={t.name} value={t.name}>{trackLabel(t.name)} ({t.n})</option>)}
+            <option value="">All categories</option>
+            {(cats?.tracks ?? []).map((t) => <option key={t.name} value={t.name}>{trackLabel(t.name)}</option>)}
           </select>
         </label>
       </div>
@@ -60,7 +102,7 @@ export default function Discover() {
         active={[
           ...(f.level ? [{ key: 'level', label: LEVEL[f.level] ?? f.level, onRemove: () => set({ level: '' }) }] : []),
         ]}
-        onClear={() => setF({ ...EMPTY, applied: f.applied })}
+        onClear={() => setF({ ...EMPTY, applied: f.applied, saved: f.saved })}
       >
         <Group label="Level" value={f.level} onChange={(level) => set({ level })} options={[['', 'Any'], ...Object.entries(LEVEL) as [string, string][]]} />
       </FilterBar>
@@ -68,7 +110,7 @@ export default function Discover() {
       {isLoading && <p className="text-muted">Loading…</p>}
       {error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
       {data && <p className="text-sm font-semibold text-muted">{data.total} {data.total === 1 ? 'person' : 'people'}{f.skills.length > 1 ? ', best matches first' : ''}</p>}
-      {data && data.rows.length === 0 && <Card><p className="text-lg text-muted">{filtered ? 'No one matches that yet. Try fewer filters.' : f.applied ? 'No visible job seeker has applied to one of your jobs yet.' : 'No one has chosen to be visible yet.'}</p></Card>}
+      {data && data.rows.length === 0 && <Card><p className="text-lg text-muted">{filtered ? 'No one matches that yet. Try fewer filters.' : f.saved ? 'You have not saved anyone yet.' : f.applied ? 'No visible job seeker has applied to one of your jobs yet.' : 'No one has chosen to be visible yet.'}</p></Card>}
 
       <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${isFetching ? 'opacity-60' : ''}`}>
         {data?.rows.map((c) => {
@@ -101,6 +143,7 @@ export default function Discover() {
                 <button type="button" aria-expanded={open === c.id} className="text-sm font-semibold underline" onClick={() => setOpen(open === c.id ? null : c.id)}>
                   {open === c.id ? 'Hide profile' : 'View profile'}
                 </button>
+                <button type="button" aria-pressed={c.saved} className="float-right text-sm font-semibold underline" onClick={() => void toggleSave(c)}>{c.saved ? 'Saved' : 'Save'}</button>
                 {open === c.id && <div className="mt-3"><CandidateProfile id={c.id} /></div>}
               </div>
             </li>
@@ -115,6 +158,21 @@ export default function Discover() {
           <Button variant="ghost" disabled={f.page + 1 >= pages} onClick={() => setF({ ...f, page: f.page + 1 })}>Next</Button>
         </div>
       )}
+    </div>
+  )
+}
+
+function MatchEditor({ track, skills, onSave, onCancel }: { track: string; skills: string[]; onSave: (t: string, s: string[]) => Promise<void>; onCancel: () => void }) {
+  const [t, setT] = useState(track)
+  const [s, setS] = useState(skills)
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="space-y-4 rounded-3xl border border-line bg-white p-5">
+      <JobMatch track={t} skills={s} onTrack={setT} onSkills={setS} />
+      <div className="flex gap-3">
+        <Button disabled={busy || !t} onClick={() => { setBusy(true); void onSave(t, s).finally(() => setBusy(false)) }}>{busy ? 'Saving…' : 'Save'}</Button>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   )
 }

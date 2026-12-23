@@ -14,6 +14,7 @@ import type { JobLevel, JobType, WorkMode } from '../lib/jobs'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
+import JobMatch from './JobMatch'
 
 const input = 'block w-full rounded-2xl border border-line bg-white px-4 py-4 text-xl outline-none focus:border-ink'
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
@@ -44,6 +45,8 @@ export default function PostJob() {
   const [level, setLevel] = useState<JobLevel>('junior')
   const [salary, setSalary] = useState('')
   const [description, setDescription] = useState('')
+  const [track, setTrack] = useState('')
+  const [skills, setSkills] = useState<string[]>([])
   const [pick, setPick] = useState<RolePick | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,7 +64,7 @@ export default function PostJob() {
     try {
       const made = pick ? await createTestFromPack(pick.slug, { minutes: pick.minutes }) : null
       if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null })
+      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track, skills })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
       navigate(`/app/jobs/${r.id}`, { state: { created: true, slug: r.slug } })
     } catch (e) { setError(e instanceof JobError || e instanceof TestError ? e.message : 'Could not post the job.'); setBusy(false) }
@@ -98,6 +101,11 @@ export default function PostJob() {
             <div role="group" aria-label="Experience level" className="flex flex-wrap gap-2">{JOB_LEVEL.map((m) => <Round key={m.value} on={level === m.value} onClick={() => setLevel(m.value)}>{m.label}</Round>)}</div></div>
         </div>
       ),
+    },
+    {
+      key: 'match', title: 'Who are you looking for?', help: 'Choose the category and the skills that matter most. We use them to suggest the best people for this job. You can skip this.',
+      canContinue: true,
+      body: <JobMatch track={track} skills={skills} onTrack={setTrack} onSkills={setSkills} />,
     },
     {
       key: 'details', title: 'Tell people about the job', help: 'What they will do, what you need, and anything they should know before applying.',

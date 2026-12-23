@@ -31,6 +31,7 @@ export type JobDetail = JobCard & {
 }
 export type MyJob = {
   id: string; slug: string; title: string; company: string; location: string; work_mode: WorkMode; job_type: JobType
+  level: JobLevel; track: string; skills: string[]
   status: 'open' | 'closed'; created_at: string; guarded: boolean; test_title: string | null; pass_mark: number | null
   applicants: number; new_applicants: number
 }
@@ -98,13 +99,14 @@ export const usePublicJob = (slug: string) =>
 
 export type NewJob = {
   title: string; company: string; location: string; workMode: WorkMode; jobType: JobType; level: JobLevel
-  salary: string; description: string; test: string | null
+  salary: string; description: string; test: string | null; track?: string; skills?: string[]
 }
 export const createJob = (j: NewJob) =>
   rpc<{ id: string; slug: string }>('create_job', {
     p_title: j.title, p_company: j.company, p_location: j.location, p_work_mode: j.workMode, p_job_type: j.jobType,
-    p_level: j.level, p_salary: j.salary, p_description: j.description, p_test: j.test,
+    p_level: j.level, p_salary: j.salary, p_description: j.description, p_test: j.test, p_track: j.track ?? '', p_skills: j.skills ?? [],
   })
+export const setJobMatch = (id: string, track: string, skills: string[]) => rpc<void>('set_job_match', { p_job: id, p_track: track, p_skills: skills })
 export const setJobStatus = (id: string, status: 'open' | 'closed') => rpc<void>('set_job_status', { p_job: id, p_status: status })
 export const setApplicationStage = (id: string, stage: Stage) => rpc<void>('set_application_stage', { p_application: id, p_stage: stage })
 export const setJobTest = (id: string, test: string | null) => rpc<void>('set_job_test', { p_job: id, p_test: test })

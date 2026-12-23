@@ -21,14 +21,14 @@ export const useCandidates = (f: CandidateFilters) =>
 
 export type DiscoverRow = {
   id: string; name: string; track: string | null; level: string | null; place: string | null; role: string | null
-  skills: string[]; hits: number; has_cv: boolean; applied: string[]
+  skills: string[]; hits: number; has_cv: boolean; applied: string[]; saved: boolean
 }
-export type DiscoverFilters = { track: string; level: string; skills: string[]; page: number; applied: boolean }
+export type DiscoverFilters = { track: string; level: string; skills: string[]; page: number; applied: boolean; saved: boolean }
 
 export const useDiscover = (f: DiscoverFilters) =>
   useQuery({
     queryKey: ['discover', 'people', f],
-    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_people', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_page: f.page, p_applied: f.applied }),
+    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_people', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_page: f.page, p_applied: f.applied, p_saved: f.saved }),
     placeholderData: keepPreviousData,
   })
 
@@ -76,3 +76,5 @@ export function splitTopics(all: TopicStat[]): { strong: TopicStat[]; weak: Topi
   const weak = all.slice(strong.length).slice(-Math.min(3, Math.floor(n / 2))).filter((t) => t.percent < 90).reverse()
   return { strong, weak }
 }
+
+export const savePerson = (id: string, saved: boolean) => rpc<void>('save_person', { p_candidate: id, p_saved: saved })
