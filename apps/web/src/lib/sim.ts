@@ -34,7 +34,7 @@ export async function call<T>(method: 'GET' | 'POST', path: string, body?: unkno
   }).catch(() => null)
   if (!r) throw new SimError('We could not reach the server. Check your connection and try again.', 0)
   const data = (await r.json().catch(() => ({}))) as T & { error?: string; view?: SimView }
-  if (!r.ok) throw new SimError(r.status === 410 ? 'Time is up.' : 'Something went wrong. Please try again.', r.status, data.view)
+  if (!r.ok) throw new SimError(r.status === 410 ? 'Time is up.' : `Something went wrong. Please try again. (Code ${r.status}${data.error ? `: ${data.error}` : ''})`, r.status, data.view)
   return data
 }
 

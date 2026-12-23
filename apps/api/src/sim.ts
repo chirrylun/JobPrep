@@ -130,8 +130,8 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     const p = taParam.safeParse(req.params)
     if (!p.success) { reply.code(400).send({ error: 'Bad request' }); return null }
     const r = await loadRun(p.data.ta, userId(req))
-    if (r === 'notfound') { reply.code(404).send({ error: 'Not found' }); return null }
-    if (r === 'broken') { reply.code(500).send({ error: 'This test is not ready' }); return null }
+    if (r === 'notfound') { req.log.warn({ ta: p.data.ta }, 'sim: attempt not found for this user'); reply.code(404).send({ error: 'Not found' }); return null }
+    if (r === 'broken') { req.log.error({ ta: p.data.ta }, 'sim: a module could not be loaded'); reply.code(500).send({ error: 'This test is not ready' }); return null }
     return r
   }
 
