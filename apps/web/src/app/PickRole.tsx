@@ -63,7 +63,6 @@ function TimeAndChecks({ pack, minutes, onMinutes }: { pack: RolePack; minutes: 
             className={`rounded-full px-4 py-2 font-semibold transition ${m === minutes ? 'bg-ink text-paper' : 'bg-chip hover:bg-line'}`}>{m} min</button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-muted">Applicants do real tasks from the job. A longer limit means a fuller picture.</p>
       {p && p.checks.length > 0 && <>
         <p className="mt-4 text-sm font-semibold text-muted">What it checks</p>
         <p className="mt-1 flex flex-wrap gap-2">{p.checks.map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1 text-sm">{c}</span>)}</p>

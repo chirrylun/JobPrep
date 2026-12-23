@@ -1,3 +1,4 @@
+import { wakeServer } from '../lib/sim'
 import { trackName } from '../../../../packages/shared/src/index'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -26,6 +27,7 @@ const REASONS = [
 export default function TestLanding() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
+  useEffect(() => { wakeServer() }, [])
   const kind = useSessionKind()
   const preview = useTestPreview(slug)
   const t = preview.data

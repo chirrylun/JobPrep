@@ -23,22 +23,33 @@ export class SimError extends Error {
   constructor(message: string, code: number, view?: SimView) { super(message); this.code = code; this.view = view }
 }
 
-export async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+/** Wake the server early. It sleeps when nobody has used it for a while, and the first call can then time out. */
+export const wakeServer = () => { void fetch(`${API_BASE}/health`).catch(() => undefined) }
+
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+
+export async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, patient = false): Promise<T> {
   const { data: s } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
   const token = s.session?.access_token
   if (!token) throw new SimError('Please sign in again.', 401)
-  const r = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => null)
+  // A sleeping server answers 502, 503 or 504 at first. When opening a test we wait for it instead of failing.
+  let r: Response | null = null
+  for (let n = 0; n < (patient ? 6 : 1); n++) {
+    r = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => null)
+    if (r && ![502, 503, 504].includes(r.status)) break
+    if (n < 5 && patient) await sleep(4000)
+  }
   if (!r) throw new SimError('We could not reach the server. Check your connection and try again.', 0)
   const data = (await r.json().catch(() => ({}))) as T & { error?: string; view?: SimView }
   if (!r.ok) throw new SimError(r.status === 410 ? 'Time is up.' : 'Something went wrong. Please try again.', r.status, data.view)
   return data
 }
 
-export const simStart = (ta: string) => call<SimScreen>('POST', `/sim/${ta}/start`)
+export const simStart = (ta: string) => call<SimScreen>('POST', `/sim/${ta}/start`, undefined, true)
 export const simAct = (ta: string, seq: number, actionId: string, thingId?: string) =>
   call<SimScreen>('POST', `/sim/${ta}/act`, { seq, actionId, ...(thingId ? { thingId } : {}) })
 export const simFinish = (ta: string) => call<SimScore>('POST', `/sim/${ta}/finish`)

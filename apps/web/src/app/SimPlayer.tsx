@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card, Kicker } from './Card'
 import { refreshTestData } from '../lib/tests'
-import { SimError, simAct, simFinish, simStart } from '../lib/sim'
+import { SimError, simAct, simFinish, simStart, wakeServer } from '../lib/sim'
 import type { SimModule, SimScreen, SimView } from '../lib/sim'
 
 /**
