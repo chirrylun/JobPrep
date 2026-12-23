@@ -1,144 +1,144 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Card } from './Card'
 import { Head } from './filters'
-import FilterBar, { Group, Segmented } from '../components/FilterBar'
 import CandidateProfile from './CandidateProfile'
 import BulkEmail from './BulkEmail'
-import { LEVEL, TRACK, useCandidates } from '../lib/candidates'
-import type { CandidateFilters } from '../lib/candidates'
-import { useLaunchedTests } from '../lib/tests'
-import { BandChip, ScoreDetail } from '../components/RoleScore'
+import { BandChip } from '../components/RoleScore'
+import { useToast } from '../components/toastContext'
+import { LEVEL, TRACK } from '../lib/candidates'
+import { MY_JOBS_KEY, PIPELINE_KEY, setApplicationStage, useMyApplicants, useMyJobs } from '../lib/jobs'
+import type { PipelineRow, Stage } from '../lib/jobs'
 
+const TABS: { stage: Stage; label: string; empty: string }[] = [
+  { stage: 'new', label: 'New', empty: 'No new applicants. Share a job link to get more.' },
+  { stage: 'shortlisted', label: 'Shortlisted', empty: 'No one shortlisted yet.' },
+  { stage: 'rejected', label: 'Declined', empty: 'No one declined.' },
+]
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
-/** Everyone who took one of this recruiter's tests, best first. */
+/** Everyone who applied to this recruiter's jobs: New, Shortlisted, Declined. */
 export default function Candidates() {
-  const [params, setParams] = useSearchParams()
-  const [f, setF] = useState<CandidateFilters>({ test: params.get('test') ?? '', result: 'all', min: 0, sort: 'score' })
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [stage, setStage] = useState<Stage>('new')
+  const [job, setJob] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [composing, setComposing] = useState(false)
-  const [tab, setTab] = useState<'all' | 'left' | 'stayed'>('all')
-  const tests = useLaunchedTests().data ?? []
-  const { data, isLoading, error } = useCandidates(f)
-  const set = (p: Partial<CandidateFilters>) => setF((x) => ({ ...x, ...p }))
-  const pick = (id: string) => { setTab('all'); setOpen(null); setPicked(new Set()); setComposing(false); setF({ test: id, result: 'all', min: 0, sort: 'score' }); setParams(id ? { test: id } : {}) }
-  const chosen = tests.find((t) => t.id === f.test)
-  const filtered = f.result !== 'all' || f.min > 0 || tab !== 'all'
-  // The tab filter runs here, on the people already loaded, so it never changes what the free plan counts.
-  const rows = (chosen ? data?.rows ?? [] : []).filter((x) => tab === 'all' || (tab === 'left' ? x.blur > 0 : x.blur === 0))
-  // One address per person, even if they took the test twice.
-  const reachable = [...new Map(rows.filter((x) => x.email).map((x) => [x.email!.toLowerCase(), { email: x.email!.toLowerCase(), name: x.name, attempt: x.attempt }])).values()]
-  const chosenPeople = reachable.filter((r) => picked.has(r.email))
-  const allPicked = reachable.length > 0 && chosenPeople.length === reachable.length
-  const toggle = (email: string) => setPicked((p) => { const n = new Set(p); if (n.has(email)) n.delete(email); else n.add(email); return n })
-  const toggleAll = () => setPicked(allPicked ? new Set() : new Set(reachable.map((r) => r.email)))
+  const jobs = useMyJobs().data ?? []
+  const { data, isLoading, error } = useMyApplicants(job, stage)
+  const counts = data?.counts ?? { new: 0, shortlisted: 0, rejected: 0 }
+  const rows = data?.rows ?? []
+
+  const move = async (r: PipelineRow, to: Stage) => {
+    setBusy(r.id)
+    try {
+      await setApplicationStage(r.id, to)
+      setPicked((p) => { const n = new Set(p); n.delete(r.id); return n })
+      await Promise.all([qc.invalidateQueries({ queryKey: PIPELINE_KEY }), qc.invalidateQueries({ queryKey: MY_JOBS_KEY }), qc.invalidateQueries({ queryKey: ['jobs', 'applicants'] })])
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not update. Try again.') } finally { setBusy(null) }
+  }
+  const switchTab = (s: Stage) => { setStage(s); setOpen(null); setPicked(new Set()); setComposing(false) }
+  const mailable = rows.filter((r) => r.email)
+  const chosen = mailable.filter((r) => picked.has(r.id)).map((r) => ({ email: r.email, name: r.name, attempt: r.id }))
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <div className="fade-up space-y-6">
-      <Head kicker="Candidates" title="Candidates" text="Pick a role to see the people who took its test, best scores first." />
+    <div className="fade-up space-y-5">
+      <Head kicker="Candidates" title="Candidates" text="People who applied to your jobs." />
 
-      {tests.length === 0 ? (
-        <Card><p className="text-lg text-muted">No one has taken a test yet.</p>
-          <Link to="/app/jobs/new" className="mt-3 inline-block font-semibold underline">Post your first job</Link></Card>
-      ) : (
-        <>
-          <div>
-            <p className="mb-2 text-sm font-semibold text-muted">Test</p>
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {tests.map((t) => (
-                <li key={t.id} className="min-w-0">
-                  <button type="button" aria-pressed={f.test === t.id} onClick={() => pick(f.test === t.id ? '' : t.id)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${f.test === t.id ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>
-                    <span className="min-w-0 truncate font-semibold">{t.title}</span>
-                    <span className={`shrink-0 whitespace-nowrap text-sm ${f.test === t.id ? 'text-paper/70' : 'text-muted'}`}>{t.taken} {t.taken === 1 ? 'person' : 'people'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <div role="tablist" className="flex gap-2 overflow-x-auto">
+        {TABS.map((t) => (
+          <button key={t.stage} type="button" role="tab" aria-selected={stage === t.stage} onClick={() => switchTab(t.stage)}
+            className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${stage === t.stage ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>
+            {t.label} <span className={stage === t.stage ? 'text-paper/70' : 'text-muted'}>{counts[t.stage]}</span>
+          </button>
+        ))}
+      </div>
 
-          {!chosen && <p className="text-muted">Choose a test above to see its candidates.</p>}
-
-          {chosen && <FilterBar
-            active={[...(f.min > 0 ? [{ key: 'min', label: `${f.min}%+ score`, onRemove: () => set({ min: 0 }) }] : []), ...(tab !== 'all' ? [{ key: 'tab', label: tab === 'left' ? 'Left the tab' : 'Stayed on the test', onRemove: () => setTab('all') }] : [])]}
-            onClear={() => { setTab('all'); setF({ test: f.test, result: 'all', min: 0, sort: f.sort }) }}
-            lead={<Segmented label="Result" value={f.result} onChange={(result) => set({ result })} options={[['all', 'Everyone'], ['passed', 'Passed'], ['review', 'Answers to read']]} />}
-            aside={<Segmented label="Order" value={f.sort} onChange={(sort) => set({ sort })} options={[['score', 'Best score'], ['recent', 'Newest']]} />}
-          >
-            <Group label="Tab" value={tab} onChange={(v) => setTab(v as 'all' | 'left' | 'stayed')} options={[['all', 'Any'], ['left', 'Left the tab'], ['stayed', 'Stayed on the test']]} />
-            <Group label="Score" value={String(f.min)} onChange={(v) => set({ min: Number(v) })} options={[['0', 'Any'], ['50', '50%+'], ['70', '70%+'], ['90', '90%+']]} />
-          </FilterBar>}
-
-          {chosen && isLoading && <p className="text-muted">Loading…</p>}
-          {chosen && error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
-          {chosen && data && rows.length === 0 && (
-            <Card><p className="text-lg text-muted">{filtered ? 'No one matches those filters.' : 'No one has finished this test yet. Share its link to get started.'}</p></Card>
-          )}
-
-          {reachable.length > 0 && (
-            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm font-semibold">
-              <input type="checkbox" className="h-4 w-4 accent-ink" checked={allPicked} onChange={toggleAll} />
-              {allPicked ? 'Clear selection' : `Select all ${reachable.length} with an email`}
-            </label>
-          )}
-
-          <ol className="space-y-3">
-            {rows.map((x) => (
-              <li key={x.attempt} className={`rounded-3xl border bg-white p-5 transition ${x.email && picked.has(x.email.toLowerCase()) ? 'border-ink' : 'border-line'}`}>
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <input type="checkbox" aria-label={x.email ? `Select ${x.name}` : `${x.name} has no email`} disabled={!x.email}
-                    title={x.email ? undefined : 'No email given'} className="mt-1.5 h-4 w-4 shrink-0 accent-ink disabled:opacity-30"
-                    checked={!!x.email && picked.has(x.email.toLowerCase())} onChange={() => x.email && toggle(x.email.toLowerCase())} />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold"><span className="break-words">{x.name}</span>
-                      {x.result ? <BandChip band={x.result.band} /> : x.passed && <span className="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-semibold text-leaf">Passed</span>}
-                      {x.needs_review && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Answers to read</span>}
-                    </p>
-                    {x.email ? <a href={`mailto:${x.email}`} className="break-all text-sm text-muted underline">{x.email}</a> : <p className="text-sm text-muted">No email given</p>}
-                    <p className="mt-1 text-sm text-muted">
-                      {day(x.submitted_at)}
-                      {x.track || x.level ? ` · ${[x.level && LEVEL[x.level], x.track && TRACK[x.track]].filter(Boolean).join(' ')}` : ''}
-                      {x.place ? ` · ${x.place}` : ''}{x.guest ? ' · no account' : ''}
-                    </p>
-                    <p className={`mt-0.5 text-sm ${x.blur >= 3 || x.paste > 0 ? 'font-semibold text-accent' : 'text-muted'}`}
-                      title="How often they left the test tab or pasted text while taking it. A signal to ask about, not proof of anything.">
-                      {x.blur > 0 ? `Left the tab ${x.blur}×` : 'Stayed on the test'}{x.paste > 0 ? ` · pasted ${x.paste}×` : ''}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-2xl font-extrabold">{x.percent ?? 0}%</span>
-                </div>
-                {x.result && <ScoreDetail result={x.result} />}
-                {x.profile && (
-                  <div className="mt-3 border-t border-line pt-3">
-                    <button type="button" aria-expanded={open === x.attempt} className="text-sm font-semibold underline" onClick={() => setOpen(open === x.attempt ? null : x.attempt)}>
-                      {open === x.attempt ? 'Hide profile' : 'View profile'}
-                    </button>
-                    {open === x.attempt && <div className="mt-3"><CandidateProfile id={x.profile} /></div>}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-
-          {chosen && data && data.locked > 0 && (
-            <Card className="border-ink"><p className="text-lg font-semibold">{data.locked} more {data.locked > 1 ? 'results are' : 'result is'} waiting.</p>
-              <p className="mt-1 text-muted">The free plan shows the first 5 results of each test. <Link to="/app/billing" className="font-semibold text-ink underline">Upgrade to see everyone</Link>.</p></Card>
-          )}
-        </>
+      {jobs.length > 1 && (
+        <label className="block">
+          <span className="sr-only">Job</span>
+          <select value={job} onChange={(e) => { setJob(e.target.value); setOpen(null); setPicked(new Set()) }}
+            className="w-full rounded-2xl border border-line bg-white px-4 py-3 font-semibold sm:w-auto">
+            <option value="">All jobs</option>
+            {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
+          </select>
+        </label>
       )}
 
-      {chosenPeople.length > 0 && (
-        <div className="sticky bottom-24 z-10 md:bottom-4 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-ink py-2 pl-5 pr-2 text-paper shadow-lg">
-          <span className="text-sm font-semibold">{chosenPeople.length} selected</span>
+      {isLoading && <p className="text-muted">Loading…</p>}
+      {error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
+      {data && rows.length === 0 && (
+        <Card><p className="text-lg text-muted">{TABS.find((t) => t.stage === stage)!.empty}</p>
+          {jobs.length === 0 && <Link to="/app/jobs/new" className="mt-3 inline-block font-semibold underline">Post your first job</Link>}</Card>
+      )}
+
+      {mailable.length > 0 && stage === 'shortlisted' && (
+        <button type="button" className="text-sm font-semibold underline" onClick={() => setPicked(picked.size === mailable.length ? new Set() : new Set(mailable.map((r) => r.id)))}>
+          {picked.size === mailable.length ? 'Clear selection' : `Select all ${mailable.length} with an email`}
+        </button>
+      )}
+
+      <ol className="space-y-3">
+        {rows.map((r) => {
+          const meta = [r.level && LEVEL[r.level], r.track && TRACK[r.track]].filter(Boolean).join(' ')
+          return (
+            <li key={r.id} className={`rounded-3xl border bg-white p-5 ${picked.has(r.id) ? 'border-ink' : 'border-line'}`}>
+              <div className="flex items-start gap-3">
+                {stage === 'shortlisted' && (
+                  <input type="checkbox" aria-label={r.email ? `Select ${r.name}` : `${r.name} has no email`} disabled={!r.email} className="mt-1.5 h-4 w-4 shrink-0 accent-ink disabled:opacity-30"
+                    checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold">
+                    <span className="break-words">{r.name}</span>
+                    {r.result ? <BandChip band={r.result.band} /> : r.percent != null && <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">Test {r.percent}%</span>}
+                  </p>
+                  <p className="text-sm text-muted">Applied to {r.job_title} · {day(r.created_at)}</p>
+                  {(meta || r.place) && <p className="text-sm text-muted">{[meta, r.place].filter(Boolean).join(' · ')}</p>}
+                  {r.skills.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5">{r.skills.slice(0, 3).map((s) => <li key={s} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold">{s}</li>)}</ul>
+                  )}
+                  {r.has_cv && <p className="mt-1 text-sm text-muted">CV added</p>}
+                  {r.note && <p className="mt-2 line-clamp-2 text-sm">{r.note}</p>}
+                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    {r.email && <a href={`mailto:${r.email}`} className="break-all underline">{r.email}</a>}
+                    {r.phone && <a href={`tel:${r.phone}`} className="underline">{r.phone}</a>}
+                    {r.link && <a href={/^https?:/i.test(r.link) ? r.link : `https://${r.link}`} target="_blank" rel="noreferrer" className="break-all underline">{r.link}</a>}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                {stage === 'new' && <button type="button" disabled={busy === r.id} onClick={() => move(r, 'shortlisted')} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-paper disabled:opacity-50">Shortlist</button>}
+                {stage === 'new' && <button type="button" disabled={busy === r.id} onClick={() => move(r, 'rejected')} className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50">Decline</button>}
+                {stage === 'shortlisted' && <button type="button" disabled={busy === r.id} onClick={() => move(r, 'rejected')} className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50">Decline</button>}
+                {stage !== 'new' && <button type="button" disabled={busy === r.id} onClick={() => move(r, 'new')} className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:border-ink disabled:opacity-50">Move back to new</button>}
+                {r.profile && (
+                  <button type="button" aria-expanded={open === r.id} className="ml-auto text-sm font-semibold underline" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    {open === r.id ? 'Hide profile' : 'View profile'}
+                  </button>
+                )}
+              </div>
+              {open === r.id && r.profile && <div className="mt-3"><CandidateProfile id={r.profile} /></div>}
+            </li>
+          )
+        })}
+      </ol>
+
+      {chosen.length > 0 && (
+        <div className="sticky bottom-24 z-10 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-ink py-2 pl-5 pr-2 text-paper shadow-lg md:bottom-4">
+          <span className="text-sm font-semibold">{chosen.length} selected</span>
           <button type="button" onClick={() => setPicked(new Set())} className="text-sm text-paper/70 underline hover:text-paper">Clear</button>
           <button type="button" onClick={() => setComposing(true)} className="rounded-full bg-paper px-5 py-2 text-sm font-semibold text-ink hover:opacity-90">Email them</button>
         </div>
       )}
-      {composing && chosenPeople.length > 0 && (
-        <BulkEmail recipients={chosenPeople} subject={chosen ? `${chosen.title}` : ''} onClose={() => setComposing(false)}
-          onRemove={(email) => { toggle(email); if (chosenPeople.length === 1) setComposing(false) }} />
+      {composing && chosen.length > 0 && (
+        <BulkEmail recipients={chosen} subject="" onClose={() => setComposing(false)}
+          onRemove={(email) => { const r = mailable.find((x) => x.email === email); if (r) toggle(r.id); if (chosen.length === 1) setComposing(false) }} />
       )}
     </div>
   )

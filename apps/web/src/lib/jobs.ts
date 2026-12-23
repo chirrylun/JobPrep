@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { supabase } from './supabase'
 
 export type WorkMode = 'onsite' | 'hybrid' | 'remote'
@@ -121,3 +121,13 @@ const RETURN_KEY = 'jobprep.jobreturn.v1'
 export const rememberJob = (slug: string) => { try { sessionStorage.setItem(RETURN_KEY, slug) } catch { /* private window */ } }
 export const rememberedJob = () => { try { return sessionStorage.getItem(RETURN_KEY) } catch { return null } }
 export const forgetJob = () => { try { sessionStorage.removeItem(RETURN_KEY) } catch { /* private window */ } }
+
+export type PipelineRow = {
+  id: string; job_id: string; job_title: string; guarded: boolean; name: string; email: string; phone: string; link: string; note: string
+  percent: number | null; result: import('./tests').ScoreResult | null; stage: Stage; created_at: string
+  profile: string | null; track: string | null; level: string | null; place: string | null; skills: string[]; has_cv: boolean
+}
+export type Pipeline = { counts: { new: number; shortlisted: number; rejected: number }; rows: PipelineRow[] }
+export const PIPELINE_KEY = ['jobs', 'pipeline'] as const
+export const useMyApplicants = (job: string, stage: Stage) =>
+  useQuery({ queryKey: [...PIPELINE_KEY, job, stage], queryFn: () => rpc<Pipeline>('my_applicants', { p_job: job || null, p_stage: stage }), refetchOnMount: 'always', placeholderData: keepPreviousData })
