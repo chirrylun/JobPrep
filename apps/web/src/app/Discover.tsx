@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Card } from './Card'
 import { Button } from '../components/Button'
 import { Head } from './filters'
@@ -37,9 +38,16 @@ export default function Discover() {
   const qc = useQueryClient()
   const jobs = (useMyJobs().data ?? []).filter((j) => j.status === 'open')
   const job = jobs.find((j) => j.id === jobId) ?? null
+  const [params] = useSearchParams()
+  const wanted = params.get('job') ?? ''
   const cats = useCategories(f.track).data
   const { data, isLoading, error, isFetching } = useDiscover(f)
   const set = (p: Partial<DiscoverFilters>) => setF((x) => ({ ...x, page: 0, ...p }))
+  // Arriving from the home page with a job picked.
+  useEffect(() => {
+    if (wanted && !jobId && jobs.some((j) => j.id === wanted)) pickJob(wanted)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, jobs.length])
   const filtered = f.track !== '' || f.level !== '' || f.skills.length > 0
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1
   function pickJob(id: string) {

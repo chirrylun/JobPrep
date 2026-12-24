@@ -48,7 +48,7 @@ export default function Candidates() {
 
   return (
     <div className="fade-up space-y-5">
-      <Head kicker="Candidates" title="Candidates" text="People who applied to your jobs." />
+      <Head kicker="Candidates" title="Candidates" text="People who applied to your jobs. Best fit for the job comes first." />
 
       <div role="tablist" className="flex gap-2 overflow-x-auto">
         {TABS.map((t) => (
@@ -96,7 +96,8 @@ export default function Candidates() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold">
                     <span className="break-words">{r.name}</span>
-                    {r.result ? <BandChip band={r.result.band} /> : r.percent != null && <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">Test {r.percent}%</span>}
+                    {r.fit && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${r.fit === 'strong' ? 'bg-leaf-soft text-leaf' : 'bg-chip text-muted'}`}>{r.fit === 'strong' ? 'Strong match' : r.fit === 'good' ? 'Good match' : 'Partial match'}</span>}
+                    {r.result && <BandChip band={r.result.band} />}
                   </p>
                   <p className="text-sm text-muted">Applied to {r.job_title} · {day(r.created_at)}</p>
                   {(meta || r.place) && <p className="text-sm text-muted">{[meta, r.place].filter(Boolean).join(' · ')}</p>}

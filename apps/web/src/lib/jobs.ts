@@ -125,7 +125,7 @@ export const forgetJob = () => { try { sessionStorage.removeItem(RETURN_KEY) } c
 export type PipelineRow = {
   id: string; job_id: string; job_title: string; guarded: boolean; name: string; email: string; phone: string; link: string; note: string
   percent: number | null; result: import('./tests').ScoreResult | null; stage: Stage; created_at: string
-  profile: string | null; track: string | null; level: string | null; place: string | null; skills: string[]; has_cv: boolean
+  profile: string | null; track: string | null; level: string | null; place: string | null; skills: string[]; has_cv: boolean; fit: 'strong' | 'good' | 'partial' | null
 }
 export type Pipeline = { counts: { new: number; shortlisted: number; rejected: number }; rows: PipelineRow[] }
 export const PIPELINE_KEY = ['jobs', 'pipeline'] as const
