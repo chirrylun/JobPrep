@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
@@ -7,7 +7,7 @@ import { Card } from './Card'
 import { JobRow } from '../pages/JobBoard'
 import { text } from './facts'
 import {
-  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobClosing, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
+  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, STAGE, STAGE_NOTE, rankJobs, setApplicationStage, setJobClosing, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
 } from '../lib/jobs'
 import type { Stage } from '../lib/jobs'
 import { BandChip, ScoreDetail } from '../components/RoleScore'
@@ -20,16 +20,13 @@ const Head = ({ title, text }: { title: string; text?: string }) => (
   </div>
 )
 
-const STAGE: Record<Stage, string> = { new: 'New', shortlisted: 'Shortlisted', rejected: 'Not a fit' }
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
-const STAGE_NOTE: Record<Stage, string> = {
-  new: 'Sent. The recruiter has not looked yet.', shortlisted: 'Shortlisted. They may contact you.', rejected: 'Not moving forward this time.',
-}
 
 /** Job seekers: open jobs, best fit first, and the jobs they applied to. */
 function SeekerJobs({ track, level }: { track: string; level: string }) {
-  const [tab, setTab] = useState<'open' | 'applied'>('open')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'open' | 'applied'>(params.get('tab') === 'applied' ? 'applied' : 'open')
   const [q, setQ] = useState('')
   const jobs = usePublicJobs(q.trim())
   const applied = useMyApplications()

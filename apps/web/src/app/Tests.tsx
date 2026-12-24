@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { trackName } from '../../../../packages/shared/src/index'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
+import PracticeOverview from './PracticeOverview'
 import { Card, Kicker } from './Card'
 import ActivityPanel from './ActivityPanel'
 import { useMyActivity, useMyTopics } from '../lib/candidates'
@@ -51,6 +52,8 @@ export function PractisePage() {
   return (
     <div className="space-y-6 fade-up">
       <Head kicker="Practise" title="Practise tests" text="Real questions, a score, and the reason behind every answer. Retake them as often as you like." />
+      {account?.roles.seeker && <PracticeOverview answers={account.roles.seeker} />}
+      <div id="practise-tests" className="scroll-mt-6" />
       {all.length > 0 && (
         <FilterBar
           active={hard !== 'all' ? [{ key: 'diff', label: { '1': 'Easy', '2': 'Medium', '3': 'Hard' }[hard] ?? hard, onRemove: () => setHard('all') }] : []}

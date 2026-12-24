@@ -137,3 +137,8 @@ export type Pipeline = { counts: { new: number; shortlisted: number; rejected: n
 export const PIPELINE_KEY = ['jobs', 'pipeline'] as const
 export const useMyApplicants = (job: string, stage: Stage) =>
   useQuery({ queryKey: [...PIPELINE_KEY, job, stage], queryFn: () => rpc<Pipeline>('my_applicants', { p_job: job || null, p_stage: stage }), refetchOnMount: 'always', placeholderData: keepPreviousData })
+
+export const STAGE: Record<Stage, string> = { new: 'New', shortlisted: 'Shortlisted', rejected: 'Not a fit' }
+export const STAGE_NOTE: Record<Stage, string> = {
+  new: 'Sent. The recruiter has not looked yet.', shortlisted: 'Shortlisted. They may contact you.', rejected: 'Not moving forward this time.',
+}
