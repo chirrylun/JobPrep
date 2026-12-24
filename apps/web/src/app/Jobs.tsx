@@ -7,7 +7,7 @@ import { Card } from './Card'
 import { JobRow } from '../pages/JobBoard'
 import { text } from './facts'
 import {
-  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
+  JOB_TYPE, MY_JOBS_KEY, WORK_MODE, deleteJob, jobLink, labelOf, rankJobs, setApplicationStage, setJobClosing, setJobStatus, useApplicants, useMyApplications, useMyJobs, usePublicJobs,
 } from '../lib/jobs'
 import type { Stage } from '../lib/jobs'
 import { BandChip, ScoreDetail } from '../components/RoleScore'
@@ -169,6 +169,7 @@ export function JobDetailPage() {
           <Button onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) }}>{copied ? 'Copied' : 'Copy link'}</Button>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
+          <ClosingDate id={job.id} onChange={(d) => act(() => setJobClosing(job.id, d))} />
           <Button variant="ghost" onClick={() => void act(() => setJobStatus(job.id, job.status === 'open' ? 'closed' : 'open'))}>{job.status === 'open' ? 'Close applications' : 'Reopen applications'}</Button>
           <Button variant="ghost" onClick={() => {
             if (!window.confirm(`Delete "${job.title}"? The link will stop working and ${rows.length} application${rows.length === 1 ? '' : 's'} will be lost.`)) return
@@ -207,5 +208,19 @@ export function JobDetailPage() {
         ))}
       </ol>
     </div>
+  )
+}
+
+/** The last day people can apply. The job closes by itself after it. */
+function ClosingDate({ id, onChange }: { id: string; onChange: (d: string | null) => Promise<void> }) {
+  const mine = useMyJobs().data?.find((j) => j.id === id)
+  if (!mine) return null
+  return (
+    <label className="inline-flex items-center gap-2 text-sm font-semibold">
+      Last day to apply
+      <input type="date" value={mine.closes_on ?? ''} onChange={(e) => void onChange(e.target.value || null)}
+        className="rounded-full border border-line bg-white px-4 py-2 text-sm outline-none focus:border-ink" />
+      {mine.closes_on && <button type="button" className="text-muted underline" onClick={() => void onChange(null)}>Clear</button>}
+    </label>
   )
 }

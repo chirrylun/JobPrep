@@ -51,6 +51,12 @@ export default function RecruiterHome({ account }: { account: Account }) {
   open.filter((j) => j.applicants === 0 && now - Date.parse(j.created_at) > WEEK).forEach((j) =>
     attention.push({ key: `q${j.id}`, text: `${j.title} has no applicants after a week`, to: `/app/discover?job=${j.id}`, action: 'See suggested people' }))
 
+  const DAY = 86_400_000
+  open.filter((j) => j.closes_on && Date.parse(j.closes_on) + DAY - now <= 3 * DAY).forEach((j) => {
+    const left = Math.ceil((Date.parse(j.closes_on!) + DAY - now) / DAY)
+    attention.push({ key: `c${j.id}`, text: `${j.title} closes ${left <= 1 ? 'today' : `in ${left} days`}`, to: `/app/jobs/${j.id}`, action: 'Open' })
+  })
+
   return (
     <div className="fade-up space-y-5">
       <div>

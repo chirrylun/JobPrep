@@ -47,6 +47,7 @@ export default function PostJob() {
   const [description, setDescription] = useState('')
   const [track, setTrack] = useState('')
   const [skills, setSkills] = useState<string[]>([])
+  const [closesOn, setClosesOn] = useState('')
   const [pick, setPick] = useState<RolePick | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -64,7 +65,7 @@ export default function PostJob() {
     try {
       const made = pick ? await createTestFromPack(pick.slug, { minutes: pick.minutes }) : null
       if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track, skills })
+      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track, skills, closesOn })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
       navigate(`/app/jobs/${r.id}`, { state: { created: true, slug: r.slug } })
     } catch (e) { setError(e instanceof JobError || e instanceof TestError ? e.message : 'Could not post the job.'); setBusy(false) }
@@ -118,6 +119,9 @@ export default function PostJob() {
             <span role="status">{description.trim().length >= 20 ? '' : `Write at least 20 characters (${description.trim().length} so far)`}</span>
             <span>{description.length} / 8000</span>
           </div>
+          <div><label htmlFor="job-closes" className="mb-1.5 block text-sm font-semibold">Last day to apply <span className="font-normal text-muted">(optional)</span></label>
+            <input id="job-closes" type="date" value={closesOn} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setClosesOn(e.target.value)} className={input} />
+            <p className="mt-1 text-sm text-muted">The job closes by itself after this day.</p></div>
           <div><label htmlFor="job-salary" className="mb-1.5 block text-sm font-semibold">Pay <span className="font-normal text-muted">(optional)</span></label>
             <input id="job-salary" value={salary} maxLength={60} onChange={(e) => setSalary(e.target.value)} placeholder="₦300,000 to ₦450,000 a month" className={input} /></div>
         </div>
