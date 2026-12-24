@@ -74,14 +74,14 @@ function Heatmap({ days }: { days: Activity['days'] }) {
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Practice calendar and the real tests taken. Used on a seeker's own progress page and on a recruiter's candidate view. */
-export default function ActivityPanel({ data, who = 'You' }: { data: Activity; who?: string }) {
+export default function ActivityPanel({ data, who = 'You', showTests = true }: { data: Activity; who?: string; showTests?: boolean }) {
   return (
     <div className="space-y-5">
       <div>
         <p className="text-sm text-muted"><span className="font-bold text-ink">{data.total}</span> practice test{data.total === 1 ? '' : 's'} finished on <span className="font-bold text-ink">{data.active_days}</span> day{data.active_days === 1 ? '' : 's'} in the last year</p>
         <div className="mt-3"><Heatmap days={data.days} /></div>
       </div>
-      <div>
+      {showTests && <div>
         <p className="text-xs font-bold uppercase tracking-wide text-muted">Real recruiter tests taken</p>
         {data.tests.length === 0 ? <p className="mt-2 text-sm text-muted">{who === 'You' ? 'No real tests yet. Tests from recruiters show up here.' : `${who} has not taken a real test yet.`}</p> : (
           <ul className="mt-2 divide-y divide-line">
@@ -97,7 +97,7 @@ export default function ActivityPanel({ data, who = 'You' }: { data: Activity; w
             ))}
           </ul>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

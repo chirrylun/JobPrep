@@ -189,7 +189,7 @@ export function ProgressPage() {
           ))}
         </div>
       )}
-      {topics && topics.length > 0 && <Card title="Strongest and weakest topics"><TopicsPanel topics={topics} practise /></Card>}
+      {topics && topics.length > 0 && <Card title="Strongest and weakest skills"><TopicsPanel topics={topics} practise /></Card>}
       {activity && <Card title="How often you practise"><ActivityPanel data={activity} /></Card>}
       {recent.length > 1 && (
         <Card title="Last scores">

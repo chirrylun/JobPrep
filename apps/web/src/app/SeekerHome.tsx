@@ -173,7 +173,7 @@ function Skills({ answers }: { answers: RoleRow }) {
   const skills = picked(answers.answers, 'skills')
   const topics = useMyTopics().data
   return (
-    <Card title="Strongest and weakest topics" className="md:col-span-2">
+    <Card title="Strongest and weakest skills" className="md:col-span-2">
       {topics && topics.length > 0 ? <TopicsPanel topics={topics} practise /> : (
         <>
           {skills.length > 0 && (

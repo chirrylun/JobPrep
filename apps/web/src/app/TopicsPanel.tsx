@@ -20,10 +20,10 @@ function Bars({ list, tone }: { list: TopicStat[]; tone: 'good' | 'weak' }) {
   )
 }
 
-/** Best and weakest topics. A topic needs 3 answered questions to count. */
+/** Best and weakest topics. A skill needs 3 answered questions to count. */
 export default function TopicsPanel({ topics, who = 'You', practise = false }: { topics: TopicStat[]; who?: string; practise?: boolean }) {
   if (topics.length === 0) {
-    return <p className="text-sm text-muted">{who === 'You' ? 'Take a test to see what you know best.' : 'Not enough tests yet.'}</p>
+    return <p className="text-sm text-muted">{who === 'You' ? 'Take a test to see what you know best.' : 'Not enough practice yet.'}</p>
   }
   const { strong, weak } = splitTopics(topics)
   return (

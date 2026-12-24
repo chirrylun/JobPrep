@@ -36,11 +36,11 @@ export default function CandidateProfile({ id }: { id: string }) {
       {data.full && data.quota && (
         <p className="text-xs text-muted">{data.quota.used} of {data.quota.limit} full CVs opened this month.</p>
       )}
-      {topics && topics.length > 0 && <div className="border-t border-line pt-4"><p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Strongest and weakest topics</p><TopicsPanel topics={topics} who="This person" /></div>}
+      {topics && topics.length > 0 && <div className="border-t border-line pt-4"><p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Strongest and weakest skills</p><TopicsPanel topics={topics} who="This person" /></div>}
       {topicData && !topicData.full && (topicData.count ?? 0) > 0 && (
-        <p className="rounded-xl bg-chip px-3 py-2 text-sm font-semibold text-muted">Their strongest and weakest topics are on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link></p>
+        <p className="rounded-xl bg-chip px-3 py-2 text-sm font-semibold text-muted">Their strongest and weakest skills are on Pro. <Link to="/app/billing" className="text-ink underline">Upgrade</Link></p>
       )}
-      {activity && <div className="border-t border-line pt-4"><ActivityPanel data={activity} who="This person" /></div>}
+      {activity && <div className="border-t border-line pt-4"><ActivityPanel data={activity} who="This person" showTests={false} /></div>}
     </div>
   )
 }
