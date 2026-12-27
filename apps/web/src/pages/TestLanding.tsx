@@ -101,7 +101,7 @@ export default function TestLanding() {
 
               {forJob && (
                 <p className="mt-6 max-w-xl rounded-2xl border border-ink px-4 py-3 font-semibold">
-                  This test is one step of your application. You are not done after it. When you finish, you come back to the job and send your application.
+                  This test is one step of your application. You are not done after it. If you pass, remember to send your application.
                 </p>
               )}
 

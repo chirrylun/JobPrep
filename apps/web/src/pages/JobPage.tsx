@@ -82,7 +82,6 @@ function Apply({ job }: { job: JobDetail }) {
       {used
         ? <p className="mt-4 font-semibold text-accent">You have used all your attempts on this test.</p>
         : <Button className="mt-5" onClick={() => { rememberJob(job.slug); navigate(`/t/${t.slug}`) }}>{t.best ? 'Try again' : 'Take the test'}</Button>}
-      <p className="mt-3 text-sm text-muted">You do not need an account. When you pass, you come back here to apply.</p>
     </div>
   )
 }
