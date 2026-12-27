@@ -11,7 +11,7 @@ import type { AdminPack, CheckRow, PackModule } from '../lib/simAdmin'
 
 const input = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
 
-/** Where scenarios and role tests are set up. A role test is a few scenarios, each with a weight. Recruiters then choose the time limit. */
+/** Where scenarios and role tests are set up. A role test is a few scenarios, each with a weight. Recruiters choose the skills to check, and the parts and time follow from that. */
 export default function SimulationsPage() {
   const [tab, setTab] = useState<'tests' | 'scenarios'>('tests')
   return (

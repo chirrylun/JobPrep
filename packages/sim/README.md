@@ -7,7 +7,7 @@ A role is a scenario file (plain data). The engine knows nothing about sales, da
 - **world**: shared numbers (cash, sold, complaints).
 - **actions**: the buttons, with effects. `applies: 'thing'` needs a target, `'world'` does not.
 - **events**: things that happen inside a window of the run (`during`) or by chance. **rules**: passive change after every decision.
-- **length**: seconds per decision, shortest / normal / longest run. The recruiter sets the minutes and the number of decisions follows. Optional `stages` group them ("Day 2 of 5"). If nothing is left to do, the run ends early.
+- **length**: seconds per decision, shortest / normal / longest run. The recruiter does not set the time. A part's decisions come from its normal run, and the test time is the sum of the parts included. Each part lists the skills it checks, so the recruiter's skill choice decides which parts are in the test. Optional `stages` group them ("Day 2 of 5"). If nothing is left to do, the run ends early.
 - **scoring**: outcomes (results), behaviours (judged on the state before each decision) mapped to skills, bands.
 
 Effects and conditions use a small fixed vocabulary (see `src/schema.ts`). A scenario cannot contain code.
