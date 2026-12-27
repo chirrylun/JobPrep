@@ -16,11 +16,7 @@ const shown = (v: number | null, unit: string) =>
 
 /** How a person did on a ready-made role test: what is missing, what they said, and each area. Opens on tap. */
 export function ScoreDetail({ result }: { result: ScoreResult }) {
-  // Simulation tests: the recruiter gets one strength and one gap, nothing more.
-  if (result.sim) {
-    const line = [result.strongest, result.weakest].filter(Boolean).join(' · ')
-    return line ? <p className="mt-3 text-sm text-muted">{line}</p> : null
-  }
+  if (result.sim) return <SimDetail result={result} />
   return (
     <details className="mt-3 rounded-2xl bg-chip px-4 py-3">
       <summary className="cursor-pointer text-sm font-semibold">See the breakdown</summary>
@@ -45,6 +41,37 @@ export function ScoreDetail({ result }: { result: ScoreResult }) {
             {result.claims.map((c) => <li key={c.label}>{c.label}: <span className="font-semibold">{shown(c.value, c.unit)}</span>{c.needed ? <span className="text-muted"> (you need {shown(c.needed, c.unit)})</span> : null}</li>)}
           </ul>
           <p className="mt-1 text-xs text-muted">These are claimed by the applicant. Verify them at the interview.</p>
+        </div>
+      )}
+    </details>
+  )
+}
+
+const mins = (sec: number) => (sec < 90 ? `${sec} seconds` : `${Math.round(sec / 60)} minutes`)
+
+/** A simulation result for the recruiter: the score, each skill, and how the test was handled. */
+function SimDetail({ result }: { result: ScoreResult }) {
+  const h = result.handling
+  const skills = [...result.competencies].sort((a, b) => b.ratio - a.ratio)
+  return (
+    <details className="mt-3 rounded-2xl bg-chip px-4 py-3">
+      <summary className="cursor-pointer text-sm font-semibold">See the result · {Math.round(result.overall)} out of 100</summary>
+      <p className="mt-3 text-sm text-muted">Strong is 75 and above. Consider is 55 to 74. Reserve is below 55.</p>
+      <ul className="mt-3 space-y-2">
+        {skills.map((c) => (
+          <li key={c.key}>
+            <div className="flex justify-between gap-3 text-sm"><span className="font-semibold">{c.name}</span><span className="text-muted">{Math.round(c.ratio * 100)}</span></div>
+            <div className="mt-1 h-1.5 rounded-full bg-white"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${Math.round(c.ratio * 100)}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+      {h && h.used_seconds !== null && (
+        <div className="mt-4 text-sm">
+          <p className="font-semibold">How the test was handled</p>
+          <p className="mt-1 text-muted">
+            {h.finished ? 'Made every decision' : 'Time ran out before every decision was made'}
+            {h.allowed_seconds ? `, using ${mins(h.used_seconds)} of ${mins(h.allowed_seconds)}.` : '.'}
+          </p>
         </div>
       )}
     </details>

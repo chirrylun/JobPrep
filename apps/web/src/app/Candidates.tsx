@@ -6,7 +6,7 @@ import Upsell, { FIT_LABEL, LockIcon } from './Upsell'
 import { Head } from './filters'
 import CandidateProfile from './CandidateProfile'
 import BulkEmail from './BulkEmail'
-import { BandChip } from '../components/RoleScore'
+import { BandChip, ScoreDetail } from '../components/RoleScore'
 import { useToast } from '../components/toastContext'
 import { LEVEL, TRACK } from '../lib/candidates'
 import { MY_JOBS_KEY, PIPELINE_KEY, setApplicationStage, useMyApplicants, useMyJobs } from '../lib/jobs'
@@ -124,6 +124,7 @@ export default function Candidates() {
                     <ul className="mt-2 flex flex-wrap gap-1.5">{r.skills.slice(0, 3).map((s) => <li key={s} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold">{s}</li>)}</ul>
                   )}
                   {r.has_cv && <p className="mt-1 text-sm text-muted">CV added</p>}
+                  {r.result?.sim && <ScoreDetail result={r.result} />}
                   {r.note && <p className="mt-2 line-clamp-2 text-sm">{r.note}</p>}
                   <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     {r.email && <a href={`mailto:${r.email}`} className="break-all underline">{r.email}</a>}

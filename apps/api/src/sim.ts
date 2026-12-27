@@ -35,7 +35,7 @@ async function loadVersion(db: SupabaseClient, slug: string, version: number): P
 }
 
 type Run = {
-  ta: { id: string; user_id: string; status: string; expires_at: string | null }
+  ta: { id: string; user_id: string; status: string; expires_at: string | null; started_at?: string }
   minutes: number
   mods: Mod[]
   loaded: Loaded[]
@@ -49,7 +49,7 @@ const timeUp = (iso: string | null) => !!iso && new Date(iso).getTime() <= Date.
 export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
   /** The test attempt, its modules and how many decisions each has. Null if it is not theirs or not a simulation. */
   async function loadRun(taId: string, uid: string): Promise<Run | 'notfound' | 'broken'> {
-    const { data: ta } = await db.from('test_attempts').select('id, user_id, status, expires_at, test_id').eq('id', taId).eq('user_id', uid).maybeSingle()
+    const { data: ta } = await db.from('test_attempts').select('id, user_id, status, expires_at, started_at, test_id').eq('id', taId).eq('user_id', uid).maybeSingle()
     if (!ta) return 'notfound'
     const { data: test } = await db.from('tests').select('settings').eq('id', ta.test_id).maybeSingle()
     const s = (test?.settings ?? {}) as { sim?: Mod[]; minutes?: number }
@@ -222,15 +222,27 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
       await db.from('sim_attempts').update({ status: 'submitted', finished_at: new Date().toISOString(), result: res }).eq('id', att.id).eq('status', 'in_progress')
     }
     const combined = combineResults(asModules(r), results)
-    const { error } = await db.rpc('finish_sim_test_attempt', { p_attempt: r.ta.id, p_result: testResult(combined) })
+    const { error } = await db.rpc('finish_sim_test_attempt', { p_attempt: r.ta.id, p_result: testResult(combined, handling(r, allDone)) })
     if (error) return reply.code(500).send({ error: 'Could not save' })
     return seekerResult(combined)
   })
 }
 
+type Handling = { used_seconds: number | null; allowed_seconds: number | null; finished: boolean }
+
+/** How the test was handled: time used out of the time allowed, and whether every decision was made before the clock ran out. */
+function handling(r: Run, allDone: boolean): Handling {
+  const start = r.ta.started_at ? new Date(r.ta.started_at).getTime() : null
+  const end = r.ta.expires_at ? new Date(r.ta.expires_at).getTime() : null
+  const allowed = start !== null && end !== null ? Math.round((end - start) / 1000) : null
+  const used = start === null ? null : Math.max(0, Math.round((Math.min(Date.now(), end ?? Infinity) - start) / 1000))
+  return { used_seconds: used, allowed_seconds: allowed, finished: allDone }
+}
+
 /** The same shape the ranking screens already read for role tests: a band, an overall score and one ratio per area. */
-function testResult(r: ScoreResult) {
+function testResult(r: ScoreResult, handled: Handling) {
   return {
+    handling: handled,
     band: r.band,
     overall: r.overall,
     competencies: r.skills.map((s) => ({ key: s.id, name: s.label, weight: 1, ratio: Math.round(s.score) / 100 })),

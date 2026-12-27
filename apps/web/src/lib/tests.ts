@@ -31,6 +31,7 @@ export type LaunchedTest = { id: string; title: string; slug: string; track: str
 /** How a person did on a ready-made role test: weighted by what matters for the role. */
 export type ScoreResult = {
   sim?: boolean; strongest?: string; weakest?: string
+  handling?: { used_seconds: number | null; allowed_seconds: number | null; finished: boolean }
   band: string; overall: number; missing: string[]
   competencies: { key: string; name: string; weight: number; ratio: number }[]
   claims: { label: string; value: number | null; needed: number | null; unit: string }[]
