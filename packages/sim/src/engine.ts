@@ -109,11 +109,13 @@ function fmt(sc: Scenario, key: string, v: number): string {
 }
 
 function say(text: string, ctx: Ctx): string {
-  return text.replace(/\{(self|world)\.([a-zA-Z0-9]+)\}/g, (_m, scope: string, key: string) => {
+  // The name is not a stat, so it is filled in first. Otherwise the general pattern below turns it into "0".
+  const named = text.replace(/\{self\.name\}/g, ctx.self ? thingDef(ctx.scenario, ctx.self.id).name : '')
+  return named.replace(/\{(self|world)\.([a-zA-Z0-9]+)\}/g, (_m, scope: string, key: string) => {
     if (scope === 'world') return fmt(ctx.scenario, key, ctx.state.world[key] ?? 0)
     if (!ctx.self) return ''
     return fmt(ctx.scenario, key, ctx.self.stats[key] ?? 0)
-  }).replace(/\{self\.name\}/g, ctx.self ? thingDef(ctx.scenario, ctx.self.id).name : '')
+  })
 }
 
 type On = 'self' | 'world' | 'all' | 'others' | { tag: string } | undefined
