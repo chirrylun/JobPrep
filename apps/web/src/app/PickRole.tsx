@@ -8,7 +8,7 @@ import type { RolePack } from '../lib/tests'
 
 const field = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
 
-/** The role a recruiter chose and how long applicants get. */
+/** The role a recruiter chose. The time limit belongs to the test, so recruiters do not set it. */
 export type RolePick = { slug: string; minutes: number }
 
 /** Choose the role. Search, filter by area, then set the time limit. The test for the role is attached when the job is saved. */
@@ -43,26 +43,19 @@ export function RoleChooser({ packs, loading, pick, onPick, suggested }: {
         ))}
       </div>
       {!loading && shown.length === 0 && <p className="text-muted">{q ? `No role matches "${q}".` : 'No role tests are ready yet.'} Tell us the role below and we will add it.</p>}
-      {chosen && pick && <TimeAndChecks pack={chosen} minutes={pick.minutes} onMinutes={(m) => onPick({ slug: chosen.slug, minutes: m })} />}
+      {chosen && <TestFacts pack={chosen} />}
       <RoleRequest initial={!loading && shown.length === 0 ? q.trim() : ''} />
     </div>
   )
 }
 
-function TimeAndChecks({ pack, minutes, onMinutes }: { pack: RolePack; minutes: number; onMinutes: (m: number) => void }) {
-  const preview = useRolePreview(pack.slug, { minutes })
+function TestFacts({ pack }: { pack: RolePack }) {
+  const preview = useRolePreview(pack.slug, { minutes: pack.minutes })
   const p = preview.data
-  const lo = pack.min_minutes, hi = pack.max_minutes
-  const choices = [...new Set([lo, 10, 15, 20, 30, 45, 60, hi, pack.minutes].filter((m) => m >= lo && m <= hi))].sort((a, b) => a - b)
   return (
     <Card>
-      <p className="font-semibold">How long should applicants get?</p>
-      <div role="group" aria-label="Time limit" className="mt-3 flex flex-wrap gap-2">
-        {choices.map((m) => (
-          <button key={m} type="button" aria-pressed={m === minutes} onClick={() => onMinutes(m)}
-            className={`rounded-full px-4 py-2 font-semibold transition ${m === minutes ? 'bg-ink text-paper' : 'bg-chip hover:bg-line'}`}>{m} min</button>
-        ))}
-      </div>
+      <p className="font-semibold">Real tasks from the job, scored for you</p>
+      <p className="mt-1 text-muted">Applicants get {pack.minutes} minutes. We set the time so every applicant is judged the same way.</p>
       {p && p.checks.length > 0 && <>
         <p className="mt-4 text-sm font-semibold text-muted">What it checks</p>
         <p className="mt-1 flex flex-wrap gap-2">{p.checks.map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1 text-sm">{c}</span>)}</p>
