@@ -1,15 +1,12 @@
 import { Link } from 'react-router-dom'
 
-/** One calm, honest nudge to Pro. Says what is waiting, not what is missing. */
-export default function Upsell({ title, text, cta = 'See Pro' }: { title: string; text: string; cta?: string }) {
+/** One short quiet line. Says what is waiting, with a plain link to Pro. */
+export default function Upsell({ text, cta = 'See Pro' }: { text: string; cta?: string }) {
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-ink p-6 text-paper sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <p className="text-lg font-extrabold">{title}</p>
-        <p className="mt-1 text-paper/75">{text}</p>
-      </div>
-      <Link to="/app/billing" className="w-fit shrink-0 rounded-full bg-paper px-6 py-2.5 text-sm font-semibold text-ink hover:opacity-90">{cta}</Link>
-    </div>
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-chip px-4 py-3 text-sm font-semibold">
+      <LockIcon /><span className="min-w-0 flex-1">{text}</span>
+      <Link to="/app/billing" className="underline">{cta}</Link>
+    </p>
   )
 }
 

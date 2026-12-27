@@ -78,12 +78,7 @@ export default function Candidates() {
           {jobs.length === 0 && <Link to="/app/jobs/new" className="mt-3 inline-block font-semibold underline">Post your first job</Link>}</Card>
       )}
 
-      {(data?.locked ?? 0) > 0 && (
-        <Upsell
-          title={`${data!.locked} ${data!.locked === 1 ? 'applicant is' : 'applicants are'} waiting for you`}
-          text={`The free plan opens the first ${data!.limit} people to apply to each job. ${(() => { const n = rows.filter((r) => r.locked && r.fit === 'strong').length; return n > 0 ? `${n} on this tab ${n === 1 ? 'is a strong match' : 'are strong matches'}. ` : '' })()}Pro opens everyone, so no one who applied goes unanswered.`}
-        />
-      )}
+      {(data?.locked ?? 0) > 0 && <Upsell text={`${data!.locked} more ${data!.locked === 1 ? 'applicant is' : 'applicants are'} locked.`} cta="Open with Pro" />}
 
       {mailable.length > 0 && stage === 'shortlisted' && (
         <button type="button" className="text-sm font-semibold underline" onClick={() => setPicked(picked.size === mailable.length ? new Set() : new Set(mailable.map((r) => r.id)))}>

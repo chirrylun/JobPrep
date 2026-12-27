@@ -179,10 +179,7 @@ export function JobDetailPage() {
 
       <h2 className="text-2xl">{rows.length} {rows.length === 1 ? 'applicant' : 'applicants'}</h2>
       {rows.length === 0 && <Card><p className="text-lg text-muted">No one has applied yet. Share the link above.</p></Card>}
-      {rows.some((a) => a.locked) && (
-        <Upsell title={`${rows.filter((a) => a.locked).length} more ${rows.filter((a) => a.locked).length === 1 ? 'applicant is' : 'applicants are'} waiting`}
-          text={`The free plan opens the first ${data.limit ?? 5} people to apply. Pro opens everyone, so no one who applied goes unanswered.`} />
-      )}
+      {rows.some((a) => a.locked) && <Upsell text={`${rows.filter((a) => a.locked).length} more ${rows.filter((a) => a.locked).length === 1 ? 'applicant is' : 'applicants are'} locked.`} cta="Open with Pro" />}
       <ol className="space-y-3">
         {rows.map((a) => a.locked ? (
           <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-line bg-white/60 p-5">

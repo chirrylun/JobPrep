@@ -161,10 +161,7 @@ export default function Discover() {
       </ul>
 
       {data?.limited && (data.locked ?? 0) > 0 && (
-        <Upsell
-          title={`${data.locked} more ${data.locked === 1 ? 'person matches' : 'people match'}`}
-          text={`${(data.locked_strong ?? 0) > 0 ? `${data.locked_strong} of them ${data.locked_strong === 1 ? 'is a strong match' : 'are strong matches'} for the skills you picked. ` : ''}The free plan lists your best ${data.limit}. Pro lists everyone and opens up to 25 full CVs a month. ${f.skills.length === 0 ? 'Picking skills first puts the right people at the top.' : ''}`.trim()}
-        />
+        <Upsell text={`${data.locked} more ${data.locked === 1 ? 'person matches' : 'people match'}${(data.locked_strong ?? 0) > 0 ? `, ${data.locked_strong} strong` : ''}.`} cta="See all with Pro" />
       )}
 
       {data && !data.limited && data.total > PAGE && (
