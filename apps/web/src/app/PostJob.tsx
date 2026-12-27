@@ -15,6 +15,8 @@ import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
 import JobMatch from './JobMatch'
+import { CURRENCIES, PAY_PERIODS, formatPay, groupDigits } from '../lib/pay'
+import type { PayPeriod } from '../lib/pay'
 
 const input = 'block w-full rounded-2xl border border-line bg-white px-4 py-4 text-xl outline-none focus:border-ink'
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
@@ -43,7 +45,10 @@ export default function PostJob() {
   const [workMode, setWorkMode] = useState<WorkMode>('onsite')
   const [jobType, setJobType] = useState<JobType>('full-time')
   const [level, setLevel] = useState<JobLevel>('junior')
-  const [salary, setSalary] = useState('')
+  const [currency, setCurrency] = useState('NGN')
+  const [payMin, setPayMin] = useState('')
+  const [payMax, setPayMax] = useState('')
+  const [period, setPeriod] = useState<PayPeriod>('month')
   const [description, setDescription] = useState('')
   const [track, setTrack] = useState('')
   const [skills, setSkills] = useState<string[]>([])
@@ -56,6 +61,7 @@ export default function PostJob() {
   if (account && account.active !== 'recruiter') return <Navigate to="/app" replace />
 
   const shownCompany = company || company0
+  const salary = formatPay(currency, payMin, payMax, period)
   const role = packs.data?.find((p) => p.slug === pick?.slug) ?? null
   const suggested = matchRolePack(title, packs.data ?? [])?.slug ?? null
   function cancel() { navigate('/app/jobs') }
@@ -122,8 +128,24 @@ export default function PostJob() {
           <div><label htmlFor="job-closes" className="mb-1.5 block text-sm font-semibold">Last day to apply <span className="font-normal text-muted">(optional)</span></label>
             <input id="job-closes" type="date" value={closesOn} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setClosesOn(e.target.value)} className={input} />
             <p className="mt-1 text-sm text-muted">The job closes by itself after this day.</p></div>
-          <div><label htmlFor="job-salary" className="mb-1.5 block text-sm font-semibold">Pay <span className="font-normal text-muted">(optional)</span></label>
-            <input id="job-salary" value={salary} maxLength={60} onChange={(e) => setSalary(e.target.value)} placeholder="₦300,000 to ₦450,000 a month" className={input} /></div>
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-semibold">Pay <span className="font-normal text-muted">(optional)</span></legend>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label htmlFor="job-currency" className="mb-1 block text-xs text-muted">Currency</label>
+                <select id="job-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={input}>
+                  {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select></div>
+              <div><label htmlFor="job-period" className="mb-1 block text-xs text-muted">Paid</label>
+                <select id="job-period" value={period} onChange={(e) => setPeriod(e.target.value as PayPeriod)} className={input}>
+                  {PAY_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select></div>
+              <div><label htmlFor="job-pay-min" className="mb-1 block text-xs text-muted">Amount, or lowest</label>
+                <input id="job-pay-min" inputMode="numeric" value={payMin} maxLength={14} onChange={(e) => setPayMin(groupDigits(e.target.value))} placeholder="300,000" className={input} /></div>
+              <div><label htmlFor="job-pay-max" className="mb-1 block text-xs text-muted">Highest <span>(optional)</span></label>
+                <input id="job-pay-max" inputMode="numeric" value={payMax} maxLength={14} onChange={(e) => setPayMax(groupDigits(e.target.value))} placeholder="450,000" className={input} /></div>
+            </div>
+            {salary && <p className="mt-2 text-sm text-muted">Shown as: <span className="font-semibold text-ink">{salary}</span></p>}
+          </fieldset>
         </div>
       ),
     },
