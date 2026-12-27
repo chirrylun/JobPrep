@@ -201,6 +201,24 @@ test('a role test made of modules: time is shared by weight, scores combine by w
   assert.equal(combineResults(mods, [ra, null]).overall, Math.round((80 * 2) / 3))
 })
 
+test('only the skills the recruiter chose count, each from the part responsible for it', () => {
+  const a = ok(shop), b = ok(tickets)
+  const ra = { overall: 80, band: 'Strong', outcomes: [], skills: [{ id: 'collections', label: 'Collections', score: 40 }] }
+  const rb = { overall: 50, band: 'Consider', outcomes: [], skills: [{ id: 'oldest', label: 'Oldest first', score: 60 }] }
+  // part A is responsible for collections only, part B for prioritising only
+  const mods = [{ scenario: a, weight: 1, skills: ['collections'] }, { scenario: b, weight: 1, skills: ['oldest'] }]
+  const c = combineResults(mods, [ra, rb], ['collections', 'oldest'])
+  assert.equal(c.skills.find((s) => s.id === 'oldest')?.score, 60)
+  assert.equal(c.skills.find((s) => s.id === 'collections')?.score, 40)
+  assert.equal(c.overall, 50)
+  // only one skill chosen: it alone decides the score
+  assert.equal(combineResults(mods, [ra, rb], ['collections']).overall, 40)
+  // a part that was never reached scores 0 for the skills it was meant to check
+  const late = combineResults(mods, [ra, null], ['collections', 'oldest'])
+  assert.equal(late.skills.find((s) => s.id === 'oldest')?.score, 0)
+  assert.equal(late.overall, 20)
+})
+
 test('lengths that make no sense are refused', () => {
   const bad = structuredClone(shop) as any
   bad.length.min = 20

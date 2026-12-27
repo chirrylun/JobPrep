@@ -65,24 +65,36 @@ export function scoreAttempt(sc: Scenario, seed: number, log: PlayerAction[], op
   return scoreState(sc, state)
 }
 
-export type Module = { scenario: Scenario; weight: number }
+/** `skills`: the skills this part is responsible for. Others it happens to measure are ignored. */
+export type Module = { scenario: Scenario; weight: number; skills?: string[] }
 
 /**
  * A role test can be made of several modules (for example "handling customers" and "reading numbers").
  * The overall score is the weighted average. Areas with the same id in different modules are merged, so a
  * recruiter sees one "Prioritising" line, not one per module. A module that was never reached counts as 0.
  */
-export function combineResults(modules: Module[], results: (Result | null)[]): Result {
+export function combineResults(modules: Module[], results: (Result | null)[], only?: string[]): Result {
   const w = modules.map((m) => m.weight)
   const totalW = w.reduce((a, b) => a + b, 0) || 1
-  const overall = Math.round(results.reduce((a, r, i) => a + (r?.overall ?? 0) * w[i], 0) / totalW)
+  let overall = Math.round(results.reduce((a, r, i) => a + (r?.overall ?? 0) * w[i], 0) / totalW)
   const bands = modules[0].scenario.scoring.bands
-  const band = [...bands].sort((a, b) => b.min - a.min).find((b) => overall >= b.min)?.label ?? ''
 
+  const counts = (i: number, id: string) => (!only || only.includes(id)) && (!modules[i].skills || modules[i].skills!.includes(id))
   const merged = new Map<string, { id: string; label: string; weight: number; sum: number; wsum: number }>()
   results.forEach((r, i) => {
-    if (!r) return
+    if (!r) {
+      // A part that was never reached: the skills it was meant to check score 0 when the recruiter asked for them.
+      if (only) for (const sk of modules[i].scenario.scoring.skills) {
+        if (!counts(i, sk.id)) continue
+        const weight = (sk.weight ?? 1) * w[i]
+        const cur = merged.get(sk.id) ?? { id: sk.id, label: sk.label, weight: 0, sum: 0, wsum: 0 }
+        cur.weight += weight; cur.wsum += weight
+        merged.set(sk.id, cur)
+      }
+      return
+    }
     for (const sk of r.skills) {
+      if (!counts(i, sk.id)) continue
       const weight = (modules[i].scenario.scoring.skills.find((x) => x.id === sk.id)?.weight ?? 1) * w[i]
       const cur = merged.get(sk.id) ?? { id: sk.id, label: sk.label, weight: 0, sum: 0, wsum: 0 }
       cur.weight += weight; cur.sum += sk.score * weight; cur.wsum += weight
@@ -90,12 +102,18 @@ export function combineResults(modules: Module[], results: (Result | null)[]): R
     }
   })
   const skills: SkillScore[] = [...merged.values()].map((m) => ({ id: m.id, label: m.label, score: Math.round(m.sum / m.wsum) }))
+  // Only the skills the recruiter chose count. The overall score is their weighted average.
+  if (only && skills.length > 0) {
+    const tw = [...merged.values()].reduce((a, m) => a + m.weight, 0) || 1
+    overall = Math.round([...merged.values()].reduce((a, m) => a + (m.sum / (m.wsum || 1)) * m.weight, 0) / tw)
+  }
+  const band2 = [...bands].sort((a, b) => b.min - a.min).find((b) => overall >= b.min)?.label ?? ''
   const first = modules[0].scenario.scoring
   const sorted = [...skills].sort((a, b) => b.score - a.score)
   const best = sorted[0], worst = sorted[sorted.length - 1]
   const fill = (t: string, skill: string) => t.replace('{skill}', skill.toLowerCase())
   return {
-    overall, band, skills,
+    overall, band: band2, skills,
     outcomes: [],
     strongest: best && best.score >= 50 ? fill(first.strongestText, best.label) : undefined,
     weakest: worst && worst !== best && worst.score < 75 ? fill(first.weakestText, worst.label) : undefined,
