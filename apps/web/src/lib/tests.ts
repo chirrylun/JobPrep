@@ -191,12 +191,12 @@ export const addTestItem = (test: string, custom: CustomQuestion | null = null) 
 export const deleteRecruiterTest = (test: string) => rpc<void>('delete_recruiter_test', { p_test: test })
 
 /** Ready-made tests for a role. Recruiters never see the word "pack". They choose the time limit; the decisions follow from it. */
-export type RolePack = { slug: string; name: string; area: string; aliases: string[]; minutes: number; min_minutes: number; max_minutes: number }
-export type RolePreview = { slug: string; name: string; minutes: number; min_minutes: number; max_minutes: number; decisions: number; checks: string[] }
+export type RolePack = { slug: string; name: string; area: string; aliases: string[]; minutes: number; min_minutes: number; max_minutes: number; skills: { id: string; label: string }[] }
+export type RolePreview = { slug: string; name: string; minutes: number; min_minutes: number; max_minutes: number; decisions: number; checks: string[]; parts: { title: string; minutes: number; skills: string[] }[] }
 export const useRolePacks = () => useQuery({ queryKey: ['tests', 'role-packs'], queryFn: () => rpc<RolePack[]>('role_packs_list'), staleTime: 10 * 60 * 1000 })
-export const useRolePreview = (slug: string | null, vars: Record<string, number>) =>
+export const useRolePreview = (slug: string | null, vars: Record<string, unknown>) =>
   useQuery({ queryKey: ['tests', 'role-preview', slug, vars], enabled: Boolean(slug), queryFn: () => rpc<RolePreview>('role_pack_preview', { p_slug: slug, p_vars: vars }), placeholderData: (x) => x })
-export const createTestFromPack = (slug: string, vars: Record<string, number>, title?: string) =>
+export const createTestFromPack = (slug: string, vars: Record<string, unknown>, title?: string) =>
   rpc<{ id: string; slug: string }>('create_test_from_pack', { p_slug: slug, p_vars: vars, p_title: title ?? null })
 export const requestRole = (role: string) => rpc<void>('request_role_pack', { p_role: role })
 

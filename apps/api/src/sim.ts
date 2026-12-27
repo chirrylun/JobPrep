@@ -16,7 +16,7 @@ import { IllegalAction, act, combineResults, planDecisions, randomSeed, replay, 
 // shared between them by weight, and each module's number of decisions follows from its share and its own pace.
 // The test's clock is test_attempts.expires_at, set when the seeker pressed Start.
 
-type Mod = { slug: string; version: number; weight: number }
+type Mod = { slug: string; version: number; weight: number; skills?: string[] }
 type Loaded = { id: string; scenario: Scenario }
 const cache = new Map<string, { at: number; v: Loaded }>()
 const CACHE_MS = 60_000
@@ -40,6 +40,7 @@ type Run = {
   mods: Mod[]
   loaded: Loaded[]
   totals: number[] // decisions per module
+  only?: string[] // the skills the recruiter chose, if they chose
 }
 
 const userId = (req: any): string => req.user.id
@@ -52,7 +53,7 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     const { data: ta } = await db.from('test_attempts').select('id, user_id, status, expires_at, started_at, test_id').eq('id', taId).eq('user_id', uid).maybeSingle()
     if (!ta) return 'notfound'
     const { data: test } = await db.from('tests').select('settings').eq('id', ta.test_id).maybeSingle()
-    const s = (test?.settings ?? {}) as { sim?: Mod[]; minutes?: number }
+    const s = (test?.settings ?? {}) as { sim?: Mod[]; minutes?: number; skills?: string[] }
     if (!Array.isArray(s.sim) || s.sim.length === 0) return 'notfound'
     const loaded: Loaded[] = []
     for (const m of s.sim) {
@@ -62,9 +63,10 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     }
     const minutes = s.minutes ?? 15
     const modules: Module[] = s.sim.map((m, i) => ({ scenario: loaded[i].scenario, weight: m.weight }))
-    return { ta, minutes, mods: s.sim, loaded, totals: planDecisions(modules, minutes) }
+    const only = Array.isArray(s.skills) && s.skills.length > 0 ? s.skills : undefined
+    return { ta, minutes, mods: s.sim, loaded, totals: planDecisions(modules, minutes), only }
   }
-  const asModules = (r: Run): Module[] => r.mods.map((m, i) => ({ scenario: r.loaded[i].scenario, weight: m.weight }))
+  const asModules = (r: Run): Module[] => r.mods.map((m, i) => ({ scenario: r.loaded[i].scenario, weight: m.weight, skills: m.skills }))
 
   type Att = { id: string; module: number; seed: number; state: SimState; turn: number; status: string }
   const attempts = async (taId: string): Promise<Att[]> => {
@@ -221,7 +223,7 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
       results.push(res)
       await db.from('sim_attempts').update({ status: 'submitted', finished_at: new Date().toISOString(), result: res }).eq('id', att.id).eq('status', 'in_progress')
     }
-    const combined = combineResults(asModules(r), results)
+    const combined = combineResults(asModules(r), results, r.only)
     const { error } = await db.rpc('finish_sim_test_attempt', { p_attempt: r.ta.id, p_result: testResult(combined, handling(r, allDone)) })
     if (error) return reply.code(500).send({ error: 'Could not save' })
     return seekerResult(combined)

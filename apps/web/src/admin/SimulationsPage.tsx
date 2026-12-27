@@ -242,7 +242,7 @@ function Packs() {
           <div className="mt-4"><Field label="Other names for this role" hint="Used to find it when a recruiter types a job title"><input className={input} value={d.aliases} onChange={(e) => setD({ ...d, aliases: e.target.value })} placeholder="sales agent, account executive" /></Field></div>
 
           <div className="mt-5"><ImportBlock publishNow={publishNow} setPublishNow={setPublishNow} onImported={fromSheet} label="Add a scenario from a sheet" /></div>
-          <p className="mt-5 text-sm font-semibold">Scenarios <span className="font-normal text-muted">Weight says how much time and score each one gets.</span></p>
+          <p className="mt-5 text-sm font-semibold">Parts <span className="font-normal text-muted">Each part checks some skills. A recruiter picks skills, and only the parts that check them are in the test. Time follows from the parts.</span></p>
           <ul className="mt-2 space-y-2">
             {d.modules.map((m, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2">
@@ -251,14 +251,13 @@ function Packs() {
                   {live.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}
                   {m.slug && !live.some((s) => s.slug === m.slug) && <option value={m.slug}>{m.slug} (not live)</option>}
                 </select>
-                <input aria-label="Weight" type="number" min={1} max={10} className={`${input} w-24`} value={m.weight} onChange={(e) => setMod(i, { weight: Math.max(1, Number(e.target.value) || 1) })} />
+                <input aria-label="Skills this part checks" placeholder="Skill ids, comma separated. Empty means all." className={`${input} min-w-[16rem] flex-1`} value={(m.skills ?? []).join(', ')}
+                  onChange={(e) => setMod(i, { skills: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
                 <Button type="button" variant="ghost" onClick={() => setD({ ...d, modules: d.modules.filter((_, k) => k !== i) })}>Remove</Button>
               </li>
             ))}
           </ul>
-          {d.modules.length < 4 && <Button type="button" variant="ghost" className="mt-2" onClick={() => setD({ ...d, modules: [...d.modules, { slug: '', weight: 1 }] })}>Add a scenario</Button>}
-
-          <div className="mt-4 max-w-xs"><Field label="Usual time limit (minutes)" hint="Recruiters can change it within the range"><input type="number" min={3} max={90} className={input} value={d.minutes} onChange={(e) => setD({ ...d, minutes: Number(e.target.value) || 15 })} /></Field></div>
+          {d.modules.length < 4 && <Button type="button" variant="ghost" className="mt-2" onClick={() => setD({ ...d, modules: [...d.modules, { slug: '', weight: 1 }] })}>Add a part</Button>}
 
           {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
           <div className="mt-5 flex flex-wrap gap-3">

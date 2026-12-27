@@ -67,7 +67,7 @@ export default function PostJob() {
   async function post() {
     setBusy(true); setError('')
     try {
-      const made = pick ? await createTestFromPack(pick.slug, { minutes: pick.minutes }) : null
+      const made = pick ? await createTestFromPack(pick.slug, { skills: pick.skills }) : null
       if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track, skills, closesOn })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
@@ -160,7 +160,7 @@ export default function PostJob() {
           <p className="text-lg text-muted">Your job goes live straight away, on the jobs page and on its own link.</p>
           {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : null}
           {pick && role && (
-            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{role.name} test · {pick.minutes} min</span><br />
+            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{role.name} test · {pick.skills.length} {pick.skills.length === 1 ? 'skill' : 'skills'} checked</span><br />
               <span className="text-muted">Applicants take this before they can apply.</span></p>
           )}
           {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly, with no test.</p>}

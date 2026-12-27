@@ -9,7 +9,7 @@ import type { RolePack } from '../lib/tests'
 const field = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
 
 /** The role a recruiter chose. The time limit belongs to the test, so recruiters do not set it. */
-export type RolePick = { slug: string; minutes: number }
+export type RolePick = { slug: string; skills: string[] }
 
 /** Choose the role. Search, filter by area, then set the time limit. The test for the role is attached when the job is saved. */
 export function RoleChooser({ packs, loading, pick, onPick, suggested }: {
@@ -38,28 +38,39 @@ export function RoleChooser({ packs, loading, pick, onPick, suggested }: {
       {loading && <p className="text-muted">Loading…</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {shown.map((p) => (
-          <Choice key={p.slug} selected={pick?.slug === p.slug} onClick={() => onPick({ slug: p.slug, minutes: p.minutes })} title={p.name}
+          <Choice key={p.slug} selected={pick?.slug === p.slug} onClick={() => onPick({ slug: p.slug, skills: p.skills.map((k) => k.id) })} title={p.name}
             hint={p.slug === suggested ? 'Matches your job title' : p.area} />
         ))}
       </div>
       {!loading && shown.length === 0 && <p className="text-muted">{q ? `No role matches "${q}".` : 'No role tests are ready yet.'} Tell us the role below and we will add it.</p>}
-      {chosen && <TestFacts pack={chosen} />}
+      {chosen && pick && <TestFacts pack={chosen} skills={pick.skills} onSkills={(skills) => onPick({ slug: chosen.slug, skills })} />}
       <RoleRequest initial={!loading && shown.length === 0 ? q.trim() : ''} />
     </div>
   )
 }
 
-function TestFacts({ pack }: { pack: RolePack }) {
-  const preview = useRolePreview(pack.slug, { minutes: pack.minutes })
-  const p = preview.data
+function TestFacts({ pack, skills, onSkills }: { pack: RolePack; skills: string[]; onSkills: (s: string[]) => void }) {
+  const p = useRolePreview(pack.slug, { skills }).data
+  const toggle = (id: string) => onSkills(skills.includes(id) ? (skills.length > 1 ? skills.filter((k) => k !== id) : skills) : [...skills, id])
   return (
     <Card>
-      <p className="font-semibold">Real tasks from the job, scored for you</p>
-      <p className="mt-1 text-muted">Applicants get {pack.minutes} minutes. We set the time so every applicant is judged the same way.</p>
-      {p && p.checks.length > 0 && <>
-        <p className="mt-4 text-sm font-semibold text-muted">What it checks</p>
-        <p className="mt-1 flex flex-wrap gap-2">{p.checks.map((c) => <span key={c} className="rounded-full bg-chip px-3 py-1 text-sm">{c}</span>)}</p>
-      </>}
+      <p className="font-semibold">What should the test check?</p>
+      <p className="mt-1 text-sm text-muted">Pick the skills that matter for this job. We build the test from them and set the time.</p>
+      <div role="group" aria-label="Skills to check" className="mt-3 flex flex-wrap gap-2">
+        {pack.skills.map((k) => (
+          <button key={k.id} type="button" aria-pressed={skills.includes(k.id)} onClick={() => toggle(k.id)}
+            className={`rounded-full px-4 py-2 font-semibold transition ${skills.includes(k.id) ? 'bg-ink text-paper' : 'bg-chip hover:bg-line'}`}>{k.label}</button>
+        ))}
+      </div>
+      {p && (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="font-semibold">Your test: {p.parts.length} {p.parts.length === 1 ? 'part' : 'parts'}, about {p.minutes} minutes</p>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {p.parts.map((x) => <li key={x.title}><span className="font-semibold">{x.title}</span> <span className="text-muted">· {x.minutes} min · {x.skills.join(', ')}</span></li>)}
+          </ul>
+          <p className="mt-2 text-sm text-muted">Applicants get the same time and the same tasks, so every score can be compared.</p>
+        </div>
+      )}
     </Card>
   )
 }
