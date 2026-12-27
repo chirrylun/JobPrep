@@ -75,11 +75,13 @@ export const PLANS: Record<BillingRole, PlanInfo> = {
     free: [
       '3 tests, with the first 5 results of each from your own link',
       'Full scores, ranking and contact for the people who take it',
-      'A short preview of candidates in Discover',
+      'The first 5 applicants on each job in full; later ones show their fit only',
+      'The best 6 matches in each Discover search, with a short preview',
     ],
     paid: [
       `Up to ${PRO_TEST_LIMIT} live tests`,
-      'Every result on every test',
+      'Every result on every test, and every applicant on every job',
+      'The whole Discover list, not just the best 6',
       'Strongest and weakest topics for every candidate',
       `Full CVs, work history and projects in Discover, up to ${PRO_CV_OPENS} a month`,
       'Email support',

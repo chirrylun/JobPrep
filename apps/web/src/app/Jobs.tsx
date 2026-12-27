@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
 import { Card } from './Card'
+import Upsell, { LockIcon } from './Upsell'
 import { JobRow } from '../pages/JobBoard'
 import { text } from './facts'
 import {
@@ -178,8 +179,17 @@ export function JobDetailPage() {
 
       <h2 className="text-2xl">{rows.length} {rows.length === 1 ? 'applicant' : 'applicants'}</h2>
       {rows.length === 0 && <Card><p className="text-lg text-muted">No one has applied yet. Share the link above.</p></Card>}
+      {rows.some((a) => a.locked) && (
+        <Upsell title={`${rows.filter((a) => a.locked).length} more ${rows.filter((a) => a.locked).length === 1 ? 'applicant is' : 'applicants are'} waiting`}
+          text={`The free plan opens the first ${data.limit ?? 5} people to apply. Pro opens everyone, so no one who applied goes unanswered.`} />
+      )}
       <ol className="space-y-3">
-        {rows.map((a) => (
+        {rows.map((a) => a.locked ? (
+          <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-line bg-white/60 p-5">
+            <p className="flex min-w-0 flex-1 items-center gap-2 font-extrabold text-muted"><LockIcon />{a.name}<span className="text-xs font-normal">Applied {day(a.created_at)}</span></p>
+            <Link to="/app/billing" className="rounded-full border border-ink px-5 py-2 text-sm font-semibold hover:bg-ink hover:text-paper">Open with Pro</Link>
+          </li>
+        ) : (
           <li key={a.id} className={`rounded-3xl border bg-white p-5 ${a.stage === 'rejected' ? 'border-line opacity-60' : 'border-line'}`}>
             <div className="flex flex-wrap items-start gap-4">
               <div className="min-w-0 flex-1">

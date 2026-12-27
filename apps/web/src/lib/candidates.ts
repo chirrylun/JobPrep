@@ -28,7 +28,7 @@ export type DiscoverFilters = { track: string; level: string; skills: string[]; 
 export const useDiscover = (f: DiscoverFilters) =>
   useQuery({
     queryKey: ['discover', 'people', f],
-    queryFn: () => rpc<{ total: number; rows: DiscoverRow[] }>('discover_people', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_page: f.page, p_applied: f.applied, p_saved: f.saved }),
+    queryFn: () => rpc<{ total: number; rows: DiscoverRow[]; locked?: number; locked_strong?: number; limited?: boolean; limit?: number }>('discover_people', { p_track: f.track, p_level: f.level, p_skills: f.skills, p_page: f.page, p_applied: f.applied, p_saved: f.saved }),
     placeholderData: keepPreviousData,
   })
 

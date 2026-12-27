@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card } from './Card'
+import Upsell from './Upsell'
 import { Button } from '../components/Button'
 import { Head } from './filters'
 import FilterBar, { Group, Segmented, SkillPicker } from '../components/FilterBar'
@@ -117,7 +118,7 @@ export default function Discover() {
 
       {isLoading && <p className="text-muted">Loading…</p>}
       {error && <p role="alert" className="font-semibold text-accent">Could not load candidates.</p>}
-      {data && <p className="text-sm font-semibold text-muted">{data.total} {data.total === 1 ? 'person' : 'people'}{f.skills.length > 1 ? ', best matches first' : ''}</p>}
+      {data && <p className="text-sm font-semibold text-muted">{data.total} {data.total === 1 ? 'person' : 'people'}{data.limited && (data.locked ?? 0) > 0 ? `, showing your best ${data.limit}` : f.skills.length > 1 ? ', best matches first' : ''}</p>}
       {data && data.rows.length === 0 && <Card><p className="text-lg text-muted">{filtered ? 'No one matches that yet. Try fewer filters.' : f.saved ? 'You have not saved anyone yet.' : f.applied ? 'No visible job seeker has applied to one of your jobs yet.' : 'No one has chosen to be visible yet.'}</p></Card>}
 
       <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${isFetching ? 'opacity-60' : ''}`}>
@@ -159,7 +160,14 @@ export default function Discover() {
         })}
       </ul>
 
-      {data && data.total > PAGE && (
+      {data?.limited && (data.locked ?? 0) > 0 && (
+        <Upsell
+          title={`${data.locked} more ${data.locked === 1 ? 'person matches' : 'people match'}`}
+          text={`${(data.locked_strong ?? 0) > 0 ? `${data.locked_strong} of them ${data.locked_strong === 1 ? 'is a strong match' : 'are strong matches'} for the skills you picked. ` : ''}The free plan lists your best ${data.limit}. Pro lists everyone and opens up to 25 full CVs a month. ${f.skills.length === 0 ? 'Picking skills first puts the right people at the top.' : ''}`.trim()}
+        />
+      )}
+
+      {data && !data.limited && data.total > PAGE && (
         <div className="flex items-center gap-3">
           <Button variant="ghost" disabled={f.page === 0} onClick={() => setF({ ...f, page: f.page - 1 })}>Previous</Button>
           <span className="text-sm text-muted">Page {f.page + 1} of {pages}</span>

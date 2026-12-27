@@ -54,6 +54,8 @@ Recruiter tiers (`subscriptions.tier`, read through `_recruiter_tier()`):
 | - | - | - | - |
 | Live tests | 3 | 10 | unlimited |
 | Results per test | first 5 | all | all |
+| Applicants per job (people who applied) | first 5 in full, later ones show fit only | all | all |
+| People listed per Discover search | best 6 (own applicants and saved are never limited) | all, 18 a page | all |
 | Full CVs in Discover | short preview | 25 a month (Lagos calendar month) | unlimited |
 | Topic strengths per candidate | no | yes | yes |
 

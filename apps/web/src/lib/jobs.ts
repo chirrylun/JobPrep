@@ -39,8 +39,11 @@ export type Stage = 'new' | 'shortlisted' | 'rejected'
 export type Applicant = {
   id: string; name: string; email: string; phone: string; link: string; note: string; percent: number | null; result?: import('./tests').ScoreResult | null
   stage: Stage; created_at: string
+  /** Free plan: applicants after the first few show how well they fit, but not who they are. */
+  locked?: boolean
 }
 export type Applicants = {
+  free?: boolean; limit?: number
   job: { id: string; slug: string; title: string; company: string; status: 'open' | 'closed'; guarded: boolean; test_title: string | null; pass_mark: number | null }
   rows: Applicant[]
 }
@@ -132,8 +135,9 @@ export type PipelineRow = {
   id: string; job_id: string; job_title: string; guarded: boolean; name: string; email: string; phone: string; link: string; note: string
   percent: number | null; result: import('./tests').ScoreResult | null; stage: Stage; created_at: string
   profile: string | null; track: string | null; level: string | null; place: string | null; skills: string[]; has_cv: boolean; fit: 'strong' | 'good' | 'partial' | null
+  locked?: boolean
 }
-export type Pipeline = { counts: { new: number; shortlisted: number; rejected: number }; rows: PipelineRow[] }
+export type Pipeline = { counts: { new: number; shortlisted: number; rejected: number }; rows: PipelineRow[]; locked?: number; free?: boolean; limit?: number }
 export const PIPELINE_KEY = ['jobs', 'pipeline'] as const
 export const useMyApplicants = (job: string, stage: Stage) =>
   useQuery({ queryKey: [...PIPELINE_KEY, job, stage], queryFn: () => rpc<Pipeline>('my_applicants', { p_job: job || null, p_stage: stage }), refetchOnMount: 'always', placeholderData: keepPreviousData })

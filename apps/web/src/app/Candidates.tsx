@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from './Card'
+import Upsell, { FIT_LABEL, LockIcon } from './Upsell'
 import { Head } from './filters'
 import CandidateProfile from './CandidateProfile'
 import BulkEmail from './BulkEmail'
@@ -77,6 +78,13 @@ export default function Candidates() {
           {jobs.length === 0 && <Link to="/app/jobs/new" className="mt-3 inline-block font-semibold underline">Post your first job</Link>}</Card>
       )}
 
+      {(data?.locked ?? 0) > 0 && (
+        <Upsell
+          title={`${data!.locked} ${data!.locked === 1 ? 'applicant is' : 'applicants are'} waiting for you`}
+          text={`The free plan opens the first ${data!.limit} people to apply to each job. ${(() => { const n = rows.filter((r) => r.locked && r.fit === 'strong').length; return n > 0 ? `${n} on this tab ${n === 1 ? 'is a strong match' : 'are strong matches'}. ` : '' })()}Pro opens everyone, so no one who applied goes unanswered.`}
+        />
+      )}
+
       {mailable.length > 0 && stage === 'shortlisted' && (
         <button type="button" className="text-sm font-semibold underline" onClick={() => setPicked(picked.size === mailable.length ? new Set() : new Set(mailable.map((r) => r.id)))}>
           {picked.size === mailable.length ? 'Clear selection' : `Select all ${mailable.length} with an email`}
@@ -86,6 +94,22 @@ export default function Candidates() {
       <ol className="space-y-3">
         {rows.map((r) => {
           const meta = [r.level && LEVEL[r.level], r.track && TRACK[r.track]].filter(Boolean).join(' ')
+          if (r.locked) return (
+            <li key={r.id} className="rounded-3xl border border-dashed border-line bg-white/60 p-5">
+              <div className="flex flex-wrap items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-extrabold text-muted">
+                    <LockIcon /><span>{r.name}</span>
+                    {r.fit && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${r.fit === 'strong' ? 'bg-leaf-soft text-leaf' : 'bg-chip text-muted'}`}>{FIT_LABEL[r.fit]}</span>}
+                  </p>
+                  <p className="text-sm text-muted">Applied to {r.job_title} · {day(r.created_at)}</p>
+                  {meta && <p className="text-sm text-muted">{meta}</p>}
+                  {r.skills.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5">{r.skills.slice(0, 3).map((s) => <li key={s} className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-semibold text-muted">{s}</li>)}</ul>}
+                </div>
+                <Link to="/app/billing" className="shrink-0 rounded-full border border-ink px-5 py-2 text-sm font-semibold hover:bg-ink hover:text-paper">Open with Pro</Link>
+              </div>
+            </li>
+          )
           return (
             <li key={r.id} className={`rounded-3xl border bg-white p-5 ${picked.has(r.id) ? 'border-ink' : 'border-line'}`}>
               <div className="flex items-start gap-3">
