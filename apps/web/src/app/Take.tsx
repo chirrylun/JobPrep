@@ -194,7 +194,7 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
       <div className="mt-3 h-1.5 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={attempt.items.length} aria-valuenow={index + 1}>
         <div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${((index + 1) / attempt.items.length) * 100}%` }} />
       </div>
-      {real && <p className="mt-4 text-sm text-muted">Leaving this tab and pasting text are recorded. Copying the questions is switched off.</p>}
+      <p className="mt-4 text-sm text-muted">Your answers save as you go.{real && ' Leaving this tab and pasting text are noted. Copying the questions is switched off.'}</p>
       {item.section_title && <p className="mt-6 text-xs font-bold uppercase tracking-wide text-muted">{item.section_title}</p>}
       <div className="mt-3"><Question key={item.position} item={item} answer={answers[String(item.position)] ?? {}} onChange={change} disabled={busy} /></div>
       {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
@@ -245,15 +245,16 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
           {result.needs_review && ' Written answers are not in this score. A person reads those.'}
         </p></>}
       {attemptId && result.status === 'submitted' && <PartnerBack attemptId={attemptId} />}
-      {real && (
+      {real && !jobSlug && (
         <Card className="mt-6">
-          <p>Your answers were sent. The person who sent this test will be in touch if you are a good fit.</p>
+          <p>Your answers were sent to the person who gave you this test.</p>
         </Card>
       )}
       {real && jobSlug && (
-        <Card className="mt-4 border-ink">
-          <p className="font-semibold">{result.passed ? (result.pack || result.sim ? 'You can apply for the job now.' : 'You passed. You can apply for the job now.') : 'This test was part of a job application.'}</p>
-          <Link to={`/j/${jobSlug}`} className="mt-3 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">{result.passed ? 'Continue to apply' : 'Back to the job'}</Link>
+        <Card className="mt-6 border-ink">
+          <p className="font-semibold">Your test is done, but you have not applied yet.</p>
+          <p className="mt-1 text-muted">{result.passed === false ? 'You can still go back to the job and apply.' : 'Go back to the job and send your application.'}</p>
+          <Link to={`/j/${jobSlug}`} className="mt-4 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">Back to the job to apply</Link>
         </Card>
       )}
       {attemptId && !result.pack && !result.sim && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}

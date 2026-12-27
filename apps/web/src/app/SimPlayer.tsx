@@ -122,7 +122,11 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
       </div>
       <h1 className="mt-2 text-3xl font-extrabold leading-tight">{view.title}</h1>
       <p className="mt-4 text-lg leading-snug">{view.brief}</p>
-      <p className="mt-3 text-muted">{view.progress.of} decisions in all. Your progress is saved.</p>
+      <ul className="mt-4 space-y-1.5 text-muted">
+        <li>{view.progress.of} decisions in all, one at a time.</li>
+        <li>There is no single right answer. Think about what you would really do.</li>
+        <li>The clock keeps running once you start. Your progress is saved if your connection drops.</li>
+      </ul>
       <Button className="mt-8 w-full py-4 text-lg" onClick={() => setIntroFor(null)}>{view.progress.turn > 0 && introFor === 0 ? 'Carry on' : 'Start'}</Button>
     </div>
   )

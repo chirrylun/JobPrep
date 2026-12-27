@@ -7,6 +7,7 @@ import Stars from '../components/Stars'
 import { Button, ButtonLink } from '../components/Button'
 import { ensureSession, useSessionKind } from '../lib/guest'
 import { bindAttempt, readApply } from '../lib/partnerLaunch'
+import { rememberedJob } from '../lib/jobs'
 import { startFromLink, TestError, usePublicTests, useTestPreview } from '../lib/tests'
 
 const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
@@ -43,6 +44,8 @@ export default function TestLanding() {
   const existing = t?.attempt?.id
   useEffect(() => { if (apply && existing) void bindAttempt(existing, apply).catch(() => undefined) }, [apply, existing])
   const needsName = !member
+  // The test is one step of a job application when it was opened from a job.
+  const forJob = Boolean(apply) || Boolean(rememberedJob())
 
   async function start(retake = false) {
     setBusy(true); setError('')
@@ -96,21 +99,35 @@ export default function TestLanding() {
               <h1 className="mt-3 text-4xl leading-[1.05] sm:text-5xl">{t.title}</h1>
               <div className="mt-4 flex flex-wrap gap-2"><span className={chip}>{trackName(t.track)}</span><span className={chip}>{LEVEL[t.level] ?? t.level}</span>{t.difficulty ? <span className={chip}><Stars level={t.difficulty} size={12} /></span> : null}</div>
 
-              <ul className="mt-8 space-y-3 text-lg">
-                {t.questions === 0
-                  ? <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />A hands-on test: you make a few decisions, one at a time.</li>
-                  : <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions} questions.</li>}
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.questions === 0 ? (t.duration_minutes ? `About ${t.duration_minutes} minutes. Your progress is saved if you lose connection.` : 'Your progress is saved if you lose connection.') : t.duration_minutes ? `${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.` : 'No time limit'}</li>
-                <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{t.max_attempts > 1 ? `${t.max_attempts} attempts allowed (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'One attempt.'}{t.pass_mark > 0 && <> Pass mark {t.pass_mark}%</>}</li>
-              </ul>
-              {t.questions > 0 && (
-                <p className="mt-6 max-w-xl rounded-2xl bg-chip px-4 py-3 text-sm text-muted">
-                  Switching to another tab or pasting text is recorded and shown to the person who sent this test, along with your name and score. Copying the questions is switched off during the test.
+              {forJob && (
+                <p className="mt-6 max-w-xl rounded-2xl border border-ink px-4 py-3 font-semibold">
+                  This test is one step of your application. You are not done after it. When you finish, you come back to the job and send your application.
                 </p>
               )}
+
+              <div className="mt-8 grid max-w-xl gap-6">
+                <Block title="What this test is">
+                  {t.questions === 0
+                    ? <p>A hands-on test. You are put in a real situation for this job and you make a series of decisions, one at a time. There are no trick questions. We look at how you decide.</p>
+                    : <p>{t.questions} questions about the skills this job needs.</p>}
+                </Block>
+                <Block title="Before you start">
+                  <ul className="space-y-2">
+                    <Item>{t.duration_minutes ? (t.questions === 0 ? `It takes about ${t.duration_minutes} minutes. The clock keeps running once you start, so begin when you can finish.` : `You have ${t.duration_minutes} minutes. The timer starts when you press Start and cannot be paused.`) : 'There is no time limit.'}</Item>
+                    <Item>{t.max_attempts > 1 ? `You can take it ${t.max_attempts} times (${t.max_attempts - 1} ${t.max_attempts === 2 ? 'retake' : 'retakes'}).` : 'You can take it once, so do it in one sitting.'}{t.pass_mark > 0 && ` The pass mark is ${t.pass_mark}%.`}</Item>
+                    <Item>Your answers save as you go. If your connection drops, open the same link and carry on.</Item>
+                    <Item>Use a phone or laptop with a steady connection. Find somewhere quiet.</Item>
+                  </ul>
+                </Block>
+                {t.questions > 0 && (
+                  <Block title="What we record">
+                    <p>If you leave the tab or paste text into an answer, it is noted. Copying the questions is switched off. The person who sent you the test sees your name, your score and these notes.</p>
+                  </Block>
+                )}
+              </div>
               {!member && (
-                <p className="mt-3 max-w-xl px-1 text-sm text-muted">
-                  That is all they see if you take it as a guest. If you create a profile with your skills and projects, they can see those next to your score too.
+                <p className="mt-6 max-w-xl text-sm text-muted">
+                  As a guest, the person who sent the test sees only your name and your result. If you make a profile with your skills and projects, they see that next to your result too.
                 </p>
               )}
 
@@ -229,4 +246,11 @@ function WhyJobPrep({ member }: { member: boolean }) {
       <ButtonLink to="/start?path=prepare" variant="ghost" className="mt-6">Create your free account</ButtonLink>
     </div>
   )
+}
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section><h2 className="text-xs font-bold uppercase tracking-wide text-muted">{title}</h2><div className="mt-2 text-lg leading-snug">{children}</div></section>
+}
+function Item({ children }: { children: React.ReactNode }) {
+  return <li className="flex gap-3"><span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />{children}</li>
 }
