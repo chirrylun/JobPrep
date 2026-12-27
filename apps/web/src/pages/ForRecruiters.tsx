@@ -5,13 +5,11 @@ import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import Reveal from '../components/Reveal'
 import { ButtonLink } from '../components/Button'
-import { BUSINESS_PLAN, PLANS, PRO_CV_OPENS, PRO_TEST_LIMIT, TRIAL_DAYS } from '../../../../packages/shared/src/index'
 
 const HIRE = '/start?path=hire'
 const eyebrow = 'inline-block rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold normal-case tracking-normal'
 const card = 'rounded-[28px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(35,31,32,0.04),0_12px_32px_-12px_rgba(35,31,32,0.12)] sm:p-7'
 const kicker = 'text-xs font-bold uppercase tracking-wide text-muted'
-const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`
 
 /** True once the element has scrolled into view. Everything shows straight away without IntersectionObserver. */
 function useInView<T extends Element>(threshold = 0.3) {
@@ -57,12 +55,6 @@ function Title({ top, bottom, className = '' }: { top: string; bottom: string; c
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
-)
-
-const Check = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" className="mt-0.5 shrink-0" aria-hidden="true">
-    <circle cx="12" cy="12" r="12" fill="#e4572e" /><path d="m7 12.5 3.2 3.2L17 8.8" fill="none" stroke="#fdfcfa" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
 )
 
 /* ---------- Hero leaderboard ---------- */
@@ -232,24 +224,7 @@ function CandidateMock() {
   )
 }
 
-/* ---------- Plans ---------- */
-
-const FREE = ['3 tests', 'First 5 results of each', 'Full scores, ranking and contact', 'A short preview in Discover']
-const PRO = [
-  `Run up to ${PRO_TEST_LIMIT} tests at once`,
-  'See every result on every test',
-  'See the strengths and weaknesses of each candidate',
-  `Open up to ${PRO_CV_OPENS} full CVs a month, with work history and projects`,
-]
-const BUSINESS = [
-  'Everything in Pro',
-  'Unlimited tests',
-  'Unlimited full CVs',
-  'Team seats and priority support',
-]
-
 export default function ForRecruiters() {
-  const p = PLANS.recruiter.ngn
   return (
     <div className="min-h-screen overflow-x-clip">
       <SiteHeader ctaTo={HIRE} ctaLabel="Start hiring" />
@@ -274,7 +249,7 @@ export default function ForRecruiters() {
               <ButtonLink to={HIRE} >Start free as a recruiter</ButtonLink>
               <a href="#how" className="rounded-full px-5 py-3 text-base font-semibold hover:bg-chip">See how it works</a>
             </div>
-            <p className="fade-up mt-4 text-sm text-muted" style={{ animationDelay: '0.3s' }}>No card needed. {TRIAL_DAYS}-day Pro trial when you want more.</p>
+            <p className="fade-up mt-4 text-sm text-muted" style={{ animationDelay: '0.3s' }}>No card needed.</p>
           </div>
           <Leaderboard />
         </section>
@@ -325,62 +300,17 @@ export default function ForRecruiters() {
             <div>
               <Reveal><Title top="Quality" bottom="you can see." /></Reveal>
               <ul className="mt-8">
-                {QUALITY.map(([t, d, pro], i) => (
+                {QUALITY.map(([t, d], i) => (
                   <Reveal key={t} delay={0.1 + i * 0.1}>
                     <li className="border-t border-ink/15 py-5">
                       <h3 className="text-xl font-extrabold">{t}</h3>
-                      <p className="mt-1.5 text-lg text-muted">{pro && <span className="font-bold text-accent">Pro. </span>}{d}</p>
+                      <p className="mt-1.5 text-lg text-muted">{d}</p>
                     </li>
                   </Reveal>
                 ))}
               </ul>
             </div>
             <Reveal delay={0.15}><CandidateMock /></Reveal>
-          </div>
-        </section>
-
-        {/* Plans */}
-        <section className="mx-auto max-w-6xl px-5 py-16 lg:py-24">
-          <Reveal><Title top="Start free." bottom="Go Pro when you need more." /></Reveal>
-          <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr_0.8fr]">
-            <Reveal delay={0.1}>
-              <div className="rounded-[28px] border border-line p-7">
-                <h3 className="text-3xl font-extrabold">Free</h3>
-                <p className="mt-2 text-lg text-muted">Try it on a real role.</p>
-                <ul className="mt-6 space-y-3 text-lg">
-                  {FREE.map((f) => <li key={f} className="flex gap-3 text-muted"><Check />{f}</li>)}
-                </ul>
-                <ButtonLink to={HIRE} variant="ghost" className="mt-8 w-full">Start free</ButtonLink>
-              </div>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <div className="rounded-[28px] bg-ink p-7 text-paper sm:p-9">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <h3 className="text-3xl font-extrabold text-paper">Pro</h3>
-                  <div className="sm:text-right">
-                    <p className="text-2xl font-extrabold tracking-tight text-accent">{naira(p[1])} <span className="text-base font-semibold text-paper/70">a month</span></p>
-                    <p className="mt-1 text-paper/70">{TRIAL_DAYS}-day free trial</p>
-                  </div>
-                </div>
-                <ul className="mt-7 space-y-3.5 text-lg">
-                  {PRO.map((f) => <li key={f} className="flex gap-3"><Check />{f}</li>)}
-                </ul>
-                <p className="mt-6 text-sm text-paper/60">{naira(p[3])} for 3 months · {naira(p[12])} for 12 months</p>
-                <ButtonLink to={HIRE} className="mt-8 w-full !bg-accent !text-white hover:!bg-[#cf4a24] sm:w-auto">Start {TRIAL_DAYS}-day free trial</ButtonLink>
-              </div>
-            </Reveal>
-            <Reveal delay={0.3}>
-              <div className="rounded-[28px] border border-line p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-3xl font-extrabold">{BUSINESS_PLAN.name}</h3>
-                  <span className="rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide">Coming soon</span>
-                </div>
-                <p className="mt-2 text-lg text-muted">For teams that hire all the time. {naira(BUSINESS_PLAN.ngn[1])} a month.</p>
-                <ul className="mt-6 space-y-3 text-lg">
-                  {BUSINESS.map((f) => <li key={f} className="flex gap-3 text-muted"><Check />{f}</li>)}
-                </ul>
-              </div>
-            </Reveal>
           </div>
         </section>
 
