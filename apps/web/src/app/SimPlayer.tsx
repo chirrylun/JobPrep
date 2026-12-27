@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
-import { Card, Kicker } from './Card'
+import { Card } from './Card'
+import { PartIntro } from './PartIntro'
 import { refreshTestData } from '../lib/tests'
 import { SimError, simAct, simFinish, simStart } from '../lib/sim'
 import type { SimModule, SimScreen, SimView } from '../lib/sim'
@@ -115,20 +116,9 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
   const clock = left === null ? null : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 
   if (introFor !== null && mod) return (
-    <div className="mx-auto max-w-xl fade-up">
-      <div className="flex items-center justify-between gap-3">
-        <Kicker>{mod.of > 1 ? `${title} · Part ${mod.index + 1} of ${mod.of}` : title}</Kicker>
-        {clock && <span className="font-bold tabular-nums" aria-label="Time left">{clock}</span>}
-      </div>
-      <h1 className="mt-2 text-3xl font-extrabold leading-tight">{view.title}</h1>
-      <p className="mt-4 text-lg leading-snug">{view.brief}</p>
-      <ul className="mt-4 space-y-1.5 text-muted">
-        <li>{view.progress.of} decisions in all, one at a time.</li>
-        <li>There is no single right answer. Think about what you would really do.</li>
-        <li>The clock keeps running once you start. Your progress is saved if your connection drops.</li>
-      </ul>
-      <Button className="mt-8 w-full py-4 text-lg" onClick={() => setIntroFor(null)}>{view.progress.turn > 0 && introFor === 0 ? 'Carry on' : 'Start'}</Button>
-    </div>
+    <PartIntro kicker={mod.of > 1 ? `${title} · Part ${mod.index + 1} of ${mod.of}` : title} title={view.title} text={view.brief} clock={clock}
+      facts={[`${view.progress.of} decisions in all, one at a time.`, 'There is no single right answer. Think about what you would really do.', 'The clock keeps running once you start. Your progress is saved if your connection drops.']}
+      action={view.progress.turn > 0 && introFor === 0 ? 'Carry on' : 'Start'} onStart={() => setIntroFor(null)} />
   )
 
   const { progress } = view

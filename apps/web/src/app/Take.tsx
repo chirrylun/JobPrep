@@ -15,6 +15,8 @@ import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestErro
 import type { Answer, Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
 import { SimRunner } from './SimPlayer'
+import { KIND_HELP, buildParts, partIndexOf } from './parts'
+import { PartIntro } from './PartIntro'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -83,6 +85,8 @@ type Live = Extract<TakeAttempt, { status: 'in_progress'; items: TakeItem[] }>
 function Runner({ id, attempt }: { id: string; attempt: Live }) {
   const queryClient = useQueryClient()
   const [index, setIndex] = useState(0)
+  const [reviewing, setReviewing] = useState(false)
+  const [seen, setSeen] = useState<Set<number>>(() => new Set())
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => attempt.answers ?? {})
   const [left, setLeft] = useState<number | null>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -178,35 +182,83 @@ function Runner({ id, attempt }: { id: string; attempt: Live }) {
   }
 
   async function submit() {
-    if (unanswered > 0 && !window.confirm(`You have ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}. Submit anyway?`)) return
     // make sure the latest answers are saved first
     await Promise.all(Object.entries(timers.current).map(async ([pos]) => { window.clearTimeout(timers.current[Number(pos)]); const a = answers[pos]; if (a) await saveAnswer(id, Number(pos), a).catch(() => undefined) }))
     void finish()
   }
 
+  const parts = buildParts(attempt.items)
+  const pi = partIndexOf(parts, index)
+  const part = parts[pi]
+  const multi = parts.length > 1
+  const inPart = index - part.from + 1
+  const partSize = part.to - part.from
   const last = index === attempt.items.length - 1
+  const clock = left === null ? null : mmss(left)
+
+  if (reviewing) return (
+    <div className="mx-auto max-w-xl select-none fade-up print:hidden">
+      <div className="flex items-center justify-between gap-4">
+        <Kicker>{attempt.title}</Kicker>
+        {clock && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left !== null && left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{clock}</p>}
+      </div>
+      <h1 className="mt-3 text-3xl font-extrabold leading-tight">Check your answers</h1>
+      <p className="mt-2 text-muted">{unanswered > 0 ? `You have not answered ${unanswered} ${unanswered === 1 ? 'question' : 'questions'}. Tap a part to go back to it.` : 'You have answered everything. Once you submit, you cannot change your answers.'}</p>
+      <ul className="mt-5 space-y-3">
+        {parts.map((p, n) => {
+          const total = p.to - p.from
+          const done = attempt.items.slice(p.from, p.to).filter((q) => answered(q.position)).length
+          return (
+            <li key={p.key}>
+              <button type="button" disabled={busy} onClick={() => { const open = attempt.items.slice(p.from, p.to).findIndex((q) => !answered(q.position)); setSeen((s) => new Set(s).add(n)); setIndex(p.from + Math.max(0, open)); setReviewing(false) }}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-4 text-left hover:bg-chip">
+                <span className="font-bold">{multi ? `Part ${n + 1}${p.title ? `: ${p.title}` : ''}` : 'Your answers'}</span>
+                <span className={`shrink-0 text-sm font-bold ${done === total ? 'text-leaf' : 'text-accent'}`}>{done === total ? `✓ ${done} of ${total}` : `${done} of ${total}`}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
+      <div className="mt-8 flex items-center gap-3">
+        <Button variant="ghost" disabled={busy} onClick={() => setReviewing(false)}>Back</Button>
+        <Button disabled={busy} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Submit test'}</Button>
+      </div>
+    </div>
+  )
+
+  if (multi && !seen.has(pi)) return (
+    <PartIntro kicker={`${attempt.title} · Part ${pi + 1} of ${parts.length}`} title={part.title} text={part.intro || undefined} clock={clock}
+      facts={[`${partSize} ${partSize === 1 ? 'question' : 'questions'} in this part.`, KIND_HELP[part.kind], 'Your answers save as you go.']}
+      action={pi === 0 ? 'Start' : 'Start this part'} onStart={() => setSeen((s) => new Set(s).add(pi))} />
+  )
+
   return (
     <div className="mx-auto max-w-2xl select-none fade-up print:hidden">
       <div className="flex items-center justify-between gap-4">
-        <div><Kicker>{attempt.title}</Kicker><p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">Question {index + 1} of {attempt.items.length}{attempt.items[index]?.difficulty ? <Stars level={attempt.items[index].difficulty ?? 2} /> : null}</p></div>
-        {left !== null && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{mmss(left)}</p>}
+        <div><Kicker>{attempt.title}</Kicker><p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">{multi ? `Part ${pi + 1} of ${parts.length} · ` : ''}Question {multi ? inPart : index + 1} of {multi ? partSize : attempt.items.length}{attempt.items[index]?.difficulty ? <Stars level={attempt.items[index].difficulty ?? 2} /> : null}</p></div>
+        {clock && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left !== null && left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{clock}</p>}
       </div>
-      <div className="mt-3 h-1.5 rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={attempt.items.length} aria-valuenow={index + 1}>
-        <div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${((index + 1) / attempt.items.length) * 100}%` }} />
+      <div className="mt-3 flex gap-1.5" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={attempt.items.length} aria-valuenow={index + 1}>
+        {parts.map((p, n) => {
+          const size = p.to - p.from
+          const filled = n < pi ? 1 : n === pi ? inPart / size : 0
+          return <div key={p.key} className="h-1.5 rounded-full bg-chip" style={{ flex: size }}><div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${filled * 100}%` }} /></div>
+        })}
       </div>
       <p className="mt-4 text-sm text-muted">Your answers save as you go.{real && ' Leaving this tab and pasting text are noted. Copying the questions is switched off.'}</p>
-      {item.section_title && <p className="mt-6 text-xs font-bold uppercase tracking-wide text-muted">{item.section_title}</p>}
+      {multi && part.title && <p className="mt-6 text-xs font-bold uppercase tracking-wide text-muted">{part.title}</p>}
       <div className="mt-3"><Question key={item.position} item={item} answer={answers[String(item.position)] ?? {}} onChange={change} disabled={busy} /></div>
       {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
       <div className="mt-8 flex items-center gap-3">
         <Button variant="ghost" disabled={index === 0 || busy} onClick={() => setIndex(index - 1)}>Back</Button>
-        {last ? <Button disabled={busy} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Submit test'}</Button>
-              : <Button disabled={busy} onClick={() => setIndex(index + 1)}>Next</Button>}
+        {last ? <Button disabled={busy} onClick={() => setReviewing(true)}>Check and submit</Button>
+              : <Button disabled={busy} onClick={() => setIndex(index + 1)}>{index + 1 === part.to ? 'Next part' : 'Next'}</Button>}
       </div>
       <div className="mt-8 flex flex-wrap gap-2" aria-label="Jump to a question">
-        {attempt.items.map((q, i) => (
-          <button key={q.position} type="button" aria-label={`Question ${i + 1}${answered(q.position) ? ', answered' : ''}`} onClick={() => setIndex(i)}
-            className={`h-9 w-9 rounded-full text-sm font-bold ${i === index ? 'bg-ink text-paper' : answered(q.position) ? 'bg-leaf-soft' : 'border border-line'}`}>{i + 1}</button>
+        {attempt.items.slice(part.from, part.to).map((q, i) => (
+          <button key={q.position} type="button" aria-label={`Question ${i + 1}${answered(q.position) ? ', answered' : ''}`} onClick={() => setIndex(part.from + i)}
+            className={`h-9 w-9 rounded-full text-sm font-bold ${part.from + i === index ? 'bg-ink text-paper' : answered(q.position) ? 'bg-leaf-soft' : 'border border-line'}`}>{i + 1}</button>
         ))}
       </div>
     </div>
