@@ -15,8 +15,7 @@ import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
 import { Choice } from '../admin/ui'
 import JobMatch from './JobMatch'
-import { CURRENCIES, PAY_PERIODS, formatPay, groupDigits } from '../lib/pay'
-import type { PayPeriod } from '../lib/pay'
+import { CURRENCIES, formatPay, groupDigits } from '../lib/pay'
 
 const input = 'block w-full rounded-2xl border border-line bg-white px-4 py-4 text-xl outline-none focus:border-ink'
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
@@ -48,7 +47,6 @@ export default function PostJob() {
   const [currency, setCurrency] = useState('NGN')
   const [payMin, setPayMin] = useState('')
   const [payMax, setPayMax] = useState('')
-  const [period, setPeriod] = useState<PayPeriod>('month')
   const [description, setDescription] = useState('')
   const [track, setTrack] = useState('')
   const [skills, setSkills] = useState<string[]>([])
@@ -61,7 +59,7 @@ export default function PostJob() {
   if (account && account.active !== 'recruiter') return <Navigate to="/app" replace />
 
   const shownCompany = company || company0
-  const salary = formatPay(currency, payMin, payMax, period)
+  const salary = formatPay(currency, payMin, payMax)
   const role = packs.data?.find((p) => p.slug === pick?.slug) ?? null
   const suggested = matchRolePack(title, packs.data ?? [])?.slug ?? null
   function cancel() { navigate('/app/jobs') }
@@ -134,10 +132,6 @@ export default function PostJob() {
               <div><label htmlFor="job-currency" className="mb-1 block text-xs text-muted">Currency</label>
                 <select id="job-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={input}>
                   {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-                </select></div>
-              <div><label htmlFor="job-period" className="mb-1 block text-xs text-muted">Paid</label>
-                <select id="job-period" value={period} onChange={(e) => setPeriod(e.target.value as PayPeriod)} className={input}>
-                  {PAY_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select></div>
               <div><label htmlFor="job-pay-min" className="mb-1 block text-xs text-muted">Amount, or lowest</label>
                 <input id="job-pay-min" inputMode="numeric" value={payMin} maxLength={14} onChange={(e) => setPayMin(groupDigits(e.target.value))} placeholder="300,000" className={input} /></div>
