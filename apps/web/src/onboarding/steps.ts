@@ -113,7 +113,7 @@ const STATUS: Option[] = [
   { value: 'between', label: "I'm between jobs" },
 ]
 
-const SKILLS: Record<string, string[]> = {
+export const SKILLS: Record<string, string[]> = {
   frontend: [
     'HTML & CSS', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'Svelte', 'Angular', 'Tailwind CSS',
     'State management (Redux, Zustand)', 'React Native', 'Responsive design', 'Accessibility', 'Testing',

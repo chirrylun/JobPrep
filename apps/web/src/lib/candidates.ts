@@ -1,3 +1,4 @@
+import { roleLabel } from './categories'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { rpc } from './tests'
 import type { ScoreResult } from './tests'
@@ -54,7 +55,7 @@ export const usePreview = (id: string, enabled: boolean) =>
 
 export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
 export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend', 'data-analyst': 'Data analyst' }
-export const trackLabel = (t: string) => TRACK[t] ?? (t.charAt(0).toUpperCase() + t.slice(1).replace(/[-_]/g, ' '))
+export const trackLabel = (t: string) => TRACK[t] ?? roleLabel(t)
 
 export type Activity = {
   days: { d: string; n: number }[]; total: number; active_days: number; real_total?: number

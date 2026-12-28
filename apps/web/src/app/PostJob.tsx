@@ -3,9 +3,10 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, TestError, createTestFromPack, matchRolePack, useRolePacks } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createTestFromPack, useRolePacks } from '../lib/tests'
 import { RoleChooser } from './PickRole'
-import type { RolePick } from './PickRole'
+import type { Focus } from './PickRole'
+import { findRole } from '../lib/categories'
 import LimitNotice from './LimitNotice'
 import {
   JOB_LEVEL, JOB_TYPE, WORK_MODE, JobError, MY_JOBS_KEY, createJob, labelOf,
@@ -13,8 +14,6 @@ import {
 import type { JobLevel, JobType, WorkMode } from '../lib/jobs'
 import Wizard from '../admin/Wizard'
 import type { WizardStep } from '../admin/Wizard'
-import { Choice } from '../admin/ui'
-import JobMatch from './JobMatch'
 import { CURRENCIES, formatPay, groupDigits } from '../lib/pay'
 
 const input = 'block w-full rounded-2xl border border-line bg-white px-4 py-4 text-xl outline-none focus:border-ink'
@@ -48,11 +47,9 @@ export default function PostJob() {
   const [payMin, setPayMin] = useState('')
   const [payMax, setPayMax] = useState('')
   const [description, setDescription] = useState('')
-  const [track, setTrack] = useState('')
-  const [skills, setSkills] = useState<string[]>([])
   const [closesOn, setClosesOn] = useState('')
-  const [pick, setPick] = useState<RolePick | null>(null)
-  const [open, setOpen] = useState(false)
+  const [focus, setFocus] = useState<Focus>({ roleId: '', pick: null, skills: [], open: false })
+  const { pick, open } = focus
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -60,8 +57,8 @@ export default function PostJob() {
 
   const shownCompany = company || company0
   const salary = formatPay(currency, payMin, payMax)
+  const roleDef = findRole(focus.roleId)
   const role = packs.data?.find((p) => p.slug === pick?.slug) ?? null
-  const suggested = matchRolePack(title, packs.data ?? [])?.slug ?? null
   function cancel() { navigate('/app/jobs') }
 
   async function post() {
@@ -69,7 +66,7 @@ export default function PostJob() {
     try {
       const made = pick ? await createTestFromPack(pick.slug, { skills: pick.skills }) : null
       if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
-      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track, skills, closesOn })
+      const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track: focus.roleId, skills: focus.skills, closesOn })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
       navigate(`/app/jobs/${r.id}`, { state: { created: true, slug: r.slug } })
     } catch (e) { setError(e instanceof JobError || e instanceof TestError ? e.message : 'Could not post the job.'); setBusy(false) }
@@ -108,11 +105,6 @@ export default function PostJob() {
       ),
     },
     {
-      key: 'match', title: 'Who are you looking for?', help: 'Choose the category and the skills that matter most. We use them to suggest the best people for this job. You can skip this.',
-      canContinue: true,
-      body: <JobMatch track={track} skills={skills} onTrack={setTrack} onSkills={setSkills} />,
-    },
-    {
       key: 'details', title: 'Tell people about the job', help: 'What they will do, what you need, and anything they should know before applying.',
       canContinue: description.trim().length >= 20,
       body: (
@@ -144,14 +136,9 @@ export default function PostJob() {
       ),
     },
     {
-      key: 'protect', title: 'Which role is this for?', help: 'We attach the test for that role. Applicants do real tasks from the job before they can apply, and you see them ranked.',
-      canContinue: Boolean(pick) || open,
-      body: (
-        <div className="space-y-4">
-          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} pick={pick} suggested={suggested} onPick={(p) => { setPick(p); setOpen(false) }} />
-          <Choice selected={open} onClick={() => { setOpen(true); setPick(null) }} title="Skip the test for now" hint="Anyone can apply straight away, with no test." />
-        </div>
-      ),
+      key: 'protect', title: 'What should we check?', help: 'Choose the kind of work and the role, then the skills that matter most. Applicants do real tasks for those skills before they can apply, and you see them ranked.',
+      canContinue: Boolean(roleDef) || open,
+      body: <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} value={focus} onChange={setFocus} />,
     },
     {
       key: 'review', title: 'Check and post', canContinue: true,
@@ -164,13 +151,14 @@ export default function PostJob() {
               <span className="text-muted">Applicants take this before they can apply.</span></p>
           )}
           {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly, with no test.</p>}
+          {roleDef && focus.skills.length > 0 && <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">We will look for people with:</span> <span className="text-muted">{focus.skills.join(', ')}</span></p>}
         </div>
       ),
     },
   ] as WizardStep[])
 
   const idx = Math.min(i, steps.length - 1)
-  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (open || Boolean(pick))
+  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (open || Boolean(pick) || Boolean(roleDef))
 
   const preview = (
     <article className="rounded-3xl border border-line bg-white p-6">

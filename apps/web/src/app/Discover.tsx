@@ -8,7 +8,7 @@ import FilterBar, { Group, Segmented, SkillPicker } from '../components/FilterBa
 import CandidateProfile from './CandidateProfile'
 import { LEVEL, savePerson, trackLabel, useCategories, useDiscover } from '../lib/candidates'
 import { MY_JOBS_KEY, setJobMatch, useMyJobs } from '../lib/jobs'
-import JobMatch from './JobMatch'
+import JobMatch, { RoleSelect } from './JobMatch'
 import { useQueryClient } from '@tanstack/react-query'
 import type { DiscoverFilters, DiscoverRow } from '../lib/candidates'
 
@@ -97,11 +97,8 @@ export default function Discover() {
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex items-center gap-2 text-sm font-semibold text-muted">
           Category
-          <select value={f.track} onChange={(e) => set({ track: e.target.value, skills: [] })}
-            className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink outline-none focus:border-ink">
-            <option value="">All categories</option>
-            {(cats?.tracks ?? []).map((t) => <option key={t.name} value={t.name}>{trackLabel(t.name)}</option>)}
-          </select>
+          <RoleSelect value={f.track} onChange={(v) => set({ track: v, skills: [] })} only={(cats?.tracks ?? []).map((t) => t.name)} empty="All categories"
+            className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink outline-none focus:border-ink" />
         </label>
       </div>
 
