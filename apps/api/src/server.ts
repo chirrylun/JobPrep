@@ -12,6 +12,7 @@ import { registerPartnerWebhooks } from './partnerWebhooks'
 import { registerSitemaps } from './sitemap'
 import { registerSimRoutes } from './sim'
 import { registerSimAdminRoutes } from './simAdmin'
+import { registerCodeRoutes } from './code'
 
 const app = Fastify({ logger: true, trustProxy: true })
 
@@ -54,6 +55,7 @@ registerPartnerWebhooks(app, supabase)
 registerSitemaps(app, supabase)
 registerSimRoutes(app, supabase)
 registerSimAdminRoutes(app, supabase)
+registerCodeRoutes(app, supabase)
 
 app.get('/health', async () => ({ ok: true }))
 
