@@ -1,0 +1,24 @@
+{
+  "name": "@jobprep/code",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs candidate code (JavaScript, SQL) in a sandbox and marks it against hidden tests. No database or network.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "quickjs-emscripten": "^0.31.0",
+    "sql.js": "^1.13.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/sql.js": "^1.4.9",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  }
+}
