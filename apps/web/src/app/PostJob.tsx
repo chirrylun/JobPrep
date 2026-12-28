@@ -59,6 +59,7 @@ export default function PostJob() {
   const salary = formatPay(currency, payMin, payMax)
   const roleDef = findRole(focus.roleId)
   const role = packs.data?.find((p) => p.slug === pick?.slug) ?? null
+  const pack = roleDef?.pack ? packs.data?.find((p) => p.slug === roleDef.pack) ?? null : null
   function cancel() { navigate('/app/jobs') }
 
   async function post() {
@@ -137,7 +138,7 @@ export default function PostJob() {
     },
     {
       key: 'protect', title: 'What should we check?', help: 'Choose the kind of work and the role, then the skills that matter most. Applicants do real tasks for those skills before they can apply, and you see them ranked.',
-      canContinue: Boolean(roleDef) || open,
+      canContinue: open || (Boolean(roleDef) && (!pack || (pick?.skills.length ?? 0) > 0)),
       body: <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} value={focus} onChange={setFocus} />,
     },
     {
@@ -158,7 +159,7 @@ export default function PostJob() {
   ] as WizardStep[])
 
   const idx = Math.min(i, steps.length - 1)
-  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (open || Boolean(pick) || Boolean(roleDef))
+  const canPost = title.trim().length >= 3 && shownCompany.trim() && description.trim().length >= 20 && (open || (Boolean(roleDef) && (!pick || pick.skills.length > 0)))
 
   const preview = (
     <article className="rounded-3xl border border-line bg-white p-6">

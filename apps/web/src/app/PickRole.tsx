@@ -6,6 +6,7 @@ import { Chip } from './filters'
 import { requestRole } from '../lib/tests'
 import type { RolePack } from '../lib/tests'
 import { SkillPicker } from '../components/FilterBar'
+import { pill } from '../components/pill'
 import { CATEGORIES, categoryOf, findRole, suggestRole } from '../lib/categories'
 import type { RoleDef } from '../lib/categories'
 
@@ -32,12 +33,11 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
 
   function chooseRole(r: RoleDef) {
     const p = r.pack ? packs.find((x) => x.slug === r.pack) : null
-    onChange({ roleId: r.id, pick: p ? { slug: p.slug, skills: p.skills.map((k) => k.id) } : null, skills: [], open: !p })
+    onChange({ roleId: r.id, pick: p ? { slug: p.slug, skills: [] } : null, skills: [], open: !p })
   }
   const toggleTest = (id: string) => {
     if (!value.pick) return
     const has = value.pick.skills.includes(id)
-    if (has && value.pick.skills.length === 1) return
     onChange({ ...value, pick: { ...value.pick, skills: has ? value.pick.skills.filter((k) => k !== id) : [...value.pick.skills, id] } })
   }
 
@@ -71,10 +71,10 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
               <div role="group" aria-label="Skills to check" className="mt-3 flex flex-wrap gap-2">
                 {pack.skills.map((k) => {
                   const on = value.pick?.skills.includes(k.id) ?? false
-                  return <button key={k.id} type="button" aria-pressed={on} onClick={() => toggleTest(k.id)}
-                    className={`rounded-full px-4 py-2 font-semibold transition ${on ? 'bg-ink text-paper' : 'bg-chip hover:bg-line'}`}>{k.label}</button>
+                  return <button key={k.id} type="button" aria-pressed={on} onClick={() => toggleTest(k.id)} className={pill(on)}>{k.label}</button>
                 })}
               </div>
+              {value.pick.skills.length === 0 && <p className="mt-3 text-sm font-semibold text-accent">Pick at least one skill to continue.</p>}
               <details className="mt-4 border-t border-line pt-3">
                 <summary className="cursor-pointer text-sm font-semibold">Also look for people with these skills <span className="font-normal text-muted">(optional)</span></summary>
                 <div className="mt-3">
@@ -95,7 +95,7 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
 
       {loading && <p className="text-muted">Loading…</p>}
       {pack && (
-        <Choice selected={value.open && !!value.roleId} onClick={() => onChange({ ...value, pick: value.open ? { slug: pack.slug, skills: pack.skills.map((k) => k.id) } : null, open: !value.open })}
+        <Choice selected={value.open && !!value.roleId} onClick={() => onChange({ ...value, pick: value.open ? { slug: pack.slug, skills: [] } : null, open: !value.open })}
           title="Skip the test for now" hint="Anyone can apply straight away, with no test." />
       )}
       {!role && (
