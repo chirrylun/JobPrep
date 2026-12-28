@@ -1,4 +1,4 @@
-import { SKILLS } from '../onboarding/steps'
+import { SKILLS } from './skillLists'
 
 /** One role inside a category. `pack` is the ready-made test for it, when we have one. `skills` are what people list on their profile. */
 export type RoleDef = { id: string; label: string; pack?: string; aliases?: string[]; skills: string[] }

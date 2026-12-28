@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { PERIODS, SALARY_CURRENCIES, parseSalary } from '../onboarding/steps'
 import type { Answers, ChoiceStep, Period } from '../onboarding/steps'
 
@@ -72,11 +73,13 @@ export function SingleChoice({ step, answers, onPick }: { step: ChoiceStep; answ
   const current = one(answers[step.id])
   return (
     <div role="radiogroup" aria-label={step.question(answers)} className="space-y-3">
-      {step.options(answers).map((o) => {
+      {step.options(answers).map((o, i, all) => {
         const on = current === o.value
+        const heading = o.group && o.group !== all[i - 1]?.group
         return (
+          <Fragment key={o.value}>
+          {heading && <p className={`text-xs font-bold uppercase tracking-wide text-muted ${i > 0 ? 'pt-3' : ''}`}>{o.group}</p>}
           <button
-            key={o.value}
             type="button"
             role="radio"
             aria-checked={on}
@@ -93,6 +96,7 @@ export function SingleChoice({ step, answers, onPick }: { step: ChoiceStep; answ
               {o.hint && <span className="block text-sm text-muted">{o.hint}</span>}
             </span>
           </button>
+          </Fragment>
         )
       })}
     </div>

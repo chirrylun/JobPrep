@@ -1,4 +1,5 @@
 import type { Answers } from '../onboarding/steps'
+import { categoryOf } from './categories'
 
 /** Tracks that are software or data work. Anything else is "other": sales, operations, marketing, finance and so on. */
 const TECH_TRACKS = ['frontend', 'backend', 'data-analyst']
@@ -14,6 +15,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v[0] ?? '
 export function isTechSeeker(a: Answers): boolean {
   const track = one(a.track)
   if (TECH_TRACKS.includes(track)) return true
+  const cat = categoryOf(track)
+  if (cat) return cat.id === 'software' || cat.id === 'data'
   if (track === 'other') return TECH_TITLE.test(one(a.role))
   return true
 }

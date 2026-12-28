@@ -1,9 +1,11 @@
 import type { OnboardingAnswers, Path } from '../../../../packages/shared/src/index'
 import { isTechSeeker } from '../lib/seekerKind'
+import { SKILLS } from '../lib/skillLists'
+import { CATEGORIES, findRole, roleLabel } from '../lib/categories'
 
 export type Answers = OnboardingAnswers
 type Value = string | string[]
-export type Option = { value: string; label: string; hint?: string }
+export type Option = { value: string; label: string; hint?: string; /** A heading shown above this option when it starts a new group. */ group?: string }
 
 type Base = {
   id: string
@@ -90,12 +92,7 @@ const PATHS: Option[] = [
   { value: 'hire', label: "I'm hiring", hint: 'Send tests and shortlist the best' },
 ]
 
-const TRACKS: Option[] = [
-  { value: 'frontend', label: 'Frontend', hint: 'The parts of an app people see and tap' },
-  { value: 'backend', label: 'Backend', hint: 'The engine that works behind the scenes' },
-  { value: 'data-analyst', label: 'Data analyst', hint: 'Finding answers in numbers, with SQL, spreadsheets and charts' },
-  { value: 'other', label: 'Something else', hint: 'Sales, operations, marketing, finance, management and more' },
-]
+const TRACKS: Option[] = CATEGORIES.flatMap((c) => c.roles.map((r): Option => ({ value: r.id, label: r.label, group: c.label })))
 
 const LEVELS: Option[] = [
   { value: 'entry', label: 'Just starting out', hint: 'Looking for a first job' },
@@ -113,25 +110,6 @@ const STATUS: Option[] = [
   { value: 'between', label: "I'm between jobs" },
 ]
 
-export const SKILLS: Record<string, string[]> = {
-  frontend: [
-    'HTML & CSS', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'Svelte', 'Angular', 'Tailwind CSS',
-    'State management (Redux, Zustand)', 'React Native', 'Responsive design', 'Accessibility', 'Testing',
-    'Speed & performance', 'Design systems', 'Vite & build tools', 'Git & GitHub', 'REST & GraphQL APIs',
-    'Supabase', 'Firebase', 'MongoDB', 'AI coding tools (Cursor, Copilot, Claude Code)', 'Prompting AI to build features',
-  ],
-  'data-analyst': [
-    'Excel or Google Sheets', 'Formulas (XLOOKUP, SUMIFS)', 'Pivot tables', 'Power Query', 'SQL', 'PostgreSQL or MySQL',
-    'Power BI', 'Tableau', 'Looker Studio', 'Python (pandas)', 'R', 'Data cleaning', 'Statistics', 'A/B testing',
-    'Dashboards', 'Data storytelling', 'Google Analytics', 'Git & GitHub', 'AI tools for analysis',
-  ],
-  backend: [
-    'Node.js', 'Express or Fastify', 'NestJS', 'Python', 'Django or FastAPI', 'Java', 'Spring Boot', 'Go', 'PHP & Laravel', 'C# & .NET',
-    'SQL & databases', 'PostgreSQL', 'MongoDB', 'Supabase', 'Firebase', 'Redis & caching', 'REST APIs', 'GraphQL',
-    'Authentication & security', 'Docker', 'Cloud (AWS, GCP...)', 'CI/CD', 'System design', 'Testing', 'Message queues',
-    'Git & GitHub', 'AI coding tools (Cursor, Copilot, Claude Code)', 'Working with AI (LLM) APIs',
-  ],
-}
 
 const GOALS: Option[] = [
   { value: 'first-job', label: 'Get my first job' },
@@ -175,12 +153,7 @@ const COMPANY: Option[] = [
   { value: 'solo', label: 'Just me' },
 ]
 
-const HIRE_FOR: Option[] = [
-  { value: 'frontend', label: 'Frontend developers' },
-  { value: 'backend', label: 'Backend developers' },
-  { value: 'data-analyst', label: 'Data analysts' },
-  { value: 'other', label: 'Something else' },
-]
+const HIRE_FOR: Option[] = [...CATEGORIES.map((c): Option => ({ value: c.id, label: c.label })), { value: 'other', label: 'Something else' }]
 
 const HOW_MANY: Option[] = [
   { value: '1', label: 'Just 1' },
@@ -239,8 +212,8 @@ export const STEPS: Step[] = [
     paths: SEEKERS,
     short: 'Track',
     question: (a) => `What kind of work do you want to do${you(a)}?`,
-    help: 'You can try the other one later.',
-    options: () => TRACKS,
+    help: 'Pick the closest one. You can change it later.',
+    options: (a) => (one(a.track ?? '') === 'other' ? [...TRACKS, { value: 'other', label: 'Something else', group: 'Other' }] : TRACKS),
     reply: (v) =>
       one(v) === 'frontend'
         ? 'Frontend, so everything people see and click.'
@@ -248,7 +221,7 @@ export const STEPS: Step[] = [
           ? 'Backend, so the part that runs behind the scenes.'
           : one(v) === 'other'
             ? "Okay. Tell us the job title in a moment and we'll look for jobs like it."
-            : 'Data analyst, so finding answers in numbers.',
+            : `${roleLabel(one(v))}, noted.`,
   },
   {
     id: 'level',
@@ -288,10 +261,9 @@ export const STEPS: Step[] = [
     paths: SEEKERS,
     short: 'Skills',
     optional: true,
-    when: isTechSeeker,
     question: () => 'What are you already good at?',
     help: 'Pick whatever applies. Skipping is fine.',
-    options: (a) => (SKILLS[one(a.track ?? 'frontend')] ?? SKILLS.frontend).map((s) => ({ value: s, label: s })),
+    options: (a) => (findRole(one(a.track ?? ''))?.skills ?? SKILLS.frontend).map((s) => ({ value: s, label: s })),
     reply: (v) => {
       const n = many(v).length
       if (n === 0) return "No problem. The tests will show where you stand."
@@ -458,7 +430,7 @@ export const STEPS: Step[] = [
     reply: (v) =>
       many(v).includes('other')
         ? "For other roles you can name the role and write your own questions, and we'll build the test around them."
-        : 'Okay, we have tests for those.',
+        : "Okay. When you post a job you'll pick the exact role.",
   },
   {
     id: 'hireLevel',
