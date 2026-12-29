@@ -13,7 +13,7 @@ import type { SimModule, SimScreen, SimView } from '../lib/sim'
  * then press one big button. The server keeps the state; this screen only sends which button was pressed.
  * Everything on screen comes from the test itself, so the same player works for every role.
  */
-export function SimRunner({ id, title }: { id: string; title: string }) {
+export function SimRunner({ id, title, then }: { id: string; title: string; /** Set when a coding part follows: called with the number of simulation parts once they are scored. */ then?: (simParts: number) => void }) {
   const queryClient = useQueryClient()
   const [view, setView] = useState<SimView | null>(null)
   const [mod, setMod] = useState<SimModule | null>(null)
@@ -57,6 +57,7 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
         try { await simFinish(id); break }
         catch (e) { if (n < 3 && e instanceof SimError && e.code === 409) { await new Promise((ok) => setTimeout(ok, 1200)); continue } throw e }
       }
+      if (then) { then(mod?.of ?? 1); return }
       // The score is now saved like any other test's. Reload the attempt and the screens that show scores.
       await refreshTestData(queryClient)
       await queryClient.invalidateQueries({ queryKey: ['tests', 'attempt', id] })
@@ -65,7 +66,7 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
       setError(e instanceof SimError ? e.message : 'We could not send your result. Please try again.')
     }
     setBusy(false)
-  }, [id, queryClient])
+  }, [id, queryClient, then, mod])
 
   // All decisions made: send the result without pressing anything.
   useEffect(() => { if (allDone) void finish() }, [allDone, finish])
@@ -116,7 +117,7 @@ export function SimRunner({ id, title }: { id: string; title: string }) {
   const clock = left === null ? null : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 
   if (introFor !== null && mod) return (
-    <PartIntro kicker={mod.of > 1 ? `${title} · Part ${mod.index + 1} of ${mod.of}` : title} title={view.title} text={view.brief} clock={clock}
+    <PartIntro kicker={mod.of > 1 || then ? `${title} · Part ${mod.index + 1} of ${mod.of + (then ? 1 : 0)}` : title} title={view.title} text={view.brief} clock={clock}
       facts={[`${view.progress.of} decisions in all, one at a time.`, 'There is no single right answer. Think about what you would really do.', 'The clock keeps running once you start. Your progress is saved if your connection drops.']}
       action={view.progress.turn > 0 && introFor === 0 ? 'Carry on' : 'Start'} onStart={() => setIntroFor(null)} />
   )

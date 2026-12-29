@@ -15,6 +15,9 @@ import { logIntegrity, refreshTestData, rpc, saveAnswer, submitAttempt, TestErro
 import type { Answer, Result, TakeAttempt, TakeItem } from '../lib/tests'
 import { Rich } from '../components/Rich'
 import { SimRunner } from './SimPlayer'
+import { CodePlayer } from './CodePlayer'
+import { codeView } from '../lib/code'
+import { SimError } from '../lib/sim'
 import { KIND_HELP, buildParts, partIndexOf } from './parts'
 import { PartIntro } from './PartIntro'
 
@@ -76,8 +79,41 @@ export function TestRunner() {
   if (load.isLoading) return <p className="text-muted">Loading your test…</p>
   if (load.error || !load.data) return <Card><p>We could not open that test.</p><Link className="mt-3 inline-block font-semibold underline" to="/">Back to JobPrep</Link></Card>
   if (load.data.status !== 'in_progress') return <ResultLoader id={id} />
-  if (load.data.sim) return <SimRunner key={id} id={id} title={load.data.title} />
+  if (load.data.sim) return <HandsOnRunner key={id} id={id} title={load.data.title} hasSim={load.data.has_sim ?? true} hasCode={load.data.has_code ?? false} />
   return <Runner key={id} id={id} attempt={load.data} />
+}
+
+/**
+ * A hands-on test: simulations first, then coding parts, all on the test's one clock.
+ * Coding parts are opened one after another until the server says there are no more. The last one closes the test.
+ */
+function HandsOnRunner({ id, title, hasSim, hasCode }: { id: string; title: string; hasSim: boolean; hasCode: boolean }) {
+  const queryClient = useQueryClient()
+  const [stage, setStage] = useState<'sim' | 'code'>(hasSim ? 'sim' : 'code')
+  const [simParts, setSimParts] = useState(0)
+  const [codeAt, setCodeAt] = useState(0)
+  const [error, setError] = useState('')
+
+  const nextCode = async () => {
+    setError('')
+    try {
+      // Is there another coding part? The server answers 404 when there is not.
+      await codeView(id, codeAt + 1)
+      setCodeAt(codeAt + 1)
+    } catch (e) {
+      if (e instanceof SimError && e.code !== 404) { setError('We could not carry on. Check your connection and try again.'); return }
+      await refreshTestData(queryClient)
+      await queryClient.invalidateQueries({ queryKey: ['tests', 'attempt', id] })
+    }
+  }
+
+  if (stage === 'sim') return <SimRunner id={id} title={title} then={hasCode ? (n) => { setSimParts(n); setStage('code') } : undefined} />
+  return (
+    <>
+      <CodePlayer key={codeAt} ta={id} module={codeAt} title="Write some code" kicker={hasSim ? `${title} · Part ${simParts + codeAt + 1} of ${simParts + codeAt + 1}` : `${title} · Coding`} onDone={() => void nextCode()} />
+      {error && <p role="alert" className="mx-auto mt-4 max-w-3xl font-semibold text-accent">{error}</p>}
+    </>
+  )
 }
 
 type Live = Extract<TakeAttempt, { status: 'in_progress'; items: TakeItem[] }>

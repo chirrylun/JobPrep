@@ -1,6 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { codeStanding } from './code'
+import type { CodeMod } from './code'
+import { mergeParts } from '@jobprep/code'
+import type { PartScore } from '@jobprep/code'
 import { IllegalAction, act, combineResults, planDecisions, randomSeed, replay, scoreAttempt, start, validateScenario, view, type Module, type PlayerAction, type PlayerView, type Result as ScoreResult, type Scenario, type SimState } from '@jobprep/sim'
 
 // Simulation routes. The browser only ever sends which button was pressed.
@@ -41,6 +45,7 @@ type Run = {
   loaded: Loaded[]
   totals: number[] // decisions per module
   only?: string[] // the skills the recruiter chose, if they chose
+  codeMods: CodeMod[] // coding parts that follow the simulations, if the test has any
 }
 
 const userId = (req: any): string => req.user.id
@@ -49,22 +54,24 @@ const timeUp = (iso: string | null) => !!iso && new Date(iso).getTime() <= Date.
 
 export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
   /** The test attempt, its modules and how many decisions each has. Null if it is not theirs or not a simulation. */
-  async function loadRun(taId: string, uid: string): Promise<Run | 'notfound' | 'broken'> {
+  async function loadRun(taId: string, uid: string, allowNoSim = false): Promise<Run | 'notfound' | 'broken'> {
     const { data: ta } = await db.from('test_attempts').select('id, user_id, status, expires_at, started_at, test_id').eq('id', taId).eq('user_id', uid).maybeSingle()
     if (!ta) return 'notfound'
     const { data: test } = await db.from('tests').select('settings').eq('id', ta.test_id).maybeSingle()
-    const s = (test?.settings ?? {}) as { sim?: Mod[]; minutes?: number; skills?: string[] }
-    if (!Array.isArray(s.sim) || s.sim.length === 0) return 'notfound'
+    const s = (test?.settings ?? {}) as { sim?: Mod[]; code?: CodeMod[]; minutes?: number; skills?: string[] }
+    const simMods = Array.isArray(s.sim) ? s.sim : []
+    const codeMods = Array.isArray(s.code) ? s.code : []
+    if (simMods.length === 0 && !(allowNoSim && codeMods.length > 0)) return 'notfound'
     const loaded: Loaded[] = []
-    for (const m of s.sim) {
+    for (const m of simMods) {
       const l = await loadVersion(db, m.slug, m.version)
       if (!l) return 'broken'
       loaded.push(l)
     }
     const minutes = s.minutes ?? 15
-    const modules: Module[] = s.sim.map((m, i) => ({ scenario: loaded[i].scenario, weight: m.weight }))
+    const modules: Module[] = simMods.map((m, i) => ({ scenario: loaded[i].scenario, weight: m.weight }))
     const only = Array.isArray(s.skills) && s.skills.length > 0 ? s.skills : undefined
-    return { ta, minutes, mods: s.sim, loaded, totals: planDecisions(modules, minutes), only }
+    return { ta, minutes, mods: simMods, loaded, totals: planDecisions(modules, minutes), only, codeMods }
   }
   const asModules = (r: Run): Module[] => r.mods.map((m, i) => ({ scenario: r.loaded[i].scenario, weight: m.weight, skills: m.skills }))
 
@@ -201,33 +208,75 @@ export function registerSimRoutes(app: FastifyInstance, db: SupabaseClient) {
     return screen(r, c.index, { ...c.att, state: next }, done)
   })
 
-  app.post('/sim/:ta/finish', async (req, reply) => {
-    const r = await enter(req, reply); if (!r) return
-    // Already scored: give the same answer again, and make sure the score reached the test.
+  /**
+   * Scores the test from what was saved: simulations from their logs, coding from the marked problems.
+   * A test with coding parts is closed by the coding part's finish, since it comes last. Until then the simulation's finish only
+   * scores and stores the simulations. Returns what the candidate may see, or says what is still missing.
+   */
+  async function finalize(taId: string, uid: string, caller: 'sim' | 'code'): Promise<{ result: ReturnType<typeof seekerResult> } | { pending: 'sim' | 'code' } | { error: number; message: string }> {
+    const r = await loadRun(taId, uid, true)
+    if (r === 'notfound') return { error: 404, message: 'Not found' }
+    if (r === 'broken') return { error: 500, message: 'This test is not ready' }
     const { data: ta2 } = await db.from('test_attempts').select('status, result').eq('id', r.ta.id).maybeSingle()
+    if (ta2?.status === 'submitted' && ta2.result) return { result: seekerResult(ta2.result) }
+    const hasCode = r.codeMods.length > 0
     const list = await attempts(r.ta.id)
     const allDone = r.mods.every((_, i) => !!list.find((x) => x.module === i && (x.state as SimState).done))
-    if (ta2?.status === 'submitted' && ta2.result) return seekerResult(ta2.result)
+    const over = timeUp(r.ta.expires_at)
     // Not all decisions made: only allowed once the time is up. Decisions not made earn nothing.
-    if (!allDone && !timeUp(r.ta.expires_at)) return reply.code(409).send({ error: 'Not finished yet' })
+    if (r.mods.length > 0 && !allDone && !over) return caller === 'sim' ? { error: 409, message: 'Not finished yet' } : { pending: 'sim' }
 
-    // Scored from the saved logs, not from any state the browser has been shown.
+    // Simulations are scored from the saved logs, not from any state the browser has been shown.
     const results: (ScoreResult | null)[] = []
     for (let i = 0; i < r.mods.length; i++) {
       const att = list.find((x) => x.module === i)
       if (!att) { results.push(null); continue } // never reached
       const { data: events } = await db.from('sim_events').select('seq, action_id, thing_id').eq('attempt_id', att.id).order('seq')
-      if ((events ?? []).some((e, k) => e.seq !== k)) return reply.code(500).send({ error: 'The record is incomplete' })
+      if ((events ?? []).some((e, k) => e.seq !== k)) return { error: 500, message: 'The record is incomplete' }
       const log: PlayerAction[] = (events ?? []).map((e) => ({ actionId: e.action_id, thingId: e.thing_id ?? undefined }))
       const res = scoreAttempt(r.loaded[i].scenario, Number(att.seed), log, { partial: true, total: r.totals[i] })
       results.push(res)
       await db.from('sim_attempts').update({ status: 'submitted', finished_at: new Date().toISOString(), result: res }).eq('id', att.id).eq('status', 'in_progress')
     }
-    const combined = combineResults(asModules(r), results, r.only)
-    const { error } = await db.rpc('finish_sim_test_attempt', { p_attempt: r.ta.id, p_result: testResult(combined, handling(r, allDone)) })
-    if (error) return reply.code(500).send({ error: 'Could not save' })
-    return seekerResult(combined)
+    if (hasCode && caller === 'sim') return { pending: 'code' }
+
+    const sims = r.mods.length > 0 ? combineResults(asModules(r), results, r.only) : null
+    let combined: ScoreResult
+    if (!hasCode && sims) combined = sims
+    else {
+      const standing = await codeStanding(db, r.ta.id, r.codeMods, r.only)
+      if (standing === 'broken') return { error: 500, message: 'This test is not ready' }
+      if (!standing.allMarked && !over) return { pending: 'code' }
+      const parts: PartScore[] = []
+      if (sims) parts.push({ weight: r.mods.reduce((a, m) => a + m.weight, 0), overall: sims.overall, skills: sims.skills })
+      parts.push(...standing.parts)
+      const bands = r.loaded[0]?.scenario.scoring.bands ?? [{ min: 75, label: 'Strong' }, { min: 55, label: 'Consider' }, { min: 0, label: 'Reserve' }]
+      const m = mergeParts(parts, bands)
+      const sorted = [...m.skills].sort((x, y) => y.score - x.score)
+      const best = sorted[0], worst = sorted[sorted.length - 1]
+      const sc = r.loaded[0]?.scenario.scoring
+      const fill = (t: string, label: string) => t.replace('{skill}', label.toLowerCase())
+      combined = {
+        overall: m.overall, band: m.band, skills: m.skills, outcomes: [],
+        strongest: best && best.score >= 50 ? fill(sc?.strongestText ?? 'Strongest: {skill}', best.label) : undefined,
+        weakest: worst && worst !== best && worst.score < 75 ? fill(sc?.weakestText ?? 'To improve: {skill}', worst.label) : undefined,
+      }
+    }
+    const finished = (r.mods.length === 0 || allDone) && !over
+    const { error } = await db.rpc('finish_sim_test_attempt', { p_attempt: r.ta.id, p_result: testResult(combined, handling(r, finished)) })
+    if (error) return { error: 500, message: 'Could not save' }
+    return { result: seekerResult(combined) }
+  }
+
+  app.post('/sim/:ta/finish', async (req, reply) => {
+    const r = await enter(req, reply); if (!r) return
+    const out = await finalize(r.ta.id, userId(req), 'sim')
+    if ('error' in out) return reply.code(out.error).send({ error: out.message })
+    if ('pending' in out) return { pending: out.pending }
+    return out.result
   })
+
+  return { finalize: async (taId: string, uid: string) => { await finalize(taId, uid, 'code') } }
 }
 
 type Handling = { used_seconds: number | null; allowed_seconds: number | null; finished: boolean }

@@ -53,9 +53,9 @@ registerMarketing(app, supabase)
 registerShareRoutes(app, supabase)
 registerPartnerWebhooks(app, supabase)
 registerSitemaps(app, supabase)
-registerSimRoutes(app, supabase)
+const sim = registerSimRoutes(app, supabase)
 registerSimAdminRoutes(app, supabase)
-registerCodeRoutes(app, supabase)
+registerCodeRoutes(app, supabase, sim.finalize)
 
 app.get('/health', async () => ({ ok: true }))
 

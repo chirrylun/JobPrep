@@ -19,7 +19,7 @@ export type TakeItem = {
 }
 export type TakeAttempt =
   | { id: string; title: string; status: 'submitted' | 'expired'; mode: string }
-  | { id: string; title: string; status: 'in_progress'; mode: 'real'; sim: true; expires_at: string | null; now: string }
+  | { id: string; title: string; status: 'in_progress'; mode: 'real'; sim: true; has_sim?: boolean; has_code?: boolean; expires_at: string | null; now: string }
   | { id: string; title: string; status: 'in_progress'; mode: 'practice' | 'real'; sim?: undefined; expires_at: string | null; now: string; answers: Record<string, Answer>; items: TakeItem[] }
 export type ReviewItem = {
   position: number; kind: string; difficulty?: number | null; prompt: string; explanation: string | null; selected: string[] | null; text: string | null
@@ -40,7 +40,7 @@ export const MISSING_BAND = 'Missing a must-have'
 export type ResultRow = { attempt: string; result?: ScoreResult | null; percent: number | null; passed: boolean | null; needs_review: boolean; submitted_at: string; name: string; email: string; guest: boolean; blur: number; paste: number; attempts?: number }
 export type TestResults = { total: number; shown: number; locked: number; rows: ResultRow[] }
 export type TestPreview = {
-  sim?: boolean
+  sim?: boolean; code?: boolean
   title: string; duration_minutes: number | null; track: string; level: string; pass_mark: number; company: string | null
   questions: number; own: boolean; max_attempts: number; attempts_used: number; difficulty: number | null
   attempt: { id: string; status: string; percent: number | null; passed: boolean | null; submitted_at: string | null } | null

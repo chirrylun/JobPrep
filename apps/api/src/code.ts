@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { CodeError, Problem, finishPart, runInWorker, runVisible, saveDraft, submitOne, viewPart } from '@jobprep/code'
-import type { Clock, Row, Runner, Store } from '@jobprep/code'
+import { CodeError, Problem, finishPart, runInWorker, runVisible, saveDraft, scoreCodeSkills, submitOne, viewPart } from '@jobprep/code'
+import type { Clock, PartScore, Row, Runner, Store } from '@jobprep/code'
 
 // Coding parts. The browser sends code; the server runs it in a sandbox and marks it.
 //   GET  /code/:ta/:m                  the problems (no hidden checks), the saved code, the time left
@@ -12,8 +12,10 @@ import type { Clock, Row, Runner, Store } from '@jobprep/code'
 //   POST /code/:ta/:m/finish           mark everything (anything not handed in is marked from its last saved code)
 // :ta is the test attempt, :m is the position in the test's settings.code list. It only works for the person who started it.
 
-type Mod = { slug: string; version: number; weight?: number; skills?: string[] }
-const cache = new Map<string, { at: number; id: string; problems: Problem[] }>()
+export type CodeMod = { slug: string; version: number; weight?: number; skills?: string[] }
+type Mod = CodeMod
+type LoadedPart = { at: number; id: string; problems: Problem[]; skills: string[]; labels: Record<string, string> }
+const cache = new Map<string, LoadedPart>()
 const CACHE_MS = 60_000
 
 // In the built server the worker is its own file beside server.js. While developing it is read from the package.
@@ -22,19 +24,42 @@ const workerFile = import.meta.url.endsWith('.ts')
   : new URL('./codeWorker.js', import.meta.url)
 const runner: Runner = (p, code, only) => runInWorker(p, code, only, { workerFile })
 
-export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient) {
-  async function loadPart(slug: string, version: number) {
-    const key = `${slug}@${version}`
-    const hit = cache.get(key)
-    if (hit && Date.now() - hit.at < CACHE_MS) return hit
-    const { data } = await db.from('code_parts').select('id, problems, status').eq('slug', slug).eq('version', version).maybeSingle()
-    if (!data || data.status === 'draft') return null
-    const parsed = z.array(Problem).safeParse(data.problems)
-    if (!parsed.success) return null
-    const v = { at: Date.now(), id: data.id as string, problems: parsed.data }
-    cache.set(key, v)
-    return v
+/** A published code part, with the skills it can check and their plain names. Null if it is missing, a draft or malformed. */
+export async function loadCodePart(db: SupabaseClient, slug: string, version: number): Promise<LoadedPart | null> {
+  const key = `${slug}@${version}`
+  const hit = cache.get(key)
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit
+  const { data } = await db.from('code_parts').select('id, problems, status, skills, skill_labels').eq('slug', slug).eq('version', version).maybeSingle()
+  if (!data || data.status === 'draft') return null
+  const parsed = z.array(Problem).safeParse(data.problems)
+  if (!parsed.success) return null
+  const v: LoadedPart = { at: Date.now(), id: data.id as string, problems: parsed.data, skills: (data.skills ?? []) as string[], labels: (data.skill_labels ?? {}) as Record<string, string> }
+  cache.set(key, v)
+  return v
+}
+
+/** Where a person's coding parts stand: the score of each, and whether every problem in every part has been marked. */
+export async function codeStanding(db: SupabaseClient, taId: string, mods: CodeMod[], only?: string[]): Promise<{ parts: PartScore[]; allMarked: boolean } | 'broken'> {
+  const { data } = await db.from('code_attempts').select('module, problem_index, score, submitted').eq('test_attempt_id', taId)
+  const rows = data ?? []
+  const parts: PartScore[] = []
+  let allMarked = true
+  for (let m = 0; m < mods.length; m++) {
+    const part = await loadCodePart(db, mods[m].slug, mods[m].version)
+    if (!part) return 'broken'
+    const mine = rows.filter((r) => r.module === m)
+    if (part.problems.some((_, i) => !mine.find((r) => r.problem_index === i && r.submitted))) allMarked = false
+    const scores = part.problems.map((_, i) => mine.find((r) => r.problem_index === i)?.score ?? null)
+    const ids = mods[m].skills?.length ? mods[m].skills! : part.skills
+    const sc = scoreCodeSkills(part.problems, scores, ids, part.labels, only)
+    parts.push({ ...sc, weight: mods[m].weight ?? 1 })
   }
+  return { parts, allMarked }
+}
+
+/** `onFinished` runs after a part is marked, so the test can be closed once every part is done. */
+export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient, onFinished: (taId: string, uid: string) => Promise<void>) {
+  const loadPart = (slug: string, version: number) => loadCodePart(db, slug, version)
 
   const params = z.object({ ta: z.string().uuid(), m: z.coerce.number().int().min(0).max(9), i: z.coerce.number().int().min(0).max(9).optional() })
   const body = z.object({ code: z.string().max(20_000) })
@@ -99,6 +124,10 @@ export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient) {
   })
   app.post('/code/:ta/:m/finish', async (req, reply) => {
     const c = await load(req, reply); if (!c) return
-    try { return await finishPart(c.part.problems, c.store, runner) } catch (e) { return fail(reply, e) }
+    try {
+      const r = await finishPart(c.part.problems, c.store, runner)
+      await onFinished(c.p.ta, (req as any).user.id as string)
+      return r
+    } catch (e) { return fail(reply, e) }
   })
 }

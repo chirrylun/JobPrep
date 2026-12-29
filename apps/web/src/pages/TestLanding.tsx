@@ -108,7 +108,7 @@ export default function TestLanding() {
               <div className="mt-8 grid max-w-xl gap-6">
                 <Block title="What this test is">
                   {t.questions === 0
-                    ? <p>A hands-on test. You are put in a real situation for this job and you make a series of decisions, one at a time. There are no trick questions. We look at how you decide.</p>
+                    ? <p>{t.code ? 'A hands-on test. You work through real situations for this job, then write code. There are no trick questions. We look at how you decide and how you solve problems.' : 'A hands-on test. You are put in a real situation for this job and you make a series of decisions, one at a time. There are no trick questions. We look at how you decide.'}</p>
                     : <p>{t.questions} questions about the skills this job needs.</p>}
                 </Block>
                 <Block title="Before you start">
