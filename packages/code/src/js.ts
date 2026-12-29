@@ -55,7 +55,7 @@ export async function runJs(code: string, p: JsProblem, only?: 'visible'): Promi
   return tally(checks, output, message)
 }
 
-type Attempt =
+export type Attempt =
   | { kind: 'ok'; value: unknown }
   | { kind: 'syntax'; message: string }
   | { kind: 'error' | 'timeout'; message: string }
@@ -111,3 +111,27 @@ export function tally(checks: CheckResult[], output: string[], message?: string)
   return { score: total ? Math.round((got / total) * 100) : 0, passed: checks.filter((c) => c.status === 'pass').length, total: checks.length, checks, output, ...(message ? { message } : {}) }
 }
 export type { Status }
+
+/**
+ * Calls one function many times with different inputs, each in a fresh realm, and returns what each call gave.
+ * Used to work out expected answers and to compare a candidate's tests against correct and buggy versions.
+ */
+export async function evaluate(code: string, entry: string, argsList: unknown[][], limits = { timeMs: 1000, memoryMb: 32 }): Promise<Attempt[]> {
+  const QuickJS = await getQuickJS()
+  const rt = QuickJS.newRuntime()
+  rt.setMemoryLimit(limits.memoryMb * 1024 * 1024)
+  rt.setMaxStackSize(256 * 1024)
+  let deadline = Infinity
+  rt.setInterruptHandler(() => Date.now() > deadline)
+  const out: Attempt[] = []
+  const started = Date.now()
+  try {
+    for (const args of argsList) {
+      if (Date.now() - started > TOTAL_MS) { out.push({ kind: 'timeout', message: 'Too slow overall.' }); continue }
+      const ctx = rt.newContext()
+      deadline = Date.now() + limits.timeMs
+      try { out.push(attempt(ctx, code, entry, args, [])) } finally { deadline = Infinity; ctx.dispose() }
+    }
+  } finally { rt.dispose() }
+  return out
+}
