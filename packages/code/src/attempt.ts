@@ -40,6 +40,16 @@ export async function viewPart(problems: Problem[], store: Store, clock: Clock) 
   }
 }
 
+/** Autosave while typing: keeps the code without running it, so time running out never loses what was typed. */
+export async function saveDraft(problems: Problem[], store: Store, clock: Clock, i: number, code: string) {
+  check(problems, i, code)
+  const r = find(await store.rows(), i)
+  if (r.submitted) return { saved: false }
+  if (!open(clock)) throw new CodeError(410, 'Time is up.')
+  if (code !== r.code) await store.save(i, { code })
+  return { saved: true }
+}
+
 /** "Run": the visible checks only. The code is saved either way, so nothing is lost if the page closes. */
 export async function runVisible(problems: Problem[], store: Store, runner: Runner, clock: Clock, i: number, code: string) {
   check(problems, i, code)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Problem, runProblem, viewPart, runVisible, submitOne, finishPart, CodeError, MAX_RUNS } from '../src/index'
+import { Problem, runProblem, saveDraft, viewPart, runVisible, submitOne, finishPart, CodeError, MAX_RUNS } from '../src/index'
 import type { Row, Store, Clock } from '../src/index'
 
 const js = Problem.parse({ id: 'double', language: 'javascript', title: 'Double it', prompt: 'Return the number doubled.', starter: 'function double(n){\n}', entry: 'double',
@@ -60,4 +60,15 @@ test('finishing marks saved code that was never handed in, and a blank one score
 test('bad input is refused', async () => {
   await assert.rejects(submitOne(problems, fake(), runProblem, at(0), 3, good), (e: CodeError) => e.status === 404)
   await assert.rejects(submitOne(problems, fake(), runProblem, at(0), 0, 'x'.repeat(30_000)), (e: CodeError) => e.status === 400)
+})
+
+test('autosave keeps typed code without using a run, and stops once handed in or after time', async () => {
+  const s = fake()
+  assert.deepEqual(await saveDraft(problems, s, at(0, 60_000), 0, 'function double(n){'), { saved: true })
+  assert.equal(s.data.get(0)?.code, 'function double(n){'); assert.equal(s.data.get(0)?.runs ?? 0, 0)
+  assert.equal((await viewPart(problems, s, at(1))).problems[0].code, 'function double(n){')
+  await assert.rejects(saveDraft(problems, s, at(70_000, 60_000), 0, 'x'), (e: CodeError) => e.status === 410)
+  await submitOne(problems, s, runProblem, at(2), 0, good)
+  assert.deepEqual(await saveDraft(problems, s, at(3), 0, 'changed'), { saved: false })
+  assert.equal(s.data.get(0)?.code, good)
 })

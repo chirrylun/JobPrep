@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { CodeError, Problem, finishPart, runInWorker, runVisible, submitOne, viewPart } from '@jobprep/code'
+import { CodeError, Problem, finishPart, runInWorker, runVisible, saveDraft, submitOne, viewPart } from '@jobprep/code'
 import type { Clock, Row, Runner, Store } from '@jobprep/code'
 
 // Coding parts. The browser sends code; the server runs it in a sandbox and marks it.
 //   GET  /code/:ta/:m                  the problems (no hidden checks), the saved code, the time left
+//   POST /code/:ta/:m/:i/save  {code}  keep the code as typed (autosave), without running it
 //   POST /code/:ta/:m/:i/run   {code}  run the visible checks
 //   POST /code/:ta/:m/:i/submit {code} hand in problem i: every check runs, the candidate is only told it was saved
 //   POST /code/:ta/:m/finish           mark everything (anything not handed in is marked from its last saved code)
@@ -80,6 +81,11 @@ export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient) {
   app.get('/code/:ta/:m', async (req, reply) => {
     const c = await load(req, reply); if (!c) return
     try { return await viewPart(c.part.problems, c.store, c.clock()) } catch (e) { return fail(reply, e) }
+  })
+  app.post('/code/:ta/:m/:i/save', async (req, reply) => {
+    const c = await load(req, reply); if (!c) return
+    const b = body.safeParse(req.body); if (!b.success || c.p.i === undefined) return reply.code(400).send({ error: 'Bad request' })
+    try { return await saveDraft(c.part.problems, c.store, c.clock(), c.p.i, b.data.code) } catch (e) { return fail(reply, e) }
   })
   app.post('/code/:ta/:m/:i/run', async (req, reply) => {
     const c = await load(req, reply); if (!c) return
