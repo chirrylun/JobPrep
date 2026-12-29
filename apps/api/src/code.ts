@@ -57,6 +57,35 @@ export async function codeStanding(db: SupabaseClient, taId: string, mods: CodeM
   return { parts, allMarked }
 }
 
+/** The saved rows of one coding part of one attempt. */
+export function codeStore(db: SupabaseClient, taId: string, uid: string, m: number): Store {
+  return {
+    async rows() {
+      const { data } = await db.from('code_attempts').select('problem_index, code, runs, last_run_at, submitted, score, result').eq('test_attempt_id', taId).eq('module', m)
+      return (data ?? []).map((r): Row => ({ problemIndex: r.problem_index, code: r.code, runs: r.runs, lastRunAt: r.last_run_at ? new Date(r.last_run_at).getTime() : null, submitted: r.submitted, score: r.score, result: r.result }))
+    },
+    async save(i, patch) {
+      const row: Record<string, unknown> = { test_attempt_id: taId, user_id: uid, module: m, problem_index: i, updated_at: new Date().toISOString() }
+      if (patch.code !== undefined) row.code = patch.code
+      if (patch.runs !== undefined) row.runs = patch.runs
+      if (patch.lastRunAt !== undefined) row.last_run_at = patch.lastRunAt === null ? null : new Date(patch.lastRunAt).toISOString()
+      if (patch.submitted !== undefined) row.submitted = patch.submitted
+      if (patch.score !== undefined) row.score = patch.score
+      if (patch.result !== undefined) row.result = patch.result
+      const { error } = await db.from('code_attempts').upsert(row, { onConflict: 'test_attempt_id,module,problem_index' })
+      if (error) throw new CodeError(500, 'Could not save')
+    },
+  }
+}
+
+/** Marks every coding part of an attempt from what was saved, handed in or not. Used when time ran out and nobody came back. */
+export async function markAllCode(db: SupabaseClient, taId: string, uid: string, mods: CodeMod[]): Promise<void> {
+  for (let m = 0; m < mods.length; m++) {
+    const part = await loadCodePart(db, mods[m].slug, mods[m].version)
+    if (part) await finishPart(part.problems, codeStore(db, taId, uid, m), runner)
+  }
+}
+
 /** `onFinished` runs after a part is marked, so the test can be closed once every part is done. */
 export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient, onFinished: (taId: string, uid: string) => Promise<void>) {
   const loadPart = (slug: string, version: number) => loadCodePart(db, slug, version)
@@ -76,23 +105,7 @@ export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient, onF
     if (!mod) { reply.code(404).send({ error: 'Not found' }); return null }
     const part = await loadPart(mod.slug, mod.version)
     if (!part) { req.log.error({ mod }, 'code: part could not be loaded'); reply.code(500).send({ error: 'This test is not ready' }); return null }
-    const store: Store = {
-      async rows() {
-        const { data } = await db.from('code_attempts').select('problem_index, code, runs, last_run_at, submitted, score, result').eq('test_attempt_id', ta.id).eq('module', p.data.m)
-        return (data ?? []).map((r): Row => ({ problemIndex: r.problem_index, code: r.code, runs: r.runs, lastRunAt: r.last_run_at ? new Date(r.last_run_at).getTime() : null, submitted: r.submitted, score: r.score, result: r.result }))
-      },
-      async save(i, patch) {
-        const row: Record<string, unknown> = { test_attempt_id: ta.id, user_id: uid, module: p.data.m, problem_index: i, updated_at: new Date().toISOString() }
-        if (patch.code !== undefined) row.code = patch.code
-        if (patch.runs !== undefined) row.runs = patch.runs
-        if (patch.lastRunAt !== undefined) row.last_run_at = patch.lastRunAt === null ? null : new Date(patch.lastRunAt).toISOString()
-        if (patch.submitted !== undefined) row.submitted = patch.submitted
-        if (patch.score !== undefined) row.score = patch.score
-        if (patch.result !== undefined) row.result = patch.result
-        const { error } = await db.from('code_attempts').upsert(row, { onConflict: 'test_attempt_id,module,problem_index' })
-        if (error) throw new CodeError(500, 'Could not save')
-      },
-    }
+    const store = codeStore(db, ta.id as string, uid, p.data.m)
     const clock = (): Clock => ({ now: Date.now(), endsAt: ta.expires_at ? new Date(ta.expires_at).getTime() : null })
     return { p: p.data, part, store, clock }
   }

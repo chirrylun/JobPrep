@@ -13,6 +13,7 @@ import { registerSitemaps } from './sitemap'
 import { registerSimRoutes } from './sim'
 import { registerSimAdminRoutes } from './simAdmin'
 import { registerCodeRoutes } from './code'
+import { startSweep } from './sweep'
 
 const app = Fastify({ logger: true, trustProxy: true })
 
@@ -56,6 +57,7 @@ registerSitemaps(app, supabase)
 const sim = registerSimRoutes(app, supabase)
 registerSimAdminRoutes(app, supabase)
 registerCodeRoutes(app, supabase, sim.finalize)
+startSweep(supabase, sim.finalize, app.log)
 
 app.get('/health', async () => ({ ok: true }))
 
