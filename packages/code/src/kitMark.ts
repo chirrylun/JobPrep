@@ -32,7 +32,7 @@ export function readAnswer(text: unknown, expected: unknown): { ok: boolean; val
   return typeof expected === 'string' ? { ok: true, value: t.replace(/^['"]|['"]$/g, '') } : { ok: false }
 }
 
-const workProblem = (s: Extract<Stage, { kind: 'fix' | 'build' }>) =>
+export const workProblem = (s: Extract<Stage, { kind: 'fix' | 'build' }>) =>
   JsProblem.parse({ id: `kit_${s.id}`, language: 'javascript', title: s.title, prompt: s.prompt, starter: s.starter, entry: s.entry, tests: s.tests, limits: s.limits, compare: s.compare })
 
 export async function markStage(s: Stage, answer: unknown): Promise<Evidence[]> {

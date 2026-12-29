@@ -12,6 +12,7 @@ import { registerPartnerWebhooks } from './partnerWebhooks'
 import { registerSitemaps } from './sitemap'
 import { registerSimRoutes } from './sim'
 import { registerSimAdminRoutes } from './simAdmin'
+import { registerKitAdminRoutes } from './kitAdmin'
 import { registerCodeRoutes } from './code'
 import { startSweep } from './sweep'
 
@@ -56,6 +57,7 @@ registerPartnerWebhooks(app, supabase)
 registerSitemaps(app, supabase)
 const sim = registerSimRoutes(app, supabase)
 registerSimAdminRoutes(app, supabase)
+registerKitAdminRoutes(app, supabase)
 registerCodeRoutes(app, supabase, sim.finalize)
 startSweep(supabase, sim.finalize, app.log)
 
