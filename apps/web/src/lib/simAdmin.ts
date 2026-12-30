@@ -5,7 +5,7 @@ export type ScenarioRow = { slug: string; title: string; latest: number; status:
 export type CheckRow = { at: 'shortest' | 'normal' | 'longest'; decisions: number; random: number; greedy: number; strong: number; trick: string; trickScore: number; warnings: string[] }
 export type CheckReply = { ok: true; report: CheckRow[] } | { ok: false; errors: string[] }
 export type SaveReply = { ok: true; slug: string; version: number; status: string; report: CheckRow[] | null }
-export type PackModule = { slug: string; weight: number; skills?: string[] }
+export type PackModule = { slug: string; weight: number; skills?: string[]; /** 'code' means the slug names a project, not a scenario. */ kind?: 'code' }
 export type AdminPack = {
   slug: string; name: string; area: string; level: string; aliases: string[]; modules: PackModule[]
   minutes: number; status: 'draft' | 'published'; min_minutes: number; max_minutes: number; ready: boolean; made: number

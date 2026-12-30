@@ -6,6 +6,7 @@ import { SimError } from '../lib/sim'
 import { Field, Pill } from './ui'
 import { ScenarioImport } from './ScenarioImport'
 import type { Imported } from './ScenarioImport'
+import { KITS_KEY, listKits } from '../lib/kitAdmin'
 import { PACKS_KEY, SCENARIOS_KEY, STARTER, checkScenarioText, deletePack, getScenario, listPacks, listScenarios, saveScenario, savePack } from '../lib/simAdmin'
 import type { AdminPack, CheckRow, PackModule } from '../lib/simAdmin'
 
@@ -156,7 +157,9 @@ function Packs() {
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [publishNow, setPublishNow] = useState(false)
+  const kits = useQuery({ queryKey: KITS_KEY, queryFn: listKits })
   const live = scenarios.data?.filter((s) => s.published) ?? []
+  const liveKits = kits.data?.filter((k) => k.published) ?? []
 
   /** A sheet can hold the scenario and the role. The scenario is saved, and the role form is filled in, ready to save. */
   async function fromSheet(i: Imported) {
@@ -246,10 +249,12 @@ function Packs() {
           <ul className="mt-2 space-y-2">
             {d.modules.map((m, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2">
-                <select aria-label="Scenario" className={`${input} flex-1`} value={m.slug} onChange={(e) => setMod(i, { slug: e.target.value })}>
-                  <option value="">Choose a scenario</option>
-                  {live.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}
-                  {m.slug && !live.some((s) => s.slug === m.slug) && <option value={m.slug}>{m.slug} (not live)</option>}
+                <select aria-label="Scenario or project" className={`${input} flex-1`} value={m.slug ? `${m.kind === 'code' ? 'code' : 'sim'}:${m.slug}` : ''}
+                  onChange={(e) => { const [k, ...rest] = e.target.value.split(':'); const { kind: _k, ...keep } = m; void _k; setD({ ...d, modules: d.modules.map((x, n) => (n === i ? { ...keep, slug: rest.join(':'), ...(k === 'code' ? { kind: 'code' as const } : {}) } : x)) }) }}>
+                  <option value="">Choose a scenario or project</option>
+                  <optgroup label="Scenarios">{live.map((s) => <option key={s.slug} value={`sim:${s.slug}`}>{s.title}</option>)}</optgroup>
+                  <optgroup label="Projects">{liveKits.map((k) => <option key={k.slug} value={`code:${k.slug}`}>{k.title}</option>)}</optgroup>
+                  {m.slug && !(m.kind === 'code' ? liveKits.some((k) => k.slug === m.slug) : live.some((s) => s.slug === m.slug)) && <option value={`${m.kind === 'code' ? 'code' : 'sim'}:${m.slug}`}>{m.slug} (not live)</option>}
                 </select>
                 <input aria-label="Skills this part checks" placeholder="Skill ids, comma separated. Empty means all." className={`${input} min-w-[16rem] flex-1`} value={(m.skills ?? []).join(', ')}
                   onChange={(e) => setMod(i, { skills: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />

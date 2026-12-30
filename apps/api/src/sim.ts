@@ -283,6 +283,8 @@ type Handling = { used_seconds: number | null; allowed_seconds: number | null; f
 
 /** How the test was handled: time used out of the time allowed, and whether every decision was made before the clock ran out. */
 function handling(r: Run, allDone: boolean): Handling {
+  // A project test shows the recruiter scores and the label only: no time lines.
+  if (r.mods.length === 0) return { used_seconds: null, allowed_seconds: null, finished: allDone }
   const start = r.ta.started_at ? new Date(r.ta.started_at).getTime() : null
   const end = r.ta.expires_at ? new Date(r.ta.expires_at).getTime() : null
   const allowed = start !== null && end !== null ? Math.round((end - start) / 1000) : null
