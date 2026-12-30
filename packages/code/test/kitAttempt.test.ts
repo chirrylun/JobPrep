@@ -57,3 +57,9 @@ test('finishing closes every stage, even ones never opened', async () => {
   assert.equal(st.data.length, kit.stages.length)
   assert.ok(st.data.every((x) => x.submitted))
 })
+
+test('a test made with chosen stages gives exactly those stages, whatever skills they touch', async () => {
+  const v = await viewKitAttempt(kit, { skills: ['edge_cases'], stages: ['fix_total', 'build_limiter'] }, mem(), clock())
+  assert.deepEqual(v.stages.map((s) => s.id), ['fix_total', 'build_limiter'])
+  await assert.rejects(saveStage(kit, { stages: ['fix_total'] }, mem(), clock(), 'build_limiter', { code: 'x' }), (e: unknown) => e instanceof CodeError && e.status === 404)
+})

@@ -12,7 +12,7 @@ import type { Clock, KitRow, KitStore, PartScore } from '@jobprep/code'
 //   POST /kit/:ta/:m/finish           mark everything (a stage not handed in is marked from its last saved answer)
 // :ta is the test attempt, :m is the position in the test's settings.code list. Only the person who started it can use these.
 
-export type CodeMod = { slug: string; version: number; weight?: number; skills?: string[] }
+export type CodeMod = { slug: string; version: number; weight?: number; skills?: string[]; stages?: string[] }
 type LoadedKit = { at: number; kit: Kit }
 const cache = new Map<string, LoadedKit>()
 const CACHE_MS = 60_000
@@ -30,7 +30,8 @@ export async function loadKit(db: SupabaseClient, slug: string, version: number)
   return parsed.data
 }
 
-const pickedOf = (m: CodeMod) => (m.skills && m.skills.length ? m.skills : undefined)
+/** What this test uses of the project: its picked skills, and the stages chosen when the test was made. */
+const pickedOf = (m: CodeMod) => ({ skills: m.skills && m.skills.length ? m.skills : undefined, stages: m.stages && m.stages.length ? m.stages : undefined })
 
 /** The saved answers of one project in one attempt. */
 export function kitStore(db: SupabaseClient, taId: string, uid: string, m: number): KitStore {

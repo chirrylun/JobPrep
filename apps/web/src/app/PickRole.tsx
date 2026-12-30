@@ -4,6 +4,7 @@ import { Choice } from '../admin/ui'
 import { Card } from './Card'
 import { Chip } from './filters'
 import { requestRole } from '../lib/tests'
+import { useRolePreview } from '../lib/tests'
 import type { RolePack } from '../lib/tests'
 import { SkillPicker } from '../components/FilterBar'
 import { pill } from '../components/pill'
@@ -30,6 +31,8 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
   const category = CATEGORIES.find((c) => c.id === cat) ?? null
   const role = findRole(value.roleId)
   const pack = role?.pack ? packs.find((p) => p.slug === role.pack) ?? null : null
+  const picked = value.pick?.skills ?? []
+  const preview = useRolePreview(pack && picked.length > 0 ? pack.slug : null, { skills: picked })
 
   function chooseRole(r: RoleDef) {
     const p = r.pack ? packs.find((x) => x.slug === r.pack) : null
@@ -75,6 +78,11 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
                 })}
               </div>
               {value.pick.skills.length === 0 && <p className="mt-3 text-sm font-semibold text-accent">Pick at least one skill to continue.</p>}
+              {value.pick.skills.length > 0 && preview.data && (
+                <p className={`mt-3 text-sm ${preview.data.minutes > 90 ? 'font-semibold text-accent' : 'text-muted'}`}>
+                  Applicants will spend about {preview.data.minutes} minutes on this.{preview.data.minutes > 90 ? ' That is long. Fewer skills make it shorter.' : ''}
+                </p>
+              )}
               <details className="mt-4 border-t border-line pt-3">
                 <summary className="cursor-pointer text-sm font-semibold">Also look for people with these skills <span className="font-normal text-muted">(optional)</span></summary>
                 <div className="mt-3">

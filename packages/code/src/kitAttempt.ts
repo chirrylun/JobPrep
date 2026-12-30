@@ -2,6 +2,7 @@ import { CodeError } from './attempt'
 import type { Clock } from './attempt'
 import { runJs } from './exec'
 import { includedStages, kitView, markKit, workProblem } from './kitMark'
+import type { Scope } from './kitMark'
 import type { Answers, KitResult } from './kitMark'
 import type { Kit, Stage } from './kit'
 
@@ -17,7 +18,7 @@ export const KIT_MIN_GAP_MS = 1500
 const GRACE_MS = 5000
 const open = (c: Clock) => c.endsAt === null || c.now <= c.endsAt + GRACE_MS
 
-const stageOf = (kit: Kit, picked: string[] | undefined, id: string): Stage => {
+const stageOf = (kit: Kit, picked: Scope, id: string): Stage => {
   const s = includedStages(kit, picked).find((x) => x.id === id)
   if (!s) throw new CodeError(404, 'No such stage')
   return s
@@ -44,7 +45,7 @@ export function cleanAnswer(s: Stage, raw: unknown): unknown {
 }
 
 /** What the candidate sees: the project without hidden checks or skill names, with their saved answers. */
-export async function viewKitAttempt(kit: Kit, picked: string[] | undefined, store: KitStore, clock: Clock) {
+export async function viewKitAttempt(kit: Kit, picked: Scope, store: KitStore, clock: Clock) {
   const rows = await store.rows()
   const v = kitView(kit, picked)
   return {
@@ -60,7 +61,7 @@ export async function viewKitAttempt(kit: Kit, picked: string[] | undefined, sto
 }
 
 /** Autosave and "Save": keeps the answer without marking it. */
-export async function saveStage(kit: Kit, picked: string[] | undefined, store: KitStore, clock: Clock, id: string, answer: unknown) {
+export async function saveStage(kit: Kit, picked: Scope, store: KitStore, clock: Clock, id: string, answer: unknown) {
   const s = stageOf(kit, picked, id)
   const clean = cleanAnswer(s, answer)
   const r = (await store.rows()).find((x) => x.stageId === id)
@@ -71,7 +72,7 @@ export async function saveStage(kit: Kit, picked: string[] | undefined, store: K
 }
 
 /** "Run" in a fix or build stage: the visible checks only. */
-export async function runStage(kit: Kit, picked: string[] | undefined, store: KitStore, clock: Clock, id: string, code: string) {
+export async function runStage(kit: Kit, picked: Scope, store: KitStore, clock: Clock, id: string, code: string) {
   const s = stageOf(kit, picked, id)
   if (s.kind !== 'fix' && s.kind !== 'build') throw new CodeError(400, 'This stage has nothing to run.')
   const clean = cleanAnswer(s, { code }) as { code: string }
@@ -86,7 +87,7 @@ export async function runStage(kit: Kit, picked: string[] | undefined, store: Ki
 }
 
 /** "Hand in" one stage. Nothing is marked yet and the candidate only hears that it was kept. */
-export async function submitStage(kit: Kit, picked: string[] | undefined, store: KitStore, clock: Clock, id: string, answer: unknown) {
+export async function submitStage(kit: Kit, picked: Scope, store: KitStore, clock: Clock, id: string, answer: unknown) {
   const s = stageOf(kit, picked, id)
   const clean = cleanAnswer(s, answer)
   const r = (await store.rows()).find((x) => x.stageId === id)
@@ -97,7 +98,7 @@ export async function submitStage(kit: Kit, picked: string[] | undefined, store:
 }
 
 /** Marks the whole project from what was saved, handed in or not, so running out of time never loses work. */
-export async function finishKit(kit: Kit, picked: string[] | undefined, store: KitStore): Promise<KitResult> {
+export async function finishKit(kit: Kit, picked: Scope, store: KitStore): Promise<KitResult> {
   const rows = await store.rows()
   const answers: Answers = {}
   for (const s of includedStages(kit, picked)) {

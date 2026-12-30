@@ -17,8 +17,18 @@ export type KitResult = {
 const exact = { tolerance: 0, unordered: false }
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 
-/** The stages a test includes: those that can show at least one of the picked skills. All of them if none are picked. */
-export function includedStages(kit: Kit, picked?: string[]): Stage[] {
+/**
+ * What of a project a test uses. `skills` are the ones the recruiter picked. `stages` are the stages chosen when the test was made,
+ * so every candidate gets the same ones. A plain list of skills still works and means "every stage that shows one of them".
+ */
+export type Scope = string[] | { skills?: string[]; stages?: string[] } | undefined
+const skillsIn = (sc: Scope): string[] | undefined => (Array.isArray(sc) ? sc : sc?.skills)?.filter(Boolean)
+const stagesIn = (sc: Scope): string[] | undefined => (Array.isArray(sc) ? undefined : sc?.stages)
+
+/** The stages a test includes: the ones chosen for it, or else those that can show at least one picked skill, or else all of them. */
+export function includedStages(kit: Kit, scope?: Scope): Stage[] {
+  const only = stagesIn(scope), picked = skillsIn(scope)
+  if (only && only.length > 0) return kit.stages.filter((s) => only.includes(s.id))
   if (!picked || picked.length === 0) return kit.stages
   return kit.stages.filter((s) => stageSkills(s).some((k) => picked.includes(k)))
 }
@@ -82,8 +92,9 @@ export async function markStage(s: Stage, answer: unknown): Promise<Evidence[]> 
 }
 
 /** Marks a whole project. Only the picked skills count, and a stage nobody handed in scores nothing. */
-export async function markKit(kit: Kit, answers: Answers, picked?: string[]): Promise<KitResult> {
-  const stages = includedStages(kit, picked)
+export async function markKit(kit: Kit, answers: Answers, scope?: Scope): Promise<KitResult> {
+  const picked = skillsIn(scope)
+  const stages = includedStages(kit, scope)
   const total: Record<string, { sum: number; weight: number; units: number }> = {}
   const per: KitResult['stages'] = []
   for (const s of stages) {
@@ -104,10 +115,10 @@ export async function markKit(kit: Kit, answers: Answers, picked?: string[]): Pr
 }
 
 /** What a candidate may see: no hidden checks, no model solution, no planted bugs, no answers, no skill names. */
-export function kitView(kit: Kit, picked?: string[]) {
+export function kitView(kit: Kit, scope?: Scope) {
   return {
     id: kit.id, title: kit.title,
-    stages: includedStages(kit, picked).map((s) => {
+    stages: includedStages(kit, scope).map((s) => {
       const base = { id: s.id, title: s.title, intro: s.intro, kind: s.kind }
       switch (s.kind) {
         case 'read': return { ...base, code: s.code, entry: s.entry, calls: s.items.map((i) => i.args) }

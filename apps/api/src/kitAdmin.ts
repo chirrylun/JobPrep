@@ -19,9 +19,10 @@ import example from '../../../packages/code/kits/backend-orders.json'
 const userId = (req: any): string => req.user.id
 const slugOk = /^[a-z][a-z0-9_]{1,39}$/
 
-/** A rough time for the whole project, from what is in it. */
+/** A rough time for the whole project: each stage's own minutes, or an estimate by kind (the same estimate the database uses). */
 export function minutesFor(k: Kit): number {
-  const m = k.stages.reduce((n, s) => n + (s.kind === 'read' ? 3 + s.items.length : s.kind === 'review' ? 4 : s.kind === 'test' ? 8 : 12), 0)
+  const by = { read: 5, review: 4, fix: 10, build: 14, test: 10 } as const
+  const m = k.stages.reduce((n, s) => n + (s.minutes ?? by[s.kind]), 0)
   return Math.min(180, Math.max(10, Math.ceil(m / 5) * 5))
 }
 
