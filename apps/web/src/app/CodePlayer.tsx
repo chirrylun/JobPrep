@@ -9,6 +9,21 @@ import type { CodeRun as KitRun, CodeView as KitView, Stage as KitStage } from '
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const show = (v: unknown) => JSON.stringify(v) ?? 'undefined'
 const msg = (e: unknown) => (e instanceof SimError ? e.message : 'We could not reach the server. Check your connection and try again.')
+const TASK_SHORT: Record<KitStage['kind'], string> = {
+  read: 'Read some code and say what it returns.',
+  review: 'Find the lines that contain a mistake.',
+  fix: 'Correct code that gives wrong results.',
+  build: 'Write a function from a description.',
+  test: 'Write test cases for code that works.',
+}
+/** The instruction shown at the top of each stage, so nobody has to guess what is expected. */
+const TASK: Record<KitStage['kind'], string> = {
+  read: 'Read the code below. For each call listed, write the result it returns. You do not need to run anything.',
+  review: 'Read the code below. Click each line that contains a mistake. Click a line again to remove the mark.',
+  fix: 'The code below gives wrong results for some inputs. Find the mistake and correct it in the box. Press Run to test your fix on the examples shown.',
+  build: 'Write the function described below, in the box provided. Press Run to test it on the examples shown. It is also checked on harder cases that you cannot see.',
+  test: 'The code below works correctly. Write test cases for it. Each case has the inputs you give and the result you expect. Choose cases that would catch a mistake if someone changed the code later.',
+}
 const LABEL: Record<KitStage['kind'], string> = { read: 'Read the code', review: 'Find the bugs', fix: 'Fix the code', build: 'Build it', test: 'Write test cases' }
 
 type TestRow = { args: string; expected: string }
@@ -142,8 +157,22 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
   )
   if (!started) return (
     <PartIntro kicker={kicker} title={title} clock={clock}
-      facts={[`${stages.length} ${stages.length === 1 ? 'stage' : 'stages'}. Do them in any order.`, 'Your work saves as you go.', 'One clock covers the whole test.']}
-      action="Start" onStart={() => setStarted(true)} />
+      text="This test checks the practical skills you need for this role. You will work on a small piece of real code, the way you would on the job."
+      sections={[
+        { heading: `What you will do (${stages.length} ${stages.length === 1 ? 'stage' : 'stages'})`, items: stages.map((q) => <span key={q.id}><b>{q.title}</b>. {TASK_SHORT[q.kind]}</span>) },
+        { heading: 'How it works', items: [
+          view.secondsLeft !== null ? `You have ${Math.round(view.secondsLeft / 60)} minutes for all the stages together.` : 'There is one time limit for all the stages together.',
+          'You can start with any stage and move between stages at any time, until you hand them in.',
+          'Write your code in the box provided. Press Run to check it against the examples shown. When you hand in, it is checked again against more cases that you cannot see.',
+          'Hand in each stage when you are done. After you hand it in, you cannot change it.',
+          'Your work saves automatically. If your connection drops, open this page again and continue where you stopped. The timer keeps running.',
+        ] },
+        { heading: 'Before you start', items: [
+          'Do the test on your own. It is meant to show your own work.',
+          'Use a laptop or desktop computer if you can. Writing code on a phone is difficult.',
+        ] },
+      ]}
+      action="Start test" onStart={() => setStarted(true)} />
   )
 
   const draft = drafts[sid]
@@ -204,7 +233,11 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
         <section className="min-w-0 rounded-3xl border border-line bg-white" aria-labelledby="stage-title">
           <div className="p-5 sm:p-7">
             <h2 id="stage-title" className="text-2xl font-extrabold leading-tight">{stage.title}</h2>
-            {stage.intro && <p className="mt-2 max-w-prose whitespace-pre-line leading-snug text-muted">{stage.intro}</p>}
+            <div className="mt-3 max-w-prose rounded-2xl bg-chip px-4 py-3">
+              <p className="text-sm font-bold">What to do</p>
+              <p className="mt-0.5 leading-snug">{TASK[stage.kind]}</p>
+            </div>
+            {stage.kind !== 'read' && stage.intro && <p className="mt-3 max-w-prose whitespace-pre-line leading-snug text-muted">{stage.intro}</p>}
 
             {stage.kind === 'read' && 'answers' in draft && <ReadStage s={stage} d={draft} locked={locked} onChange={change} />}
             {stage.kind === 'review' && 'lines' in draft && <ReviewStage s={stage} d={draft} locked={locked} onChange={change} />}
@@ -264,7 +297,7 @@ function ReadStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 'r
     <div>
       <CodeBlock code={s.code} />
       <p className="mt-5 font-semibold">What does each call return?</p>
-      <p className="text-sm text-muted">Write each result as code, like <span className="font-mono">42</span>, <span className="font-mono">"text"</span> or <span className="font-mono">["a", "b"]</span>.</p>
+      <p className="text-sm text-muted">Write numbers as they are, like <span className="font-mono">42</span>. Put text in quotes, like <span className="font-mono">"abc"</span>. Write lists in square brackets, like <span className="font-mono">["a", "b"]</span>.</p>
       <ol className="mt-3 space-y-3">
         {s.calls.map((args, i) => (
           <li key={i}>
@@ -283,7 +316,7 @@ function ReviewStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 
   const toggle = (n: number) => { if (!locked) onChange({ lines: on.has(n) ? d.lines.filter((x) => x !== n) : [...d.lines, n] }) }
   return (
     <div>
-      <p className="mt-5 font-semibold">{s.prompt}</p>
+      <div className="mt-5 max-w-prose"><p className="text-sm font-bold">The problem</p><p className="mt-0.5 whitespace-pre-line leading-relaxed">{s.prompt}</p></div>
       <pre className="mt-3 overflow-x-auto rounded-2xl bg-ink py-2 font-mono text-[13px] leading-relaxed text-paper">
         {s.code.split('\n').map((l, i) => (
           <button key={i} type="button" aria-pressed={on.has(i + 1)} aria-label={`Line ${i + 1}: ${l}`} onClick={() => toggle(i + 1)}
@@ -303,7 +336,7 @@ function WorkStage({ s, d, locked, run, busy, runsLeft, onChange, onRun, editorR
 }) {
   return (
     <div>
-      <p className="mt-5 max-w-prose whitespace-pre-line text-base leading-relaxed">{s.prompt}</p>
+      <div className="mt-5 max-w-prose"><p className="text-sm font-bold">The problem</p><p className="mt-0.5 whitespace-pre-line leading-relaxed">{s.prompt}</p></div>
       {s.examples.length > 0 && (
         <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
           <p className="font-bold">Examples</p>
@@ -335,10 +368,10 @@ function TestStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 't
   const bad = (r: TestRow) => r.args.trim() !== '' && (!parseJson(`[${r.args}]`).ok || !r.expected.trim() || !parseJson(r.expected).ok)
   return (
     <div>
-      <p className="mt-5 max-w-prose whitespace-pre-line text-base leading-relaxed">{s.prompt}</p>
+      <div className="mt-5 max-w-prose"><p className="text-sm font-bold">The problem</p><p className="mt-0.5 whitespace-pre-line leading-relaxed">{s.prompt}</p></div>
       <CodeBlock code={s.code} />
       <p className="mt-5 font-semibold">Your test cases <span className="font-normal text-muted">({d.rows.length} of {s.maxCases})</span></p>
-      <p className="text-sm text-muted">Each case is the inputs and the result you expect.</p>
+      <p className="text-sm text-muted">Write the inputs separated by commas, then the result you expect.</p>
       <ol className="mt-3 space-y-3">
         {d.rows.map((r, i) => (
           <li key={i} className="rounded-2xl border border-line bg-white p-3">
