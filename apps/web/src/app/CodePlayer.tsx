@@ -197,7 +197,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
             })}
           </ol>
           <div className="mt-4 hidden lg:block">
-            {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish project</Button>}
+            {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish test</Button>}
           </div>
         </nav>
 
@@ -233,7 +233,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
         </section>
 
         <div className="lg:hidden">
-          {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish project</Button>}
+          {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish test</Button>}
         </div>
       </div>
     </div>
@@ -245,7 +245,7 @@ const hasNext = (at: number, n: number) => at < n - 1
 function FinishConfirm({ allHanded, onYes, onNo }: { allHanded: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <Card className="border-ink">
-      <p className="font-semibold">{allHanded ? 'Finish the project?' : 'Some stages are not handed in. What you saved in them is still marked. Finish?'}</p>
+      <p className="font-semibold">{allHanded ? 'Finish the test?' : 'Some stages are not handed in. What you saved in them is still marked. Finish?'}</p>
       <div className="mt-3 flex gap-3"><Button onClick={onYes}>Finish</Button><Button variant="ghost" onClick={onNo}>Keep working</Button></div>
     </Card>
   )
