@@ -1,6 +1,6 @@
 import { CodeError } from './attempt'
 import type { Clock } from './attempt'
-import { runJs } from './js'
+import { runJs } from './exec'
 import { includedStages, kitView, markKit, workProblem } from './kitMark'
 import type { Answers, KitResult } from './kitMark'
 import type { Kit, Stage } from './kit'

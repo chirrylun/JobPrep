@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { CodeError, Kit, finishKit, markKit, runStage, saveStage, submitStage, viewKitAttempt, includedStages } from '@jobprep/code'
+import { Busy, CodeError, Kit, finishKit, markKit, runStage, saveStage, submitStage, viewKitAttempt, includedStages } from '@jobprep/code'
 import type { Clock, KitRow, KitStore, PartScore } from '@jobprep/code'
 
 // Project kits. The browser sends answers; the server marks them with fixed checks in a sandbox.
@@ -106,6 +106,7 @@ export function registerCodeRoutes(app: FastifyInstance, db: SupabaseClient, onF
 
   const fail = (reply: any, e: unknown) => {
     if (e instanceof CodeError) return reply.code(e.status).send({ error: e.message })
+    if (e instanceof Busy) return reply.code(503).send({ error: 'Many people are running code right now. Please try again in a moment.' })
     throw e
   }
 

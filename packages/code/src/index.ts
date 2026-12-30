@@ -1,6 +1,7 @@
 export * from './problem'
 export { runProblem, publicView } from './run'
-export { runInWorker } from './pool'
+export { runInWorker, pooledExecutor, Busy } from './pool'
+export { setExecutor } from './exec'
 export { checkQuery } from './sql'
 export * from './attempt'
 export * from './skills'

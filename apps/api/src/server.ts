@@ -14,6 +14,7 @@ import { registerSimRoutes } from './sim'
 import { registerSimAdminRoutes } from './simAdmin'
 import { registerKitAdminRoutes } from './kitAdmin'
 import { registerCodeRoutes } from './code'
+import { pooledExecutor, setExecutor } from '@jobprep/code'
 import { startSweep } from './sweep'
 
 const app = Fastify({ logger: true, trustProxy: true })
@@ -57,6 +58,9 @@ registerPartnerWebhooks(app, supabase)
 registerSitemaps(app, supabase)
 const sim = registerSimRoutes(app, supabase)
 registerSimAdminRoutes(app, supabase)
+// Candidate code runs in worker threads, so a stuck or heavy run cannot slow down every other request.
+// The built server has the worker as its own file next to it; while developing, the package finds its own.
+setExecutor(pooledExecutor(import.meta.url.endsWith('.js') ? { workerFile: new URL('./codeWorker.js', import.meta.url) } : {}))
 registerKitAdminRoutes(app, supabase)
 registerCodeRoutes(app, supabase, sim.finalize)
 startSweep(supabase, sim.finalize, app.log)

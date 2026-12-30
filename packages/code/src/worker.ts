@@ -1,9 +1,11 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { runProblem } from './run'
-import type { Problem } from './problem'
+import { runJs, evaluate } from './js'
+import type { Task } from './pool'
 
-const { problem, code, only } = workerData as { problem: Problem; code: string; only?: 'visible' }
-runProblem(problem, code, only).then(
+const t = workerData as Task
+const work = t.op === 'problem' ? runProblem(t.problem, t.code, t.only) : t.op === 'runJs' ? runJs(t.code, t.problem, t.only) : evaluate(t.code, t.entry, t.argsList, t.limits)
+work.then(
   (r) => parentPort?.postMessage({ ok: r }),
   (e) => parentPort?.postMessage({ error: String(e?.message ?? e) }),
 )

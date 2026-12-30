@@ -1,4 +1,4 @@
-import { evaluate, runJs } from './js'
+import { evaluate, runJs } from './exec'
 import { same } from './compare'
 import { Kit, evidenceOf } from './kit'
 import type { Stage } from './kit'

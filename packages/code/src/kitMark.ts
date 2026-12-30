@@ -1,5 +1,5 @@
 import { same } from './compare'
-import { evaluate, runJs } from './js'
+import { evaluate, runJs } from './exec'
 import { JsProblem } from './problem'
 import { evidenceOf, stageSkills } from './kit'
 import type { Kit, Stage } from './kit'
