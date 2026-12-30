@@ -21,7 +21,7 @@ const TASK: Record<KitStage['kind'], string> = {
   read: 'Read the code below. For each call listed, write the result it returns. You do not need to run anything.',
   review: 'Read the code below. Click each line that contains a mistake. Click a line again to remove the mark.',
   fix: 'The code below gives wrong results for some inputs. Find the mistake and correct it in the box. Press Run to test your fix on the examples shown.',
-  build: 'Write the function described below, in the box provided. Press Run to test it on the examples shown. It is also checked on harder cases that you cannot see.',
+  build: 'Write the function described below, in the box provided. Press Run to test it on the examples shown.',
   test: 'The code below works correctly. Write test cases for it. Each case has the inputs you give and the result you expect. Choose cases that would catch a mistake if someone changed the code later.',
 }
 const LABEL: Record<KitStage['kind'], string> = { read: 'Read the code', review: 'Find the bugs', fix: 'Fix the code', build: 'Build it', test: 'Write test cases' }
@@ -163,7 +163,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
         { heading: 'How it works', items: [
           view.secondsLeft !== null ? `You have ${Math.round(view.secondsLeft / 60)} minutes for all the stages together.` : 'There is one time limit for all the stages together.',
           'You can start with any stage and move between stages at any time, until you hand them in.',
-          'Write your code in the box provided. Press Run to check it against the examples shown. When you hand in, it is checked again against more cases that you cannot see.',
+          'Write your code in the box provided. Press Run to check it against the examples shown.',
           'Hand in each stage when you are done. After you hand it in, you cannot change it.',
           'Your work saves automatically. If your connection drops, open this page again and continue where you stopped. The timer keeps running.',
         ] },
