@@ -139,20 +139,10 @@ export default function PostJob() {
     {
       key: 'protect', title: 'What should we check?', help: 'Choose the kind of work and the role, then the skills that matter most. Applicants do real tasks for those skills before they can apply, and you see them ranked.',
       canContinue: open || (Boolean(roleDef) && (!pack || (pick?.skills.length ?? 0) > 0)),
-      body: <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} value={focus} onChange={setFocus} />,
-    },
-    {
-      key: 'review', title: 'Check and post', canContinue: true,
       body: (
-        <div className="space-y-4">
-          <p className="text-lg text-muted">Your job goes live straight away, on the jobs page and on its own link.</p>
+        <div className="space-y-5">
+          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} value={focus} onChange={setFocus} />
           {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : null}
-          {pick && role && (
-            <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">{role.name} test · {pick.skills.length} {pick.skills.length === 1 ? 'skill' : 'skills'} checked</span><br />
-              <span className="text-muted">Applicants take this before they can apply.</span></p>
-          )}
-          {open && <p className="rounded-2xl bg-chip p-4 text-muted">Anyone can apply directly, with no test.</p>}
-          {roleDef && focus.skills.length > 0 && <p className="rounded-2xl bg-chip p-4"><span className="font-semibold">We will look for people with:</span> <span className="text-muted">{focus.skills.join(', ')}</span></p>}
         </div>
       ),
     },

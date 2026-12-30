@@ -12,11 +12,8 @@ const NAV = [
   { to: '/admin/requests', label: 'Role requests' },
   { to: '/admin/simulations', label: 'Simulations' },
   { to: '/admin/projects', label: 'Projects' },
-  { to: '/admin/questions', label: 'Questions' },
-  { to: '/admin/templates', label: 'Templates' },
   { to: '/admin/messages', label: 'Messages' },
   { to: '/admin/partners', label: 'Partners' },
-  { to: '/admin/import', label: 'Import' },
 ]
 
 export default function AdminLayout() {

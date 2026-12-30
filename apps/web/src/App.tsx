@@ -45,9 +45,7 @@ import SetPassword from './admin/SetPassword'
 import Overview from './admin/Overview'
 import UsersPage from './admin/UsersPage'
 import UserDetail from './admin/UserDetail'
-import ImportPage from './admin/ImportPage'
 import MessagesPage from './admin/MessagesPage'
-import { QuestionsPage, TemplatesPage } from './admin/QuestionsPage'
 
 /** Old links pointed inside the app. Test links are public now. */
 function OldTestLink() {
@@ -115,12 +113,9 @@ export default function App() {
         <Route path="simulations" element={<SimulationsPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="users/:id" element={<UserDetail />} />
-        <Route path="questions" element={<QuestionsPage />} />
-        <Route path="templates" element={<TemplatesPage />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="partners" element={<PartnersPage />} />
         <Route path="partners/:id" element={<PartnerDetailPage />} />
-        <Route path="import" element={<ImportPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
 
