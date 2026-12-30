@@ -27,8 +27,6 @@ import Discover from './app/Discover'
 import SharesPage from './admin/SharesPage'
 import AdminJobsPage from './admin/JobsPage'
 import RoleRequestsPage from './admin/RoleRequestsPage'
-import SimulationsPage from './admin/SimulationsPage'
-import ProjectsPage from './admin/ProjectsPage'
 import RolesPage from './admin/RolesPage'
 import AdminPreview from './admin/AdminPreview'
 import ReferPage from './app/ReferPage'
@@ -113,10 +111,9 @@ export default function App() {
         <Route path="shares" element={<SharesPage />} />
         <Route path="jobs" element={<AdminJobsPage />} />
         <Route path="requests" element={<RoleRequestsPage />} />
-        <Route path="simulations" element={<SimulationsPage />} />
         <Route path="roles" element={<RolesPage />} />
         <Route path="roles/:slug" element={<RolesPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects" element={<Navigate to="/admin/roles" replace />} />
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="partners" element={<PartnersPage />} />

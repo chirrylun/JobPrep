@@ -10,9 +10,7 @@ const NAV = [
   { to: '/admin/shares', label: 'Shares' },
   { to: '/admin/jobs', label: 'Jobs' },
   { to: '/admin/requests', label: 'Role requests' },
-  { to: '/admin/simulations', label: 'Simulations' },
   { to: '/admin/roles', label: 'Roles' },
-  { to: '/admin/projects', label: 'Projects' },
   { to: '/admin/messages', label: 'Messages' },
   { to: '/admin/partners', label: 'Partners' },
 ]

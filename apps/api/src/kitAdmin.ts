@@ -151,7 +151,7 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
   app.get('/admin/packs', async (req, reply) => {
     if (!(await admin(req, reply))) return
     const [{ data: packs, error }, { data: kits }] = await Promise.all([
-      db.from('role_packs').select('slug, name, area, status, modules').order('area').order('name'),
+      db.from('role_packs').select('slug, name, area, status, modules').neq('status', 'hidden').order('area').order('name'),
       db.from('kits').select('slug, version, content').eq('status', 'published').order('version', { ascending: false }),
     ])
     if (error) return reply.code(500).send({ error: 'Could not load' })

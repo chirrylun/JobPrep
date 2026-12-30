@@ -5,6 +5,8 @@ import { Button } from '../components/Button'
 import { Card } from '../app/Card'
 import { SimError } from '../lib/sim'
 import { Pill } from './ui'
+import ProjectUploader from './ProjectUploader'
+import { KITS_KEY, downloadJson, getKit } from '../lib/kitAdmin'
 import { PACKS_KEY, addProject, listPacks, pickStages, removeProject } from '../lib/packsAdmin'
 import type { Available, PackRow } from '../lib/packsAdmin'
 
@@ -44,7 +46,7 @@ function RoleList({ packs }: { packs: PackRow[] }) {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">New tests are uploaded on the <Link to="/admin/projects" className="font-semibold underline">Projects</Link> page, then added to a role here.</p>
+      
     </div>
   )
 }
@@ -81,6 +83,7 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
                   <p className="font-semibold">{p.title}</p>
                   <p className="text-sm text-muted">{p.stages} stages · about {p.minutes} min · version {p.version}</p>
                 </div>
+                <Button type="button" variant="ghost" onClick={() => void getKit(p.slug).then((r) => downloadJson(`${p.slug}.json`, r.content)).catch(() => setError('Could not download the file.'))}>Download file</Button>
                 <Button type="button" variant="ghost" disabled={remove.isPending || pack.projects.length < 2} onClick={() => { if (window.confirm(`Take “${p.title}” out of ${pack.name}? Tests already made keep working.`)) remove.mutate(p.slug) }}>Remove</Button>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">{p.skills.map((s) => <Pill key={s.id}>{s.label}</Pill>)}</div>
@@ -93,7 +96,7 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
       {techRole && (
         <section aria-labelledby="add" className="space-y-3">
           <h2 id="add" className="text-2xl">Add a test</h2>
-          {addable.length === 0 ? <p className="text-muted">Every published project is already here. <Link to="/admin/projects" className="font-semibold underline">Upload another project</Link>.</p> : (
+          {addable.length === 0 ? <p className="text-muted">Every published test is already in this role.</p> : (
             <ul className="space-y-3">
               {addable.map((a) => {
                 const shared = a.skills.filter((s) => poolSkills.has(s.id)).length
@@ -110,6 +113,11 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
               })}
             </ul>
           )}
+          <div className="pt-2">
+            <h3 className="text-xl">Upload a new test</h3>
+            <p className="mb-3 mt-1 text-sm text-muted">Upload the file, read the automatic check, then publish. It is added to {pack.name} straight away. A file with the same id as an existing test makes a new version of it.</p>
+            <ProjectUploader onPublished={async (kit) => { await addProject(pack.slug, kit); await qc.invalidateQueries({ queryKey: KITS_KEY }); await refresh() }} />
+          </div>
           {poolSkills.size > 0 && addable.length > 0 && <p className="text-sm text-muted">Green skills match the ones already in this role, so recruiters see them once and the stages from both tests are used together.</p>}
         </section>
       )}
