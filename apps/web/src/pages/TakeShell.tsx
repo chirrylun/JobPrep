@@ -6,9 +6,9 @@ export default function TakeShell() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-5xl items-center px-5 py-3"><Logo /></div>
+        <div className="mx-auto flex max-w-6xl items-center px-5 py-3"><Logo /></div>
       </header>
-      <main className="mx-auto max-w-2xl px-5 py-8 pb-20"><TestRunner /></main>
+      <main className="mx-auto max-w-6xl px-5 py-8 pb-20"><TestRunner /></main>
     </div>
   )
 }

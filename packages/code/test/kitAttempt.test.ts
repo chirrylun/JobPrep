@@ -50,3 +50,10 @@ test('nothing changes after hand-in or after time is up; unsaved stages are mark
 test('a stage that is not in the test cannot be touched', async () => {
   await assert.rejects(saveStage(kit, ['writing_tests'], mem(), clock(), 'fix_total', { code: 'x' }), (e: unknown) => e instanceof CodeError && e.status === 404)
 })
+
+test('finishing closes every stage, even ones never opened', async () => {
+  const st = mem()
+  await finishKit(kit, undefined, st)
+  assert.equal(st.data.length, kit.stages.length)
+  assert.ok(st.data.every((x) => x.submitted))
+})

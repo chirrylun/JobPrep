@@ -102,7 +102,8 @@ export async function finishKit(kit: Kit, picked: string[] | undefined, store: K
   const answers: Answers = {}
   for (const s of includedStages(kit, picked)) {
     const r = rows.find((x) => x.stageId === s.id)
-    if (r && !r.submitted) await store.save(s.id, { submitted: true })
+    // A stage never touched still gets a closed row, so the test knows every stage is settled.
+    if (!r || !r.submitted) await store.save(s.id, { submitted: true })
     if (r) answers[s.id] = r.answer
   }
   return markKit(kit, answers, picked)

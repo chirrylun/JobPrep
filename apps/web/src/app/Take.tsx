@@ -92,26 +92,24 @@ function HandsOnRunner({ id, title, hasSim, hasCode }: { id: string; title: stri
   const [stage, setStage] = useState<'sim' | 'code'>(hasSim ? 'sim' : 'code')
   const [simParts, setSimParts] = useState(0)
   const [codeAt, setCodeAt] = useState(0)
-  const [error, setError] = useState('')
 
   const nextCode = async () => {
-    setError('')
+    // Is there another project? The server answers 404 when there is not.
     try {
-      // Is there another coding part? The server answers 404 when there is not.
       await codeView(id, codeAt + 1)
       setCodeAt(codeAt + 1)
+      return
     } catch (e) {
-      if (e instanceof SimError && e.code !== 404) { setError('We could not carry on. Check your connection and try again.'); return }
-      await refreshTestData(queryClient)
-      await queryClient.invalidateQueries({ queryKey: ['tests', 'attempt', id] })
+      if (!(e instanceof SimError) || e.code !== 404) throw e
     }
+    await refreshTestData(queryClient)
+    await queryClient.invalidateQueries({ queryKey: ['tests', 'attempt', id] })
   }
 
   if (stage === 'sim') return <SimRunner id={id} title={title} then={hasCode ? (n) => { setSimParts(n); setStage('code') } : undefined} />
   return (
     <>
-      <CodePlayer key={codeAt} ta={id} module={codeAt} title="Write some code" kicker={hasSim ? `${title} · Part ${simParts + codeAt + 1} of ${simParts + codeAt + 1}` : `${title} · Coding`} onDone={() => void nextCode()} />
-      {error && <p role="alert" className="mx-auto mt-4 max-w-3xl font-semibold text-accent">{error}</p>}
+      <CodePlayer key={codeAt} ta={id} module={codeAt} title="Your project" kicker={hasSim ? `${title} · Part ${simParts + codeAt + 1} of ${simParts + codeAt + 1}` : `${title} · Project`} onDone={nextCode} />
     </>
   )
 }

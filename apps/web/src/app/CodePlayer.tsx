@@ -1,60 +1,67 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
 import { Card } from './Card'
 import { PartIntro } from './PartIntro'
 import { SimError } from '../lib/sim'
 import { codeFinish, codeRun, codeSave, codeSubmit, codeView } from '../lib/code'
-import type { CodeRun, CodeView, Stage } from '../lib/code'
+import type { CodeRun as KitRun, CodeView as KitView, Stage as KitStage } from '../lib/code'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const show = (v: unknown) => JSON.stringify(v) ?? 'undefined'
 const msg = (e: unknown) => (e instanceof SimError ? e.message : 'We could not reach the server. Check your connection and try again.')
-const KIND: Record<Stage['kind'], string> = { read: 'Read', review: 'Spot the bugs', fix: 'Fix', build: 'Build', test: 'Write tests' }
+const LABEL: Record<KitStage['kind'], string> = { read: 'Read the code', review: 'Find the bugs', fix: 'Fix the code', build: 'Build it', test: 'Write test cases' }
 
-/** What the person has typed for one stage, in the form the screen edits. Turned into the server's shape by `toAnswer`. */
-type Draft = { answers: string[] } | { lines: number[] } | { code: string } | { cases: { args: string; expected: string }[] }
-const asText = (v: unknown) => JSON.stringify(v) ?? ''
+type TestRow = { args: string; expected: string }
+/** What each stage keeps while the person works on it. */
+type Draft = { answers: string[] } | { lines: number[] } | { code: string } | { rows: TestRow[] }
 
-function startDraft(s: Stage): Draft {
+function startDraft(s: KitStage): Draft {
   switch (s.kind) {
     case 'read': return { answers: s.calls.map((_, i) => s.saved?.answers?.[i] ?? '') }
     case 'review': return { lines: s.saved?.lines ?? [] }
     case 'fix': case 'build': return { code: s.starter }
     case 'test': {
-      const rows = (s.saved?.cases ?? []).map((c) => ({ args: c.args.map(asText).join(', '), expected: asText(c.expected) }))
+      const rows = (s.saved?.cases ?? []).map((c) => ({ args: c.args.map(show).join(', '), expected: show(c.expected) }))
       while (rows.length < 3) rows.push({ args: '', expected: '' })
-      return { cases: rows }
+      return { rows }
     }
   }
 }
-const parseValue = (t: string): { ok: true; v: unknown } | { ok: false } => { try { return { ok: true, v: JSON.parse(t) } } catch { return { ok: false } } }
-/** A test case row is usable when the inputs and the expected answer are both written as values. Empty rows are skipped. */
-function parseCase(c: { args: string; expected: string }): { args: unknown[]; expected: unknown } | 'empty' | 'bad' {
-  if (!c.args.trim() && !c.expected.trim()) return 'empty'
-  const a = parseValue(`[${c.args}]`), e = parseValue(c.expected)
-  return a.ok && e.ok ? { args: a.v as unknown[], expected: e.v } : 'bad'
-}
-function toAnswer(d: Draft): unknown {
-  if ('cases' in d) return { cases: d.cases.map(parseCase).filter((x): x is { args: unknown[]; expected: unknown } => typeof x === 'object') }
+const parseJson = (t: string): { ok: true; v: unknown } | { ok: false } => { try { return { ok: true, v: JSON.parse(t) } } catch { return { ok: false } } }
+/** The answer in the shape the server keeps. Test rows that are not valid yet are left out. */
+function toAnswer(d: Draft) {
+  if ('rows' in d) {
+    const cases = d.rows.flatMap((r) => { const a = parseJson(`[${r.args}]`), e = parseJson(r.expected); return a.ok && e.ok && r.expected.trim() ? [{ args: a.v, expected: e.v }] : [] })
+    return { cases }
+  }
   return d
 }
 
 /**
- * The project part of a test: a few stages (read, spot the bugs, fix, build, write tests), done in any order against one clock.
- * Work is saved as it is typed. Hidden checks run only on the server. `ta` is the test attempt and `module` the position of this part in the test.
+ * A project for one role: several short stages, done in any order on one clock. Every stage is marked on the server
+ * by fixed checks. The candidate only ever sees the visible examples. `api` is the real server or the admin preview.
  */
-export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; module: number; title: string; kicker: string; onDone: () => void }) {
-  const [view, setView] = useState<CodeView | null>(null)
+export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; module: number; title: string; kicker: string; onDone: () => void | Promise<void> }) {
+  const preview = false
+  const api = useMemo(() => ({
+    view: () => codeView(ta, module),
+    save: (stage: string, answer: unknown) => codeSave(ta, module, stage, answer),
+    run: (stage: string, code: string) => codeRun(ta, module, stage, code),
+    submit: (stage: string, answer: unknown) => codeSubmit(ta, module, stage, answer),
+    finish: () => codeFinish(ta, module),
+  }), [ta, module])
+  const [view, setView] = useState<KitView | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [handed, setHanded] = useState<Record<string, boolean>>({})
   const [runsLeft, setRunsLeft] = useState<Record<string, number>>({})
-  const [results, setResults] = useState<Record<string, CodeRun>>({})
+  const [runs, setRuns] = useState<Record<string, KitRun | null>>({})
   const [at, setAt] = useState(0)
   const [started, setStarted] = useState(false)
   const [confirm, setConfirm] = useState<'stage' | 'finish' | null>(null)
   const [busy, setBusy] = useState<'run' | 'submit' | 'finish' | null>(null)
   const [error, setError] = useState('')
   const [fatal, setFatal] = useState('')
+  const [failed, setFailed] = useState(false)
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [deadline, setDeadline] = useState<number | null>(null)
   const [left, setLeft] = useState<number | null>(null)
@@ -68,32 +75,30 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
   const load = useCallback(async () => {
     setFatal('')
     try {
-      const v = await codeView(ta, module)
+      const v = await api.view()
       setView(v)
       setDrafts(Object.fromEntries(v.stages.map((s) => [s.id, startDraft(s)])))
       setHanded(Object.fromEntries(v.stages.map((s) => [s.id, s.submitted])))
       setRunsLeft(Object.fromEntries(v.stages.map((s) => [s.id, s.runsLeft])))
       if (v.secondsLeft !== null) setDeadline(Date.now() + v.secondsLeft * 1000)
-      // Coming back to a part that is under way: skip the intro.
+      // Coming back to a project that is under way: skip the intro.
       if (v.stages.some((s) => s.submitted || ('saved' in s && s.saved !== null))) setStarted(true)
     } catch (e) { setFatal(msg(e)) }
-  }, [ta, module])
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the part from the server when the screen opens
+  }, [api])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the project from the server when the screen opens
   useEffect(() => { void load() }, [load])
-
   useLayoutEffect(() => { if (caret.current !== null && editor.current) { editor.current.selectionStart = editor.current.selectionEnd = caret.current; caret.current = null } })
 
   const finish = useCallback(async () => {
     if (finishing.current) return
-    finishing.current = true; setBusy('finish'); setError('')
+    finishing.current = true; setBusy('finish'); setError(''); setFailed(false)
     try {
-      // Work that was not saved yet goes first, so it is marked too.
-      for (const id of [...dirty.current]) { try { await codeSave(ta, module, id, toAnswer(draftsRef.current[id])) } catch { /* time may be up: the last saved work is marked */ } }
+      for (const id of [...dirty.current]) { try { await api.save(id, toAnswer(draftsRef.current[id])) } catch { /* time may be up: the last saved answer is marked */ } }
       dirty.current.clear()
-      await codeFinish(ta, module)
-      onDone()
-    } catch (e) { finishing.current = false; setError(msg(e)); setBusy(null) }
-  }, [ta, module, onDone])
+      await api.finish()
+      await onDone()
+    } catch (e) { finishing.current = false; setError(msg(e)); setBusy(null); setFailed(true) }
+  }, [api, onDone])
 
   useEffect(() => {
     if (deadline === null) return
@@ -101,210 +106,263 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
     tick(); const t = setInterval(tick, 1000); return () => clearInterval(t)
   }, [deadline, finish])
 
+  const stage = view?.stages[at]
+  const sid = stage?.id
   // Autosave two seconds after typing stops.
-  const stageId = view?.stages[at]?.id
   useEffect(() => {
-    if (!stageId || dirty.current.size === 0) return
+    if (!sid || !dirty.current.has(sid) || handed[sid]) return
     const t = setTimeout(async () => {
-      if (!dirty.current.has(stageId) || handed[stageId]) return
       setSaved('saving')
-      try { await codeSave(ta, module, stageId, toAnswer(draftsRef.current[stageId])); dirty.current.delete(stageId); setSaved('saved') } catch { setSaved('idle') }
+      try { await api.save(sid, toAnswer(draftsRef.current[sid])); dirty.current.delete(sid); setSaved('saved') } catch { setSaved('idle') }
     }, 2000)
     return () => clearTimeout(t)
-  }, [drafts, stageId, handed, ta, module])
+  }, [drafts, sid, handed, api])
 
   if (fatal) return <Card className="mx-auto mt-10 max-w-xl"><p role="alert" className="font-semibold text-accent">{fatal}</p><Button className="mt-4" onClick={() => void load()}>Try again</Button></Card>
-  if (!view) return <p className="mt-10 text-center text-muted">Opening your project…</p>
+  if (!view || !stage || !sid) return <p className="mt-10 text-center text-muted">Opening your project…</p>
 
   const stages = view.stages
   const clock = left === null ? null : mmss(left)
+  if (busy === 'finish' || failed) return (
+    <div className="mx-auto mt-16 max-w-md text-center">
+      {failed ? (
+        <>
+          <h1 className="text-2xl font-extrabold">We could not finish</h1>
+          <p role="alert" className="mt-2 text-muted">{error}</p>
+          <Button className="mt-6" onClick={() => void finish()}>Try again</Button>
+        </>
+      ) : (
+        <>
+          <span aria-hidden className="mx-auto block h-9 w-9 animate-spin rounded-full border-4 border-line border-t-ink motion-reduce:animate-none" />
+          <h1 className="mt-5 text-2xl font-extrabold" role="status">Marking your work</h1>
+          <p className="mt-2 text-muted">This takes a few seconds. Please keep this page open.</p>
+        </>
+      )}
+    </div>
+  )
   if (!started) return (
     <PartIntro kicker={kicker} title={title} clock={clock}
-      facts={[`${stages.length} ${stages.length === 1 ? 'step' : 'steps'}. Do them in any order and come back to any of them.`,
-        'In code steps, press Run to try your code on the examples you can see. More checks you cannot see are used when you hand in.',
-        'Hand in each step when you are happy with it. After that you cannot change it.',
-        'The clock keeps running. Your work is saved as you go.']}
+      facts={[`${stages.length} ${stages.length === 1 ? 'stage' : 'stages'}. Do them in any order.`, 'Your work saves as you go.', 'One clock covers the whole project.']}
       action="Start" onStart={() => setStarted(true)} />
   )
 
-  const s = stages[at]
-  const draft = drafts[s.id]
-  const run = results[s.id]
-  const locked = handed[s.id] || busy === 'finish'
-  const left0 = stages.filter((x) => !handed[x.id]).length
-
-  const edit = (d: Draft) => { dirty.current.add(s.id); setSaved('idle'); setDrafts((x) => ({ ...x, [s.id]: d })) }
+  const draft = drafts[sid]
+  const done = handed[sid]
+  const locked = done
+  const change = (d: Draft) => { dirty.current.add(sid); setSaved('idle'); setDrafts((x) => ({ ...x, [sid]: d })) }
   const doRun = async () => {
     if (!('code' in draft)) return
     setBusy('run'); setError('')
-    try {
-      const r = await codeRun(ta, module, s.id, draft.code); dirty.current.delete(s.id)
-      setResults((x) => ({ ...x, [s.id]: r })); setRunsLeft((x) => ({ ...x, [s.id]: Math.max(0, (x[s.id] ?? 0) - 1) }))
-    } catch (e) { setError(msg(e)) }
+    try { const r = await api.run(sid, draft.code); dirty.current.delete(sid); setRuns((x) => ({ ...x, [sid]: r })); setRunsLeft((x) => ({ ...x, [sid]: Math.max(0, (x[sid] ?? 1) - 1) })) }
+    catch (e) { setError(msg(e)) }
     setBusy(null)
   }
   const doSubmit = async () => {
     setBusy('submit'); setError('')
-    try { await codeSubmit(ta, module, s.id, toAnswer(draft)); dirty.current.delete(s.id); setHanded((h) => ({ ...h, [s.id]: true })); setConfirm(null) }
+    try { await api.submit(sid, toAnswer(draft)); dirty.current.delete(sid); setHanded((h) => ({ ...h, [sid]: true })); setConfirm(null) }
     catch (e) { setError(msg(e)) }
     setBusy(null)
   }
+  const doneCount = stages.filter((x) => handed[x.id]).length
+  const allHanded = doneCount === stages.length
+  const go = (i: number) => { setAt(i); setConfirm(null); setError('') }
 
   return (
-    <div className="mx-auto max-w-3xl fade-up print:hidden">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted">{kicker}</p>
+    <div className="mx-auto max-w-6xl print:hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-extrabold sm:text-2xl">{title}</h1>
+          <p className="text-sm text-muted">{preview ? 'Preview · ' : ''}{doneCount} of {stages.length} handed in</p>
+        </div>
         {clock && <p className={`rounded-full px-4 py-1.5 text-lg font-extrabold tabular-nums ${left !== null && left < 60 ? 'bg-accent-soft text-accent' : 'bg-chip'}`} role="timer" aria-label="Time left">{clock}</p>}
-      </div>
+      </header>
 
-      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Steps">
-        {stages.map((q, i) => (
-          <button key={q.id} type="button" role="tab" aria-selected={i === at} onClick={() => { setAt(i); setConfirm(null); setError('') }}
-            className={`rounded-full px-4 py-2 text-sm font-bold ${i === at ? 'bg-ink text-paper' : handed[q.id] ? 'bg-leaf-soft' : 'border border-line'}`}>
-            {i + 1}. {q.title}{handed[q.id] ? ' ✓' : ''}
-          </button>
-        ))}
-      </div>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+        <nav aria-label="Stages" className="lg:sticky lg:top-24">
+          <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:block lg:space-y-1.5 lg:overflow-visible lg:pb-0">
+            {stages.map((q, i) => {
+              const cur = i === at, ok = handed[q.id]
+              return (
+                <li key={q.id} className="shrink-0 lg:shrink">
+                  <button type="button" aria-current={cur ? 'step' : undefined} onClick={() => go(i)}
+                    className={`flex w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${cur ? 'border-ink bg-white' : 'border-transparent hover:bg-chip'}`}>
+                    <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold ${ok ? 'bg-leaf text-paper' : cur ? 'bg-ink text-paper' : 'border border-line text-muted'}`}>{ok ? '✓' : i + 1}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold lg:whitespace-normal">{q.title}</span>
+                      <span className="block text-xs text-muted">{ok ? 'Handed in' : LABEL[q.kind]}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+          <div className="mt-4 hidden lg:block">
+            {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish project</Button>}
+          </div>
+        </nav>
 
-      <p className="mt-5 text-xs font-bold uppercase tracking-wide text-muted">{KIND[s.kind]}</p>
-      <h1 className="text-2xl font-extrabold leading-tight">{s.title}</h1>
-      {s.intro && <p className="mt-2 whitespace-pre-line text-lg leading-snug">{s.intro}</p>}
-      {'prompt' in s && s.prompt && <p className="mt-2 whitespace-pre-line text-lg leading-snug">{s.prompt}</p>}
+        <section className="min-w-0 rounded-3xl border border-line bg-white" aria-labelledby="stage-title">
+          <div className="p-5 sm:p-7">
+            <h2 id="stage-title" className="text-2xl font-extrabold leading-tight">{stage.title}</h2>
+            {stage.intro && <p className="mt-2 max-w-prose whitespace-pre-line leading-snug text-muted">{stage.intro}</p>}
 
-      <div key={s.id}>
-        {s.kind === 'read' && 'answers' in draft && <ReadStage s={s} d={draft} locked={locked} onChange={edit} />}
-        {s.kind === 'review' && 'lines' in draft && <ReviewStage s={s} d={draft} locked={locked} onChange={edit} />}
-        {(s.kind === 'fix' || s.kind === 'build') && 'code' in draft && (
-          <>
-            {s.examples.length > 0 && (
-              <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
-                <p className="font-bold">Examples</p>
-                <ul className="mt-1 space-y-1 font-mono">{s.examples.map((x, k) => <li key={k}>{s.entry}({x.args.map(show).join(', ')}) → {show(x.expected)}</li>)}</ul>
-              </div>
+            {stage.kind === 'read' && 'answers' in draft && <ReadStage s={stage} d={draft} locked={locked} onChange={change} />}
+            {stage.kind === 'review' && 'lines' in draft && <ReviewStage s={stage} d={draft} locked={locked} onChange={change} />}
+            {(stage.kind === 'fix' || stage.kind === 'build') && 'code' in draft && (
+              <WorkStage s={stage} d={draft} locked={locked} run={runs[sid] ?? null} busy={busy === 'run'} runsLeft={runsLeft[sid] ?? 0} onChange={change} onRun={() => void doRun()}
+                editorRef={editor} caretRef={caret} />
             )}
-            <label htmlFor="code-editor" className="mt-5 flex items-center justify-between text-sm font-bold"><span>Your code</span><span className="font-normal text-muted">{handed[s.id] ? 'Handed in' : saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Saved' : ''}</span></label>
-            <textarea id="code-editor" ref={editor} value={draft.code} readOnly={locked} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off"
-              onChange={(e) => edit({ code: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key !== 'Tab' || e.shiftKey || locked) return
-                e.preventDefault()
-                const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd
-                caret.current = a + 2
-                edit({ code: `${t.value.slice(0, a)}  ${t.value.slice(b)}` })
-              }}
-              className="mt-1.5 block h-80 w-full resize-y rounded-2xl border border-line bg-white p-4 font-mono text-base leading-relaxed outline-none focus:border-ink read-only:bg-chip" />
-          </>
-        )}
-        {s.kind === 'test' && 'cases' in draft && <TestStage s={s} d={draft} locked={locked} onChange={edit} />}
-      </div>
+            {stage.kind === 'test' && 'rows' in draft && <TestStage s={stage} d={draft} locked={locked} onChange={change} />}
+            {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
+          </div>
 
-      {s.kind !== 'fix' && s.kind !== 'build' && <p className="mt-2 text-sm text-muted">{handed[s.id] ? 'Handed in' : saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Saved' : ''}</p>}
+          <footer className="flex flex-wrap items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-chip/50 px-5 py-3.5 sm:px-7">
+            <span className="text-sm text-muted" aria-live="polite">{done ? 'Handed in' : saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Saved' : ''}</span>
+            {done ? (
+              hasNext(at, stages.length) && <Button variant="ghost" onClick={() => go(at + 1)}>Next stage</Button>
+            ) : confirm === 'stage' ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-sm font-semibold">Hand in? You can’t change it after.</span>
+                <Button disabled={busy !== null} onClick={() => void doSubmit()}>{busy === 'submit' ? 'Handing in…' : 'Hand in'}</Button>
+                <Button variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button>
+              </div>
+            ) : (
+              <Button disabled={busy !== null} onClick={() => setConfirm('stage')}>Hand in this stage</Button>
+            )}
+          </footer>
+        </section>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {(s.kind === 'fix' || s.kind === 'build') && <Button variant="ghost" disabled={locked || busy !== null || (runsLeft[s.id] ?? 0) === 0} onClick={() => void doRun()}>{busy === 'run' ? 'Running…' : 'Run'}</Button>}
-        {!handed[s.id] && confirm !== 'stage' && <Button disabled={busy !== null} onClick={() => setConfirm('stage')}>Hand in</Button>}
-        {(s.kind === 'fix' || s.kind === 'build') && !locked && <span className="text-sm text-muted">{runsLeft[s.id]} {runsLeft[s.id] === 1 ? 'run' : 'runs'} left</span>}
-      </div>
-      {confirm === 'stage' && !handed[s.id] && (
-        <Card className="mt-4 border-ink">
-          <p className="font-semibold">Hand in this step? You cannot change it after.</p>
-          <div className="mt-3 flex gap-3"><Button disabled={busy !== null} onClick={() => void doSubmit()}>{busy === 'submit' ? 'Handing in…' : 'Yes, hand in'}</Button><Button variant="ghost" onClick={() => setConfirm(null)}>Keep working</Button></div>
-        </Card>
-      )}
-      {error && <p role="alert" className="mt-4 font-semibold text-accent">{error}</p>}
-      {run && !handed[s.id] && <RunResult run={run} />}
-      {handed[s.id] && <p className="mt-5 rounded-2xl bg-leaf-soft px-4 py-3 font-semibold">Handed in. Your answer is saved and will be marked.</p>}
-
-      <div className="mt-8 border-t border-line pt-6">
-        {confirm !== 'finish'
-          ? <Button className="w-full py-4 text-lg" disabled={busy !== null} onClick={() => setConfirm('finish')}>Finish</Button>
-          : (
-            <Card className="border-ink">
-              <p className="font-semibold">{left0 > 0 ? `${left0} ${left0 === 1 ? 'step is' : 'steps are'} not handed in. They are marked from what you have saved.` : 'Finish and see your result?'} You cannot come back after.</p>
-              <div className="mt-3 flex gap-3"><Button disabled={busy !== null} onClick={() => void finish()}>{busy === 'finish' ? 'Finishing…' : 'Yes, finish'}</Button><Button variant="ghost" onClick={() => setConfirm(null)}>Keep working</Button></div>
-            </Card>
-          )}
-        <p className="mt-2 text-center text-sm text-muted">If time runs out, what you have saved is marked.</p>
+        <div className="lg:hidden">
+          {confirm === 'finish' ? <FinishConfirm allHanded={allHanded} onYes={() => void finish()} onNo={() => setConfirm(null)} /> : <Button className="w-full" variant={allHanded ? 'primary' : 'ghost'} onClick={() => setConfirm('finish')}>Finish project</Button>}
+        </div>
       </div>
     </div>
   )
 }
 
-const input = 'w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm outline-none focus:border-ink read-only:bg-chip'
+const hasNext = (at: number, n: number) => at < n - 1
 
-function Code({ text, marks }: { text: string; marks?: { on: Set<number>; toggle: (n: number) => void; locked: boolean } }) {
+function FinishConfirm({ allHanded, onYes, onNo }: { allHanded: boolean; onYes: () => void; onNo: () => void }) {
   return (
-    <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink py-3 font-mono text-[13px] leading-relaxed text-paper" aria-label="Code">
-      {text.split('\n').map((line, i) => {
-        const n = i + 1, picked = marks?.on.has(n)
-        return marks
-          ? <button key={n} type="button" disabled={marks.locked} aria-pressed={picked} onClick={() => marks.toggle(n)} className={`flex w-full text-left ${picked ? 'bg-accent/40' : 'hover:bg-white/10'}`}><span className="w-10 shrink-0 select-none pr-3 text-right opacity-60">{n}</span><span className="whitespace-pre">{line || ' '}</span></button>
-          : <div key={n} className="flex"><span className="w-10 shrink-0 select-none pr-3 text-right opacity-60">{n}</span><span className="whitespace-pre">{line || ' '}</span></div>
-      })}
+    <Card className="border-ink">
+      <p className="font-semibold">{allHanded ? 'Finish the project?' : 'Some stages are not handed in. What you saved in them is still marked. Finish?'}</p>
+      <div className="mt-3 flex gap-3"><Button onClick={onYes}>Finish</Button><Button variant="ghost" onClick={onNo}>Keep working</Button></div>
+    </Card>
+  )
+}
+
+function CodeBlock({ code }: { code: string }) {
+  return (
+    <pre className="mt-5 overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[13px] leading-relaxed text-paper">
+      {code.split('\n').map((l, i) => <div key={i} className="flex gap-3"><span className="w-6 shrink-0 select-none text-right text-paper/40">{i + 1}</span><span className="whitespace-pre">{l || ' '}</span></div>)}
     </pre>
   )
 }
 
-function ReadStage({ s, d, locked, onChange }: { s: Extract<Stage, { kind: 'read' }>; d: { answers: string[] }; locked: boolean; onChange: (d: Draft) => void }) {
+function ReadStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 'read' }>; d: { answers: string[] }; locked: boolean; onChange: (d: Draft) => void }) {
   return (
     <div>
-      <Code text={s.code} />
-      <ul className="mt-4 space-y-3">
+      <CodeBlock code={s.code} />
+      <p className="mt-5 font-semibold">What does each call return?</p>
+      <p className="text-sm text-muted">Write each result as code, like <span className="font-mono">42</span>, <span className="font-mono">"text"</span> or <span className="font-mono">["a", "b"]</span>.</p>
+      <ol className="mt-3 space-y-3">
         {s.calls.map((args, i) => (
           <li key={i}>
-            <label className="block text-sm font-bold">What does <span className="font-mono">{s.entry}({args.map(show).join(', ')})</span> give back?
-              <input className={`${input} mt-1`} value={d.answers[i] ?? ''} readOnly={locked} spellCheck={false} autoCapitalize="off" onChange={(e) => onChange({ answers: d.answers.map((x, k) => (k === i ? e.target.value : x)) })} />
-            </label>
+            <label className="block whitespace-pre-wrap break-words font-mono text-[13px]">{s.entry}({args.map(show).join(', ')})</label>
+            <input value={d.answers[i] ?? ''} readOnly={locked} spellCheck={false} onChange={(e) => onChange({ answers: d.answers.map((a, k) => (k === i ? e.target.value : a)) })}
+              className="mt-1 w-full rounded-2xl border border-line bg-white px-4 py-3 font-mono text-base outline-none focus:border-ink read-only:bg-chip" />
           </li>
         ))}
-      </ul>
-      <p className="mt-2 text-sm text-muted">Write it as it would look, for example 12, "abc", true, [1, 2] or {'{"a": 1}'}.</p>
+      </ol>
     </div>
   )
 }
 
-function ReviewStage({ s, d, locked, onChange }: { s: Extract<Stage, { kind: 'review' }>; d: { lines: number[] }; locked: boolean; onChange: (d: Draft) => void }) {
+function ReviewStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 'review' }>; d: { lines: number[] }; locked: boolean; onChange: (d: Draft) => void }) {
   const on = new Set(d.lines)
-  const toggle = (n: number) => onChange({ lines: on.has(n) ? d.lines.filter((x) => x !== n) : [...d.lines, n].sort((a, b) => a - b) })
+  const toggle = (n: number) => { if (!locked) onChange({ lines: on.has(n) ? d.lines.filter((x) => x !== n) : [...d.lines, n] }) }
   return (
     <div>
-      <Code text={s.code} marks={{ on, toggle, locked }} />
-      <p className="mt-2 text-sm text-muted">{d.lines.length === 0 ? 'Tap a line to mark it. Tap again to take it off.' : `Marked: line ${d.lines.join(', ')}. A wrong tap costs you, so only mark lines you are sure about.`}</p>
+      <p className="mt-5 font-semibold">{s.prompt}</p>
+      <pre className="mt-3 overflow-x-auto rounded-2xl bg-ink py-2 font-mono text-[13px] leading-relaxed text-paper">
+        {s.code.split('\n').map((l, i) => (
+          <button key={i} type="button" aria-pressed={on.has(i + 1)} aria-label={`Line ${i + 1}: ${l}`} onClick={() => toggle(i + 1)}
+            className={`flex w-full gap-3 px-4 py-0.5 text-left ${on.has(i + 1) ? 'bg-accent/70' : 'hover:bg-paper/10'}`}>
+            <span className="w-6 shrink-0 select-none text-right text-paper/50">{i + 1}</span><span className="whitespace-pre">{l || ' '}</span>
+          </button>
+        ))}
+      </pre>
+      <p className="mt-2 text-sm text-muted">{d.lines.length === 0 ? 'Tap a line to mark it.' : `${d.lines.length} ${d.lines.length === 1 ? 'line' : 'lines'} marked`}</p>
     </div>
   )
 }
 
-function TestStage({ s, d, locked, onChange }: { s: Extract<Stage, { kind: 'test' }>; d: { cases: { args: string; expected: string }[] }; locked: boolean; onChange: (d: Draft) => void }) {
-  const set = (i: number, k: 'args' | 'expected', v: string) => onChange({ cases: d.cases.map((c, j) => (j === i ? { ...c, [k]: v } : c)) })
+function WorkStage({ s, d, locked, run, busy, runsLeft, onChange, onRun, editorRef, caretRef }: {
+  s: Extract<KitStage, { kind: 'fix' | 'build' }>; d: { code: string }; locked: boolean; run: KitRun | null; busy: boolean; runsLeft: number
+  onChange: (d: Draft) => void; onRun: () => void; editorRef: React.RefObject<HTMLTextAreaElement | null>; caretRef: React.RefObject<number | null>
+}) {
   return (
     <div>
-      <Code text={s.code} />
-      <p className="mt-4 text-sm font-bold">Your test cases for <span className="font-mono">{s.entry}</span></p>
-      <p className="text-sm text-muted">Write the inputs, separated by commas, and the answer you expect. Use values like 12, "abc", true, [1, 2] or {'{"a": 1}'}. Up to {s.maxCases} cases.</p>
-      <ul className="mt-3 space-y-3">
-        {d.cases.map((c, i) => {
-          const p = parseCase(c)
-          return (
-            <li key={i} className="rounded-2xl border border-line bg-white p-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="text-xs font-bold">Inputs<input className={`${input} mt-1`} value={c.args} readOnly={locked} spellCheck={false} onChange={(e) => set(i, 'args', e.target.value)} /></label>
-                <label className="text-xs font-bold">Expected answer<input className={`${input} mt-1`} value={c.expected} readOnly={locked} spellCheck={false} onChange={(e) => set(i, 'expected', e.target.value)} /></label>
-              </div>
-              {p === 'bad' && <p className="mt-1 text-sm font-semibold text-accent">This case is not written as values, so it is not counted. Put text in quotes, like "abc".</p>}
-            </li>
-          )
-        })}
-      </ul>
-      {!locked && d.cases.length < s.maxCases && <Button variant="ghost" className="mt-3" onClick={() => onChange({ cases: [...d.cases, { args: '', expected: '' }] })}>Add a case</Button>}
+      <p className="mt-5 max-w-prose whitespace-pre-line text-base leading-relaxed">{s.prompt}</p>
+      {s.examples.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
+          <p className="font-bold">Examples</p>
+          <ul className="mt-1 space-y-1.5 whitespace-pre-wrap break-words font-mono text-[13px]">{s.examples.map((x, k) => <li key={k}>{s.entry}({x.args.map(show).join(', ')}) → {show(x.expected)}</li>)}</ul>
+        </div>
+      )}
+      <label htmlFor="kit-editor" className="mt-5 block text-sm font-bold">Your code</label>
+      <textarea id="kit-editor" ref={editorRef} value={d.code} readOnly={locked} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off"
+        onChange={(e) => onChange({ code: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key !== 'Tab' || e.shiftKey || locked) return
+          e.preventDefault()
+          const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd
+          caretRef.current = a + 2
+          onChange({ code: `${t.value.slice(0, a)}  ${t.value.slice(b)}` })
+        }}
+        className="mt-1.5 block h-80 w-full resize-y rounded-2xl border border-line bg-white p-4 font-mono text-base leading-relaxed outline-none focus:border-ink read-only:bg-chip" />
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button variant="ghost" disabled={locked || busy || runsLeft === 0} onClick={onRun}>{busy ? 'Running…' : 'Run'}</Button>
+        {!locked && runsLeft < 10 && <span className="text-sm text-muted">{runsLeft} {runsLeft === 1 ? 'run' : 'runs'} left</span>}
+      </div>
+      {run && !locked && <RunResult run={run} />}
     </div>
   )
 }
 
-function RunResult({ run }: { run: CodeRun }) {
+function TestStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 'test' }>; d: { rows: TestRow[] }; locked: boolean; onChange: (d: Draft) => void }) {
+  const set = (i: number, patch: Partial<TestRow>) => onChange({ rows: d.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) })
+  const bad = (r: TestRow) => r.args.trim() !== '' && (!parseJson(`[${r.args}]`).ok || !r.expected.trim() || !parseJson(r.expected).ok)
+  return (
+    <div>
+      <p className="mt-5 max-w-prose whitespace-pre-line text-base leading-relaxed">{s.prompt}</p>
+      <CodeBlock code={s.code} />
+      <p className="mt-5 font-semibold">Your test cases <span className="font-normal text-muted">({d.rows.length} of {s.maxCases})</span></p>
+      <p className="text-sm text-muted">Each case is the inputs and the result you expect.</p>
+      <ol className="mt-3 space-y-3">
+        {d.rows.map((r, i) => (
+          <li key={i} className="rounded-2xl border border-line bg-white p-3">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-sm font-semibold">Inputs<input value={r.args} placeholder="10, 3" readOnly={locked} spellCheck={false} onChange={(e) => set(i, { args: e.target.value })} className="mt-1 w-full rounded-xl border border-line px-3 py-2 font-mono font-normal outline-none focus:border-ink read-only:bg-chip" /></label>
+              <label className="block text-sm font-semibold">Expected result<input value={r.expected} placeholder="[4, 3, 3]" readOnly={locked} spellCheck={false} onChange={(e) => set(i, { expected: e.target.value })} className="mt-1 w-full rounded-xl border border-line px-3 py-2 font-mono font-normal outline-none focus:border-ink read-only:bg-chip" /></label>
+            </div>
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-sm font-semibold text-accent">{bad(r) ? 'Not readable yet. It will be left out.' : ''}</span>
+              {!locked && <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => onChange({ rows: d.rows.filter((_, k) => k !== i) })}>Remove</button>}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {!locked && d.rows.length < s.maxCases && <Button className="mt-3" variant="ghost" onClick={() => onChange({ rows: [...d.rows, { args: '', expected: '' }] })}>Add a case</Button>}
+    </div>
+  )
+}
+
+function RunResult({ run }: { run: KitRun }) {
   const passed = run.checks.filter((c) => c.status === 'pass').length
   return (
     <section className="mt-5" aria-live="polite">
-      <p className="font-bold">{run.message ? 'Your code has a problem' : `${passed} of ${run.checks.length} checks passed`}<span className="font-normal text-muted"> (the examples you can see)</span></p>
+      <p className="font-bold">{run.message ? 'Your code has a problem' : `${passed} of ${run.checks.length} examples passed`}</p>
       {run.message && <p className="mt-1 rounded-xl bg-accent-soft px-3 py-2 font-mono text-sm text-accent">{run.message}</p>}
       <ul className="mt-2 space-y-2">
         {run.checks.map((c) => (
