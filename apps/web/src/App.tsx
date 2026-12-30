@@ -29,6 +29,8 @@ import AdminJobsPage from './admin/JobsPage'
 import RoleRequestsPage from './admin/RoleRequestsPage'
 import SimulationsPage from './admin/SimulationsPage'
 import ProjectsPage from './admin/ProjectsPage'
+import RolesPage from './admin/RolesPage'
+import AdminPreview from './admin/AdminPreview'
 import ReferPage from './app/ReferPage'
 import GuestsPage from './admin/GuestsPage'
 import SwitchRole from './app/SwitchRole'
@@ -102,6 +104,7 @@ export default function App() {
       </Route>
 
       <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin/preview/:slug" element={<AdminPreview />} />
       <Route path="/admin/set-password" element={<SetPassword />} />
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Overview />} />
@@ -111,6 +114,8 @@ export default function App() {
         <Route path="jobs" element={<AdminJobsPage />} />
         <Route path="requests" element={<RoleRequestsPage />} />
         <Route path="simulations" element={<SimulationsPage />} />
+        <Route path="roles" element={<RolesPage />} />
+        <Route path="roles/:slug" element={<RolesPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="users/:id" element={<UserDetail />} />
         <Route path="messages" element={<MessagesPage />} />

@@ -119,4 +119,140 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
       throw e
     }
   })
+
+  // ---- Roles: which projects a role's test draws from ----
+  //   GET    /admin/packs                      every role with its projects, plus the published projects that could be added
+  //   POST   /admin/packs/:slug/projects {kit} add a published project to the role's pool
+  //   POST   /admin/packs/:slug/projects/:kit/remove  take a project out of the pool
+  //   POST   /admin/packs/:slug/pick {skills?} the stages a candidate would get for those skills, and the minutes
+  //   POST   /admin/packs/:slug/preview {skills?}       the candidate's screen for that pick (nothing saved)
+  //   POST   /admin/packs/:slug/preview/run {kit, stage, code}  run the visible checks of one stage
+  type Mod = { kind?: string; slug: string; weight?: number; skills?: string[] }
+  const packSlug = z.object({ slug: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/) })
+  const publishedKit = async (slug: string) => {
+    const { data } = await db.from('kits').select('slug, version, title, track, content').eq('slug', slug).eq('status', 'published').order('version', { ascending: false }).limit(1).maybeSingle()
+    const parsed = data ? Kit.safeParse(data.content) : null
+    return data && parsed?.success ? { row: data, kit: parsed.data } : null
+  }
+  const brief = (k: Kit, version: number) => ({
+    slug: k.id, title: k.title, track: k.track, version, stages: k.stages.length, minutes: minutesFor(k),
+    skills: k.skills.map((s) => ({ id: s.id, label: s.label })),
+  })
+  const loadPack = async (slug: string) => {
+    const { data } = await db.from('role_packs').select('slug, name, area, status, modules').eq('slug', slug).maybeSingle()
+    return data
+  }
+  const picked = async (modules: Mod[], skills: string[] | null) => {
+    const { data, error } = await db.rpc('_pack_pick', { p_modules: modules, p_skills: skills && skills.length ? skills : null })
+    if (error) throw new Error('pick failed')
+    return (data ?? []) as { slug: string; stage_id: string; minutes: number; skills: string[] }[]
+  }
+
+  app.get('/admin/packs', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const [{ data: packs, error }, { data: kits }] = await Promise.all([
+      db.from('role_packs').select('slug, name, area, status, modules').order('area').order('name'),
+      db.from('kits').select('slug, version, content').eq('status', 'published').order('version', { ascending: false }),
+    ])
+    if (error) return reply.code(500).send({ error: 'Could not load' })
+    const latest = new Map<string, { version: number; kit: Kit }>()
+    for (const r of kits ?? []) {
+      if (latest.has(r.slug)) continue
+      const k = Kit.safeParse(r.content)
+      if (k.success) latest.set(r.slug, { version: r.version, kit: k.data })
+    }
+    const out = []
+    for (const p of packs ?? []) {
+      const mods = (p.modules ?? []) as Mod[]
+      const projects = mods.filter((m) => m.kind === 'code').flatMap((m) => { const l = latest.get(m.slug); return l ? [brief(l.kit, l.version)] : [] })
+      const missing = mods.filter((m) => m.kind === 'code' && !latest.has(m.slug)).map((m) => m.slug)
+      const simParts = mods.filter((m) => m.kind !== 'code').length
+      let minutes = 0
+      if (projects.length) { try { minutes = (await picked(mods, null)).reduce((n, r) => n + r.minutes, 0) } catch { /* shown as 0 */ } }
+      out.push({ slug: p.slug, name: p.name, area: p.area, status: p.status, projects, missing, simParts, minutes })
+    }
+    const inAny = new Set((packs ?? []).flatMap((p) => ((p.modules ?? []) as Mod[]).map((m) => m.slug)))
+    const available = [...latest.values()].map((l) => ({ ...brief(l.kit, l.version), used: inAny.has(l.kit.id) }))
+    return { packs: out, available }
+  })
+
+  app.post('/admin/packs/:slug/projects', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const p = packSlug.safeParse(req.params); const b = z.object({ kit: z.string().regex(slugOk) }).safeParse(req.body)
+    if (!p.success || !b.success) return reply.code(400).send({ error: 'Bad request' })
+    const pack = await loadPack(p.data.slug)
+    if (!pack) return reply.code(404).send({ error: 'Not found' })
+    if (!(await publishedKit(b.data.kit))) return reply.code(422).send({ error: 'Only a published project can be added.' })
+    const mods = (pack.modules ?? []) as Mod[]
+    if (mods.some((m) => m.slug === b.data.kit)) return { ok: true }
+    if (mods.some((m) => m.kind !== 'code')) return reply.code(422).send({ error: 'This role is built from simulations. Projects can only be added to a tech role.' })
+    const next = [...mods, { kind: 'code', slug: b.data.kit, weight: 1 }]
+    const { error } = await db.from('role_packs').update({ modules: next }).eq('slug', pack.slug)
+    if (error) return reply.code(500).send({ error: 'Could not save' })
+    return { ok: true }
+  })
+
+  app.post('/admin/packs/:slug/projects/:kit/remove', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const p = packSlug.extend({ kit: z.string().regex(slugOk) }).safeParse(req.params)
+    if (!p.success) return reply.code(400).send({ error: 'Bad request' })
+    const pack = await loadPack(p.data.slug)
+    if (!pack) return reply.code(404).send({ error: 'Not found' })
+    const next = ((pack.modules ?? []) as Mod[]).filter((m) => m.slug !== p.data.kit)
+    if (next.length === 0) return reply.code(422).send({ error: 'A role needs at least one project. Add another one first.' })
+    const { error } = await db.from('role_packs').update({ modules: next }).eq('slug', pack.slug)
+    if (error) return reply.code(500).send({ error: 'Could not save' })
+    return { ok: true }
+  })
+
+  const pickBody = z.object({ skills: z.array(z.string().max(60)).max(30).optional() })
+  app.post('/admin/packs/:slug/pick', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const p = packSlug.safeParse(req.params); const b = pickBody.safeParse(req.body ?? {})
+    if (!p.success || !b.success) return reply.code(400).send({ error: 'Bad request' })
+    const pack = await loadPack(p.data.slug)
+    if (!pack) return reply.code(404).send({ error: 'Not found' })
+    const rows = await picked((pack.modules ?? []) as Mod[], b.data.skills ?? null)
+    const titles = new Map<string, string>()
+    const stages: { kit: string; kitTitle: string; id: string; title: string; kind: string; minutes: number; skills: string[] }[] = []
+    for (const r of rows) {
+      const k = await publishedKit(r.slug); if (!k) continue
+      titles.set(r.slug, k.kit.title)
+      const s = k.kit.stages.find((x) => x.id === r.stage_id); if (!s) continue
+      stages.push({ kit: r.slug, kitTitle: k.kit.title, id: s.id, title: s.title, kind: s.kind, minutes: r.minutes, skills: r.skills })
+    }
+    return { stages, minutes: stages.reduce((n, s) => n + s.minutes, 0) }
+  })
+
+  const clockFor = (mins: number) => ({ now: Date.now(), endsAt: Date.now() + mins * 60_000 })
+  app.post('/admin/packs/:slug/preview', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const p = packSlug.safeParse(req.params); const b = pickBody.safeParse(req.body ?? {})
+    if (!p.success || !b.success) return reply.code(400).send({ error: 'Bad request' })
+    const pack = await loadPack(p.data.slug)
+    if (!pack) return reply.code(404).send({ error: 'Not found' })
+    const rows = await picked((pack.modules ?? []) as Mod[], b.data.skills ?? null)
+    if (rows.length === 0) return reply.code(422).send({ error: 'No stages match these skills.' })
+    const kits = [...new Set(rows.map((r) => r.slug))]
+    const stages: unknown[] = []
+    for (const slug of kits) {
+      const k = await publishedKit(slug); if (!k) continue
+      const ids = rows.filter((r) => r.slug === slug).map((r) => r.stage_id)
+      const v = await viewKitAttempt(k.kit, { stages: ids }, memStore(), clockFor(0))
+      for (const s of v.stages) stages.push({ ...s, kit: slug })
+    }
+    const minutes = rows.reduce((n, r) => n + r.minutes, 0)
+    return { id: pack.slug, title: pack.name, secondsLeft: minutes * 60, stages }
+  })
+  app.post('/admin/packs/:slug/preview/run', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const b = z.object({ kit: z.string().regex(slugOk), stage: z.string().max(40), code: z.string().max(20_000) }).safeParse(req.body)
+    if (!b.success) return reply.code(400).send({ error: 'Bad request' })
+    const k = await publishedKit(b.data.kit)
+    if (!k) return reply.code(404).send({ error: 'Not found' })
+    try { return await runStage(k.kit, undefined, memStore(), { now: Date.now(), endsAt: null }, b.data.stage, b.data.code) } catch (e) {
+      if (e instanceof CodeError) return reply.code(e.status).send({ error: e.message })
+      throw e
+    }
+  })
 }

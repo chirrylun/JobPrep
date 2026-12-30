@@ -56,15 +56,22 @@ function toAnswer(d: Draft) {
  * A project for one role: several short stages, done in any order on one clock. Every stage is marked on the server
  * by fixed checks. The candidate only ever sees the visible examples. `api` is the real server or the admin preview.
  */
-export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; module: number; title: string; kicker: string; onDone: () => void | Promise<void> }) {
-  const preview = false
-  const api = useMemo(() => ({
+export type PlayerApi = {
+  view: () => Promise<KitView>
+  save: (stage: string, answer: unknown) => Promise<unknown>
+  run: (stage: string, code: string) => Promise<KitRun>
+  submit: (stage: string, answer: unknown) => Promise<unknown>
+  finish: () => Promise<unknown>
+}
+
+export function CodePlayer({ ta, module, title, kicker, onDone, api: custom, preview = false }: { ta: string; module: number; title: string; kicker: string; onDone: () => void | Promise<void>; api?: PlayerApi; preview?: boolean }) {
+  const api = useMemo<PlayerApi>(() => custom ?? {
     view: () => codeView(ta, module),
-    save: (stage: string, answer: unknown) => codeSave(ta, module, stage, answer),
-    run: (stage: string, code: string) => codeRun(ta, module, stage, code),
-    submit: (stage: string, answer: unknown) => codeSubmit(ta, module, stage, answer),
+    save: (stage, answer) => codeSave(ta, module, stage, answer),
+    run: (stage, code) => codeRun(ta, module, stage, code),
+    submit: (stage, answer) => codeSubmit(ta, module, stage, answer),
     finish: () => codeFinish(ta, module),
-  }), [ta, module])
+  }, [ta, module, custom])
   const [view, setView] = useState<KitView | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [handed, setHanded] = useState<Record<string, boolean>>({})
