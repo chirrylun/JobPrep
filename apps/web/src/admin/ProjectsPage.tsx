@@ -88,6 +88,7 @@ export default function ProjectsPage() {
       <div>
         <h1 className="text-4xl leading-[1.05]">Projects</h1>
         <p className="mt-2 text-lg text-muted">A project is a small piece of real work for one tech role. Upload the file and we check it before it can go live. Recruiters pick the skills, and the stages follow.</p>
+        <p className="mt-2 text-sm text-muted">Projects added to the same role pack form one pool, so use the same skill ids in each. A stage can set <code>minutes</code> (default: read 5, review 4, fix 10, build 14, test 10) and a <code>slot</code>; stages that share a slot are interchangeable and only one is used.</p>
       </div>
 
       {list.isLoading && <p className="text-muted">Loading…</p>}
