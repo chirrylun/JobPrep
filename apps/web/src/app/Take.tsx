@@ -109,7 +109,7 @@ function HandsOnRunner({ id, title, hasSim, hasCode }: { id: string; title: stri
   if (stage === 'sim') return <SimRunner id={id} title={title} then={hasCode ? (n) => { setSimParts(n); setStage('code') } : undefined} />
   return (
     <>
-      <CodePlayer key={codeAt} ta={id} module={codeAt} title="Your project" kicker={hasSim ? `${title} · Part ${simParts + codeAt + 1} of ${simParts + codeAt + 1}` : `${title} · Project`} onDone={nextCode} />
+      <CodePlayer key={codeAt} ta={id} module={codeAt} title={title} kicker={hasSim ? `Part ${simParts + codeAt + 1} of ${simParts + codeAt + 1}` : "Hands-on test"} onDone={nextCode} />
     </>
   )
 }

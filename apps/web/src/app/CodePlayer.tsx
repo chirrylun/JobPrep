@@ -119,7 +119,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
   }, [drafts, sid, handed, api])
 
   if (fatal) return <Card className="mx-auto mt-10 max-w-xl"><p role="alert" className="font-semibold text-accent">{fatal}</p><Button className="mt-4" onClick={() => void load()}>Try again</Button></Card>
-  if (!view || !stage || !sid) return <p className="mt-10 text-center text-muted">Opening your project…</p>
+  if (!view || !stage || !sid) return <p className="mt-10 text-center text-muted">Opening your test…</p>
 
   const stages = view.stages
   const clock = left === null ? null : mmss(left)
@@ -142,7 +142,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone }: { ta: string; 
   )
   if (!started) return (
     <PartIntro kicker={kicker} title={title} clock={clock}
-      facts={[`${stages.length} ${stages.length === 1 ? 'stage' : 'stages'}. Do them in any order.`, 'Your work saves as you go.', 'One clock covers the whole project.']}
+      facts={[`${stages.length} ${stages.length === 1 ? 'stage' : 'stages'}. Do them in any order.`, 'Your work saves as you go.', 'One clock covers the whole test.']}
       action="Start" onStart={() => setStarted(true)} />
   )
 
