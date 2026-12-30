@@ -339,8 +339,8 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
       {real && jobSlug && (
         <Card className="mt-6 border-ink">
           <p className="font-semibold">Your test is done, but you have not applied yet.</p>
-          <p className="mt-1 text-muted">{result.passed === false ? 'You can still go back to the job and apply.' : 'Go back to the job and send your application.'}</p>
-          <Link to={`/j/${jobSlug}`} className="mt-4 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">Back to the job to apply</Link>
+          <p className="mt-1 text-muted">{result.passed === false ? 'You can still apply.' : 'Send your application to finish.'}</p>
+          <Link to={`/j/${jobSlug}`} className="mt-4 inline-block rounded-full bg-ink px-6 py-3 font-semibold text-paper">Proceed to apply</Link>
         </Card>
       )}
       {attemptId && !result.pack && !result.sim && <ChallengeBanner attemptId={attemptId} percent={result.percent ?? 0} />}
@@ -378,7 +378,7 @@ export function ResultView({ result, attemptId }: { result: Result; attemptId?: 
           })}
         </ol>
       )}
-      {guest ? <GuestCta /> : (
+      {guest ? <GuestCta /> : jobSlug ? null : (
         <div className="mt-8 flex gap-3">
           <Link to="/app/practise" className="rounded-full bg-ink px-6 py-3 font-semibold text-paper">Practise more</Link>
           <Link to="/app/progress" className="rounded-full border border-line bg-white px-6 py-3 font-semibold">See my progress</Link>
