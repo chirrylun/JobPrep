@@ -5,7 +5,8 @@ import { Card } from '../app/Card'
 import { CodePlayer } from '../app/CodePlayer'
 import type { PlayerApi } from '../app/CodePlayer'
 import { useAdminGate } from '../lib/adminAuth'
-import { previewPack, previewRun } from '../lib/packsAdmin'
+import { STAGE_LEVELS, previewPack, previewRun } from '../lib/packsAdmin'
+import type { StageLevel } from '../lib/packsAdmin'
 
 /** The candidate's own screens for a role, with nothing saved anywhere. Shown inside a frame on the Roles page, so phone width is a real phone width. */
 export default function AdminPreview() {
@@ -13,20 +14,21 @@ export default function AdminPreview() {
   const { slug = '' } = useParams()
   const [q] = useSearchParams()
   const skills = useMemo(() => (q.get('skills') ?? '').split(',').filter(Boolean), [q])
+  const level = (STAGE_LEVELS.find((l) => l.id === q.get('level'))?.id ?? 'mid') as StageLevel
   const [round, setRound] = useState(0)
   const [ended, setEnded] = useState(false)
 
   const api = useMemo<PlayerApi>(() => {
     const kitOf = new Map<string, string>()
     return {
-      view: async () => { const v = await previewPack(slug, skills); v.stages.forEach((s) => kitOf.set(s.id, (s as unknown as { kit: string }).kit)); return v },
+      view: async () => { const v = await previewPack(slug, skills, level); v.stages.forEach((s) => kitOf.set(s.id, (s as unknown as { kit: string }).kit)); return v },
       save: async () => ({ saved: true }),
       run: (stage, code) => previewRun(slug, kitOf.get(stage) ?? '', stage, code),
       submit: async () => ({ submitted: true }),
       finish: async () => ({ done: true }),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new round starts a fresh view
-  }, [slug, skills, round])
+  }, [slug, skills, level, round])
 
   if (gate.status === 'loading') return <p className="p-6 text-center text-muted">One moment…</p>
   if (gate.status !== 'ok') return <Navigate to="/admin/login" replace />

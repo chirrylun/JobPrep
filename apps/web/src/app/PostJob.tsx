@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { useAccount } from '../lib/useAccount'
-import { LAUNCHED_KEY, TestError, createTestFromPack, useRolePacks } from '../lib/tests'
+import { LAUNCHED_KEY, TestError, createTestFromPack, useRolePacks, useRolePreview } from '../lib/tests'
 import { RoleChooser } from './PickRole'
 import type { Focus } from './PickRole'
 import { findRole } from '../lib/categories'
@@ -50,6 +50,7 @@ export default function PostJob() {
   const [closesOn, setClosesOn] = useState('')
   const [focus, setFocus] = useState<Focus>({ roleId: '', pick: null, skills: [], open: false })
   const { pick, open } = focus
+  const testPreview = useRolePreview(pick && pick.skills.length > 0 ? pick.slug : null, { skills: pick?.skills ?? [], level })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -65,7 +66,7 @@ export default function PostJob() {
   async function post() {
     setBusy(true); setError('')
     try {
-      const made = pick ? await createTestFromPack(pick.slug, { skills: pick.skills }) : null
+      const made = pick ? await createTestFromPack(pick.slug, { skills: pick.skills, level }) : null
       if (made) await qc.invalidateQueries({ queryKey: LAUNCHED_KEY })
       const r = await createJob({ title, company: shownCompany, location, workMode, jobType, level, salary, description, test: made?.id ?? null, track: focus.roleId, skills: focus.skills, closesOn })
       await qc.invalidateQueries({ queryKey: MY_JOBS_KEY })
@@ -138,10 +139,10 @@ export default function PostJob() {
     },
     {
       key: 'protect', title: 'What should we check?', help: 'Choose the kind of work and the role, then the skills that matter most. Applicants do real tasks for those skills before they can apply, and you see them ranked.',
-      canContinue: open || (Boolean(roleDef) && (!pack || (pick?.skills.length ?? 0) > 0)),
+      canContinue: open || (Boolean(roleDef) && (!pack || ((pick?.skills.length ?? 0) > 0 && testPreview.data?.checks.length !== 0))),
       body: (
         <div className="space-y-5">
-          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} value={focus} onChange={setFocus} />
+          <RoleChooser packs={packs.data ?? []} loading={packs.isLoading} title={title} level={level} value={focus} onChange={setFocus} />
           {error === 'FREE_LIMIT' || error === 'PRO_LIMIT' ? <LimitNotice error={error} /> : null}
         </div>
       ),

@@ -14,7 +14,7 @@ import {
   finished, startPractice, takenByTemplate, TestError, useAvailableTests, useMyAttempts,
 } from '../lib/tests'
 
-const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const Head = ({ kicker, title, text }: { kicker: string; title: string; text?: string }) => (
   <div><Kicker>{kicker}</Kicker><h1 className="mt-2 text-4xl sm:text-5xl">{title}</h1>{text && <p className="mt-2 max-w-xl text-lg text-muted">{text}</p>}</div>

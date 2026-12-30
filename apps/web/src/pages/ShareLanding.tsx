@@ -10,7 +10,7 @@ import { joinChallenge, rememberChallenge, tierOf, useSharePreview } from '../li
 import type { KindOfShare } from '../lib/share'
 import { startFromLink, startPractice, TestError } from '../lib/tests'
 
-const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 const chip = 'rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide'
 const input = 'w-full rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-ink'
 

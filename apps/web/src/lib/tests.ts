@@ -78,6 +78,7 @@ const MESSAGES: Record<string, string> = {
   'bad title': 'Give the test a title.',
   'bad role title': 'Type the role in a few words, for example "Product designer". Frontend, Backend and Data analyst are in the list above.',
   'pack not found': 'We could not find that role.',
+  'no stages at level': 'We do not have a test for those skills at this level yet. Choose other skills.',
   'too many': 'You have sent a lot of requests today. Please try again tomorrow.',
   'own questions only': 'For another role, write your own questions. Add at least one.',
 }
@@ -192,7 +193,7 @@ export const deleteRecruiterTest = (test: string) => rpc<void>('delete_recruiter
 
 /** Ready-made tests for a role. Recruiters never see the word "pack". They choose the time limit; the decisions follow from it. */
 export type RolePack = { slug: string; name: string; area: string; aliases: string[]; minutes: number; min_minutes: number; max_minutes: number; skills: { id: string; label: string }[] }
-export type RolePreview = { slug: string; name: string; minutes: number; min_minutes: number; max_minutes: number; decisions: number; checks: string[]; parts: { title: string; minutes: number; skills: string[] }[] }
+export type RolePreview = { slug: string; name: string; level?: string; uncovered: string[]; minutes: number; min_minutes: number; max_minutes: number; decisions: number; checks: string[]; parts: { title: string; minutes: number; skills: string[] }[] }
 export const useRolePacks = () => useQuery({ queryKey: ['tests', 'role-packs'], queryFn: () => rpc<RolePack[]>('role_packs_list'), staleTime: 10 * 60 * 1000 })
 export const useRolePreview = (slug: string | null, vars: Record<string, unknown>) =>
   useQuery({ queryKey: ['tests', 'role-preview', slug, vars], enabled: Boolean(slug), queryFn: () => rpc<RolePreview>('role_pack_preview', { p_slug: slug, p_vars: vars }), placeholderData: (x) => x })

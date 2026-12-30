@@ -16,7 +16,7 @@ type Kind = 'c' | 'r'
 
 const INK = '#231f20', PAPER = '#fdfcfa', CHIP = '#f3eee9', LINE = '#e8e2db', MUTED = '#6b6560'
 const ACCENT = '#e4572e', ACCENT_SOFT = '#fdece6', LEAF = '#2f7d5b', LEAF_SOFT = '#e6f3ec'
-const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 
 export function tier(p: number): { label: string; color: string; soft: string } {
   if (p >= 90) return { label: 'Excellent', color: LEAF, soft: LEAF_SOFT }

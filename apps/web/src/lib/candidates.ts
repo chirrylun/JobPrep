@@ -53,7 +53,7 @@ export type Preview = {
 export const usePreview = (id: string, enabled: boolean) =>
   useQuery({ queryKey: ['candidate', id], queryFn: () => rpc<Preview | null>('candidate_preview', { p_candidate: id }), enabled })
 
-export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+export const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 export const TRACK: Record<string, string> = { frontend: 'Frontend', backend: 'Backend', 'data-analyst': 'Data analyst' }
 export const trackLabel = (t: string) => TRACK[t] ?? roleLabel(t)
 

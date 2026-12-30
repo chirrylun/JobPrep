@@ -23,8 +23,8 @@ export type Focus = { roleId: string; pick: RolePick | null; skills: string[]; o
  * One step for "what should this job check?". Choose the kind of work, then the role, then the skills that matter.
  * Roles with a ready-made test get that test; the recruiter only chooses skills and never sees how the test is built.
  */
-export function RoleChooser({ packs, loading, title, value, onChange }: {
-  packs: RolePack[]; loading: boolean; title: string; value: Focus; onChange: (f: Focus) => void
+export function RoleChooser({ packs, loading, title, level, value, onChange }: {
+  packs: RolePack[]; loading: boolean; title: string; level: string; value: Focus; onChange: (f: Focus) => void
 }) {
   const suggested = suggestRole(title)
   const [cat, setCat] = useState(() => categoryOf(value.roleId)?.id ?? (suggested ? categoryOf(suggested.id)?.id ?? '' : ''))
@@ -32,7 +32,7 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
   const role = findRole(value.roleId)
   const pack = role?.pack ? packs.find((p) => p.slug === role.pack) ?? null : null
   const picked = value.pick?.skills ?? []
-  const preview = useRolePreview(pack && picked.length > 0 ? pack.slug : null, { skills: picked })
+  const preview = useRolePreview(pack && picked.length > 0 ? pack.slug : null, { skills: picked, level })
 
   function chooseRole(r: RoleDef) {
     const p = r.pack ? packs.find((x) => x.slug === r.pack) : null
@@ -78,7 +78,12 @@ export function RoleChooser({ packs, loading, title, value, onChange }: {
                 })}
               </div>
               {value.pick.skills.length === 0 && <p className="mt-3 text-sm font-semibold text-accent">Pick at least one skill to continue.</p>}
-              {value.pick.skills.length > 0 && preview.data && (
+              {value.pick.skills.length > 0 && preview.data && preview.data.uncovered.length > 0 && (
+                <p role="alert" className="mt-3 text-sm font-semibold text-accent">
+                  {preview.data.checks.length === 0 ? 'We do not have a test for these skills at this level yet.' : `We do not have a test for ${preview.data.uncovered.join(', ')} at this level yet, so ${preview.data.uncovered.length === 1 ? 'it' : 'they'} will not be checked.`}
+                </p>
+              )}
+              {value.pick.skills.length > 0 && preview.data && preview.data.checks.length > 0 && (
                 <p className={`mt-3 text-sm ${preview.data.minutes > 90 ? 'font-semibold text-accent' : 'text-muted'}`}>
                   Applicants will spend about {preview.data.minutes} minutes on this.{preview.data.minutes > 90 ? ' That is long. Fewer skills make it shorter.' : ''}
                 </p>

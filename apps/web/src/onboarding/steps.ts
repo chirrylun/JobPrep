@@ -95,11 +95,10 @@ const PATHS: Option[] = [
 const TRACKS: Option[] = CATEGORIES.flatMap((c) => c.roles.map((r): Option => ({ value: r.id, label: r.label, group: c.label })))
 
 const LEVELS: Option[] = [
-  { value: 'entry', label: 'Just starting out', hint: 'Looking for a first job' },
+  { value: 'entry', label: 'Entry', hint: 'Looking for a first job' },
   { value: 'junior', label: 'Junior', hint: 'Up to about 2 years of work' },
   { value: 'mid', label: 'Mid-level', hint: 'About 2 to 5 years of work' },
   { value: 'senior', label: 'Senior', hint: '5 or more years of work' },
-  { value: 'lead', label: 'Lead', hint: 'I guide other people too' },
 ]
 
 const STATUS: Option[] = [

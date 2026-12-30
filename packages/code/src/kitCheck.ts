@@ -36,6 +36,7 @@ export async function checkKit(input: unknown): Promise<KitReport> {
 
   for (const s of kit.stages) {
     if (ids.has(s.id)) problems.push({ stage: s.id, message: 'Two stages have the same id.' })
+    if (!s.level) problems.push({ stage: s.id, message: 'Choose a level for this stage: entry, junior, mid or senior.' })
     ids.add(s.id)
     for (const e of evidenceOf(s)) {
       if (!declared.has(e.skill)) problems.push({ stage: s.id, message: `"${e.skill}" is not in the project's skill list.` })

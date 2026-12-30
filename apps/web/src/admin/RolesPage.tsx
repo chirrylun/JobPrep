@@ -8,9 +8,11 @@ import { Pill } from './ui'
 import ProjectUploader from './ProjectUploader'
 import { KITS_KEY, downloadJson, getKit } from '../lib/kitAdmin'
 import { PACKS_KEY, addProject, listPacks, pickStages, removeProject } from '../lib/packsAdmin'
-import type { Available, PackRow } from '../lib/packsAdmin'
+import { STAGE_LEVELS } from '../lib/packsAdmin'
+import type { Available, PackRow, StageLevel } from '../lib/packsAdmin'
 
 const KIND: Record<string, string> = { read: 'Read', review: 'Spot the bugs', fix: 'Fix', build: 'Build', test: 'Write tests' }
+const levelName = (l: string) => STAGE_LEVELS.find((x) => x.id === l)?.label ?? l
 const why = (e: unknown) => (e instanceof SimError ? e.message.match(/Code \d+: (.+)\)$/)?.[1] ?? e.message : 'Something went wrong. Please try again.')
 
 /** Roles and the tests they are made of. A role's pool is every project added to it; recruiters pick skills and the stages follow. */
@@ -75,6 +77,7 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
       <section aria-labelledby="pool" className="space-y-3">
         <h2 id="pool" className="text-2xl">Tests in this role</h2>
         {pack.projects.length === 0 && <Card><p className="text-muted">{pack.simParts > 0 ? 'This role is made of simulations, not hands-on tests.' : 'No tests yet. Add one below.'}</p></Card>}
+        {pack.projects.length > 0 && <Pool pack={pack} />}
         <ul className="space-y-3">
           {pack.projects.map((p) => (
             <li key={p.slug} className="rounded-3xl border border-line bg-white p-5">
@@ -82,6 +85,7 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{p.title}</p>
                   <p className="text-sm text-muted">{p.stages} stages · about {p.minutes} min · version {p.version}</p>
+                  <LevelCounts levels={p.levels} noLevel={p.noLevel} />
                 </div>
                 <Button type="button" variant="ghost" onClick={() => void getKit(p.slug).then((r) => downloadJson(`${p.slug}.json`, r.content)).catch(() => setError('Could not download the file.'))}>Download file</Button>
                 <Button type="button" variant="ghost" disabled={remove.isPending || pack.projects.length < 2} onClick={() => { if (window.confirm(`Take “${p.title}” out of ${pack.name}? Tests already made keep working.`)) remove.mutate(p.slug) }}>Remove</Button>
@@ -105,6 +109,7 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 font-semibold">{a.title}{a.used && <Pill>In another role</Pill>}{poolSkills.size > 0 && shared === 0 && <Pill tone="warn">No skills in common</Pill>}</p>
                       <p className="text-sm text-muted">{a.stages} stages · about {a.minutes} min</p>
+                      <LevelCounts levels={a.levels} noLevel={a.noLevel} />
                       <div className="mt-2 flex flex-wrap gap-1.5">{a.skills.map((s) => <Pill key={s.id} tone={poolSkills.has(s.id) ? 'good' : 'plain'}>{s.label}</Pill>)}</div>
                     </div>
                     <Button type="button" disabled={add.isPending} onClick={() => add.mutate(a.slug)}>Add to {pack.name}</Button>
@@ -131,17 +136,24 @@ function RoleView({ pack, available }: { pack: PackRow; available: Available[] }
 function Candidate({ pack }: { pack: PackRow }) {
   const all = [...new Map(pack.projects.flatMap((p) => p.skills).map((s) => [s.id, s.label])).entries()].map(([id, label]) => ({ id, label }))
   const [skills, setSkills] = useState<string[]>([])
+  const [level, setLevel] = useState<StageLevel>('mid')
   const [width, setWidth] = useState<'phone' | 'desktop'>('phone')
-  const picked = useQuery({ queryKey: ['admin', 'pick', pack.slug, skills, pack.projects.map((p) => p.slug).join()], queryFn: () => pickStages(pack.slug, skills), placeholderData: (x) => x })
+  const picked = useQuery({ queryKey: ['admin', 'pick', pack.slug, skills, level, pack.projects.map((p) => `${p.slug}${p.version}`).join()], queryFn: () => pickStages(pack.slug, skills, level), placeholderData: (x) => x })
   const toggle = (id: string) => setSkills((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
-  const src = `/admin/preview/${pack.slug}?name=${encodeURIComponent(pack.name)}&skills=${skills.join(',')}`
+  const src = `/admin/preview/${pack.slug}?name=${encodeURIComponent(pack.name)}&skills=${skills.join(',')}&level=${level}`
   const label = Object.fromEntries(all.map((s) => [s.id, s.label]))
 
   return (
     <section aria-labelledby="cand" className="space-y-4">
       <div>
         <h2 id="cand" className="text-2xl">What a candidate gets</h2>
-        <p className="mt-1 text-muted">Tick the skills a recruiter would choose. With none ticked, every skill is included.</p>
+        <p className="mt-1 text-muted">Choose the level of the job and the skills a recruiter would pick. With no skills ticked, every skill is included.</p>
+      </div>
+      <div role="group" aria-label="Job level" className="flex flex-wrap gap-2">
+        {STAGE_LEVELS.map((l) => (
+          <button key={l.id} type="button" aria-pressed={level === l.id} onClick={() => setLevel(l.id)}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${level === l.id ? 'border-ink bg-ink text-paper' : 'border-line bg-white hover:border-ink'}`}>{l.label}</button>
+        ))}
       </div>
       <div className="flex flex-wrap gap-2">
         {all.map((s) => (
@@ -155,13 +167,14 @@ function Candidate({ pack }: { pack: PackRow }) {
           <ol className="mt-3 space-y-2 text-sm">
             {picked.data.stages.map((s, i) => (
               <li key={`${s.kit}${s.id}`} className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-semibold">{i + 1}. {s.title}</span><Pill>{KIND[s.kind] ?? s.kind}</Pill><span className="text-muted">{s.minutes} min · {s.skills.map((k) => label[k] ?? k).join(', ')}</span>
+                <span className="font-semibold">{i + 1}. {s.title}</span><Pill>{KIND[s.kind] ?? s.kind}</Pill>{s.level && <Pill tone={s.level === level ? 'good' : 'plain'}>{levelName(s.level)}</Pill>}<span className="text-muted">{s.minutes} min · {s.skills.map((k) => label[k] ?? k).join(', ')}</span>
                 {pack.projects.length > 1 && <span className="text-muted">· {s.kitTitle}</span>}
               </li>
             ))}
           </ol>
         </Card>
       )}
+      {picked.data && picked.data.uncovered.length > 0 && <p role="alert" className="text-sm font-semibold text-accent">No {levelName(level).toLowerCase()} stage checks {picked.data.uncovered.map((u) => u.label).join(', ')} yet. Add a test with stages for it.</p>}
       {picked.isError && <p role="alert" className="font-semibold text-accent">Could not work out the stages.</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,5 +193,30 @@ function Candidate({ pack }: { pack: PackRow }) {
       </div>
       <p className="text-sm text-muted">Nothing here is saved. Run works, and the marking screen is not shown.</p>
     </section>
+  )
+}
+
+/** How many stages of a project sit at each level. */
+function LevelCounts({ levels, noLevel }: { levels: Record<StageLevel, number>; noLevel: number }) {
+  return (
+    <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+      {STAGE_LEVELS.map((l) => <Pill key={l.id} tone={levels[l.id] > 0 ? 'good' : 'plain'}>{l.label} {levels[l.id]}</Pill>)}
+      {noLevel > 0 && <Pill tone="warn">{noLevel} without a level</Pill>}
+    </p>
+  )
+}
+
+/** The role's difficulty pool: stages at each level, across all its tests. A level with nothing in it has to borrow from the next one. */
+function Pool({ pack }: { pack: PackRow }) {
+  const total = Object.fromEntries(STAGE_LEVELS.map((l) => [l.id, pack.projects.reduce((n, p) => n + p.levels[l.id], 0)])) as Record<StageLevel, number>
+  return (
+    <div className="grid grid-cols-4 gap-2" aria-label="Stages at each level">
+      {STAGE_LEVELS.map((l) => (
+        <div key={l.id} className={`rounded-2xl border p-3 text-center ${total[l.id] === 0 ? 'border-accent/40 bg-accent-soft' : 'border-line bg-white'}`}>
+          <p className="text-2xl font-extrabold leading-none">{total[l.id]}</p>
+          <p className="mt-1 text-xs font-semibold text-muted">{l.label}</p>
+        </div>
+      ))}
+    </div>
   )
 }

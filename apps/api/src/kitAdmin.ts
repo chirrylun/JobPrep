@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { CodeError, Kit, checkKit, runStage, viewKitAttempt } from '@jobprep/code'
+import { CodeError, Kit, STAGE_LEVELS, checkKit, runStage, viewKitAttempt } from '@jobprep/code'
 import type { KitRow, KitStore } from '@jobprep/code'
 import example from '../../../packages/code/kits/backend-orders.json'
 
@@ -124,8 +124,8 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
   //   GET    /admin/packs                      every role with its projects, plus the published projects that could be added
   //   POST   /admin/packs/:slug/projects {kit} add a published project to the role's pool
   //   POST   /admin/packs/:slug/projects/:kit/remove  take a project out of the pool
-  //   POST   /admin/packs/:slug/pick {skills?} the stages a candidate would get for those skills, and the minutes
-  //   POST   /admin/packs/:slug/preview {skills?}       the candidate's screen for that pick (nothing saved)
+  //   POST   /admin/packs/:slug/pick {skills?, level?} the stages a candidate would get for those skills, and the minutes
+  //   POST   /admin/packs/:slug/preview {skills?, level?}  the candidate's screen for that pick (nothing saved)
   //   POST   /admin/packs/:slug/preview/run {kit, stage, code}  run the visible checks of one stage
   type Mod = { kind?: string; slug: string; weight?: number; skills?: string[] }
   const packSlug = z.object({ slug: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/) })
@@ -137,13 +137,15 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
   const brief = (k: Kit, version: number) => ({
     slug: k.id, title: k.title, track: k.track, version, stages: k.stages.length, minutes: minutesFor(k),
     skills: k.skills.map((s) => ({ id: s.id, label: s.label })),
+    levels: Object.fromEntries(STAGE_LEVELS.map((l) => [l, k.stages.filter((s) => s.level === l).length])) as Record<(typeof STAGE_LEVELS)[number], number>,
+    noLevel: k.stages.filter((s) => !s.level).length,
   })
   const loadPack = async (slug: string) => {
     const { data } = await db.from('role_packs').select('slug, name, area, status, modules').eq('slug', slug).maybeSingle()
     return data
   }
-  const picked = async (modules: Mod[], skills: string[] | null) => {
-    const { data, error } = await db.rpc('_pack_pick', { p_modules: modules, p_skills: skills && skills.length ? skills : null })
+  const picked = async (modules: Mod[], skills: string[] | null, level: string | null = null) => {
+    const { data, error } = await db.rpc('_pack_pick', { p_modules: modules, p_skills: skills && skills.length ? skills : null, p_level: level })
     if (error) throw new Error('pick failed')
     return (data ?? []) as { slug: string; stage_id: string; minutes: number; skills: string[] }[]
   }
@@ -205,23 +207,27 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
     return { ok: true }
   })
 
-  const pickBody = z.object({ skills: z.array(z.string().max(60)).max(30).optional() })
+  const pickBody = z.object({ skills: z.array(z.string().max(60)).max(30).optional(), level: z.enum(STAGE_LEVELS).optional() })
   app.post('/admin/packs/:slug/pick', async (req, reply) => {
     if (!(await admin(req, reply))) return
     const p = packSlug.safeParse(req.params); const b = pickBody.safeParse(req.body ?? {})
     if (!p.success || !b.success) return reply.code(400).send({ error: 'Bad request' })
     const pack = await loadPack(p.data.slug)
     if (!pack) return reply.code(404).send({ error: 'Not found' })
-    const rows = await picked((pack.modules ?? []) as Mod[], b.data.skills ?? null)
-    const titles = new Map<string, string>()
-    const stages: { kit: string; kitTitle: string; id: string; title: string; kind: string; minutes: number; skills: string[] }[] = []
+    const mods = (pack.modules ?? []) as Mod[]
+    const rows = await picked(mods, b.data.skills ?? null, b.data.level ?? null)
+    const stages: { kit: string; kitTitle: string; id: string; title: string; kind: string; level: string | null; minutes: number; skills: string[] }[] = []
+    const labels = new Map<string, string>()
+    for (const m of mods) { const k = m.kind === 'code' ? await publishedKit(m.slug) : null; k?.kit.skills.forEach((x) => labels.set(x.id, x.label)) }
     for (const r of rows) {
       const k = await publishedKit(r.slug); if (!k) continue
-      titles.set(r.slug, k.kit.title)
       const s = k.kit.stages.find((x) => x.id === r.stage_id); if (!s) continue
-      stages.push({ kit: r.slug, kitTitle: k.kit.title, id: s.id, title: s.title, kind: s.kind, minutes: r.minutes, skills: r.skills })
+      stages.push({ kit: r.slug, kitTitle: k.kit.title, id: s.id, title: s.title, kind: s.kind, level: s.level ?? null, minutes: r.minutes, skills: r.skills })
     }
-    return { stages, minutes: stages.reduce((n, s) => n + s.minutes, 0) }
+    const covered = new Set(stages.flatMap((s) => s.skills))
+    const wanted = b.data.skills?.length ? b.data.skills : [...labels.keys()]
+    const uncovered = wanted.filter((id) => !covered.has(id)).map((id) => ({ id, label: labels.get(id) ?? id }))
+    return { stages, minutes: stages.reduce((n, s) => n + s.minutes, 0), uncovered }
   })
 
   const clockFor = (mins: number) => ({ now: Date.now(), endsAt: Date.now() + mins * 60_000 })
@@ -231,8 +237,8 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
     if (!p.success || !b.success) return reply.code(400).send({ error: 'Bad request' })
     const pack = await loadPack(p.data.slug)
     if (!pack) return reply.code(404).send({ error: 'Not found' })
-    const rows = await picked((pack.modules ?? []) as Mod[], b.data.skills ?? null)
-    if (rows.length === 0) return reply.code(422).send({ error: 'No stages match these skills.' })
+    const rows = await picked((pack.modules ?? []) as Mod[], b.data.skills ?? null, b.data.level ?? null)
+    if (rows.length === 0) return reply.code(422).send({ error: 'No stages match this level and these skills.' })
     const kits = [...new Set(rows.map((r) => r.slug))]
     const stages: unknown[] = []
     for (const slug of kits) {

@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 
 export type WorkMode = 'onsite' | 'hybrid' | 'remote'
 export type JobType = 'full-time' | 'part-time' | 'contract' | 'internship'
-export type JobLevel = 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
+export type JobLevel = 'entry' | 'junior' | 'mid' | 'senior'
 
 export const WORK_MODE: { value: WorkMode; label: string }[] = [
   { value: 'onsite', label: 'On site' }, { value: 'hybrid', label: 'Hybrid' }, { value: 'remote', label: 'Remote' },
@@ -14,7 +14,7 @@ export const JOB_TYPE: { value: JobType; label: string }[] = [
 ]
 export const JOB_LEVEL: { value: JobLevel; label: string }[] = [
   { value: 'entry', label: 'Entry' }, { value: 'junior', label: 'Junior' }, { value: 'mid', label: 'Mid-level' },
-  { value: 'senior', label: 'Senior' }, { value: 'lead', label: 'Lead' },
+  { value: 'senior', label: 'Senior' },
 ]
 export const labelOf = <T extends string>(list: { value: T; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? v
 

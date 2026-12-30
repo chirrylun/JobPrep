@@ -12,7 +12,7 @@ type Target = { user_id: string; email: string; name: string | null; token: stri
 const APP_URL = () => (process.env.APP_URL ?? 'http://localhost:5173').replace(/\/$/, '')
 const API_URL = () => (process.env.API_PUBLIC_URL ?? '').replace(/\/$/, '')
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
 const WORD = ['', 'Easy', 'Medium', 'Hard']
 

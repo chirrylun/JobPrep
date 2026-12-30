@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Stars from './Stars'
 import type { PublicTest } from '../lib/tests'
 
-const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior', lead: 'Lead' }
+const LEVEL: Record<string, string> = { entry: 'Entry', junior: 'Junior', mid: 'Mid-level', senior: 'Senior' }
 const chip = 'rounded-full bg-chip px-3 py-1 text-xs font-bold uppercase tracking-wide'
 
 /** One recruiter test on a list. */

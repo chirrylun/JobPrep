@@ -9,12 +9,15 @@ const Skill = z.string().regex(/^[a-z0-9_]{2,40}$/)
 const Limits = z.object({ timeMs: z.number().int().min(50).max(5000).default(1000), memoryMb: z.number().int().min(4).max(128).default(32) }).default({ timeMs: 1000, memoryMb: 32 })
 const Json = z.json()
 
+export const STAGE_LEVELS = ['entry', 'junior', 'mid', 'senior'] as const
 const Common = {
   id, title: z.string().min(3).max(100), intro: z.string().max(1500).default(''),
   /** Time for this stage. Left out, it is estimated from the kind of stage. */
   minutes: z.number().int().min(2).max(60).optional(),
   /** Stages with the same slot test the same thing in different words, so a test uses only one of them. */
   slot: id.optional(),
+  /** How hard the stage is. A role at this level gets stages of this level first, then the next one up or down. */
+  level: z.enum(STAGE_LEVELS).optional(),
 }
 
 /** Show some code and ask what a call returns. The answer is worked out by running the code, never typed in by an author. */
