@@ -10,7 +10,7 @@ const uniq = (a: string[]) => [...new Set(a)]
 export const CATEGORIES: Category[] = [
   { id: 'software', label: 'Software engineering', hint: 'Frontend, backend, mobile and more', roles: [
     { id: 'frontend', label: 'Frontend developer', aliases: ['frontend', 'front end', 'react developer', 'ui developer'], skills: SKILLS.frontend },
-    { id: 'backend', label: 'Backend developer', aliases: ['backend', 'back end', 'api developer', 'node developer'], skills: SKILLS.backend },
+    { id: 'backend', label: 'Backend developer', pack: 'backend-developer', aliases: ['backend', 'back end', 'api developer', 'node developer'], skills: SKILLS.backend },
     { id: 'fullstack', label: 'Full-stack developer', aliases: ['full stack', 'fullstack', 'software engineer', 'web developer'], skills: uniq([...SKILLS.frontend, ...SKILLS.backend]) },
     { id: 'mobile', label: 'Mobile developer', aliases: ['android', 'ios', 'flutter', 'react native'], skills: ['React Native', 'Flutter', 'Swift', 'Kotlin', 'Android', 'iOS', 'TypeScript', 'REST APIs', 'Firebase', 'App store publishing', 'Testing', 'Git & GitHub'] },
     { id: 'devops', label: 'DevOps engineer', aliases: ['devops', 'cloud engineer', 'site reliability'], skills: ['Linux', 'Docker', 'Kubernetes', 'CI/CD', 'Cloud (AWS, GCP...)', 'Terraform', 'Monitoring', 'Networking', 'Security', 'Scripting', 'Git & GitHub'] },
