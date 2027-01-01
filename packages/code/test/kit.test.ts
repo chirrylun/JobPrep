@@ -95,12 +95,12 @@ test('the senior backend project passes its own check and every stage is senior'
   assert.ok(Kit.parse(ledger).stages.every((s) => s.level === 'senior'))
 })
 
-for (const file of ['backend-stock', 'backend-webhooks']) {
+for (const file of ['backend-stock', 'backend-cart', 'backend-webhooks']) {
   test(`${file}: the project passes its own check and every stage has the right level`, async () => {
     const k = JSON.parse(fs.readFileSync(new URL(`../kits/${file}.json`, import.meta.url), 'utf8'))
     const r = await checkKit(k)
     assert.deepEqual(r.problems, []); assert.ok(r.ok)
-    const level = file === 'backend-stock' ? 'entry' : 'mid'
+    const level = ({ 'backend-stock': 'entry', 'backend-cart': 'junior', 'backend-webhooks': 'mid' } as Record<string, string>)[file]
     for (const s of k.stages) assert.equal(s.level, level)
     assert.ok(fs.statSync(new URL(`../kits/${file}.json`, import.meta.url)).size < 60_000, 'the file stays small enough to upload')
   })
