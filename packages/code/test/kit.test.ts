@@ -87,3 +87,10 @@ test('a skill with too few checks stops the project', async () => {
   thin.skills.push({ id: 'security', label: 'Security' })
   assert.match((await checkKit(thin)).problems.map((p) => p.message).join(), /"security"/)
 })
+
+const ledger = JSON.parse(fs.readFileSync(new URL('../kits/backend-ledger.json', import.meta.url), 'utf8'))
+test('the senior backend project passes its own check and every stage is senior', async () => {
+  const r = await checkKit(ledger)
+  assert.deepEqual(r.problems, []); assert.ok(r.ok)
+  assert.ok(Kit.parse(ledger).stages.every((s) => s.level === 'senior'))
+})
