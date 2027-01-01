@@ -226,5 +226,5 @@ const kit = {
       ] },
   ],
 }
-fs.writeFileSync(new URL('./backend-ledger.json', import.meta.url), JSON.stringify(kit, null, 2))
+fs.writeFileSync(new URL('./backend-ledger.json', import.meta.url), JSON.stringify(kit))
 console.log('written', JSON.stringify(kit).length, 'bytes')
