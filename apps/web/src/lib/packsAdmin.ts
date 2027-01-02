@@ -10,6 +10,7 @@ export type PickedStage = { kit: string; kitTitle: string; id: string; title: st
 
 export const PACKS_KEY = ['admin', 'packs'] as const
 export const listPacks = () => call<{ packs: PackRow[]; available: Available[] }>('GET', '/admin/packs')
+export const createRole = (r: { name: string; area: string; aliases: string[] }) => call<{ slug: string }>('POST', '/admin/packs', r)
 export const addProject = (pack: string, kit: string) => call<{ ok: true }>('POST', `/admin/packs/${pack}/projects`, { kit })
 export const removeProject = (pack: string, kit: string) => call<{ ok: true }>('POST', `/admin/packs/${pack}/projects/${kit}/remove`)
 export const pickStages = (pack: string, skills: string[], level: StageLevel) => call<{ stages: PickedStage[]; minutes: number; uncovered: { id: string; label: string }[] }>('POST', `/admin/packs/${pack}/pick`, { skills, level })

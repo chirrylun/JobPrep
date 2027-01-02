@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../components/Button'
 import { Card } from '../app/Card'
@@ -7,11 +7,11 @@ import { SimError } from '../lib/sim'
 import { Pill } from './ui'
 import ProjectUploader from './ProjectUploader'
 import { KITS_KEY, downloadJson, getKit } from '../lib/kitAdmin'
-import { PACKS_KEY, addProject, listPacks, pickStages, removeProject } from '../lib/packsAdmin'
+import { PACKS_KEY, addProject, createRole, listPacks, pickStages, removeProject } from '../lib/packsAdmin'
 import { STAGE_LEVELS } from '../lib/packsAdmin'
 import type { Available, PackRow, StageLevel } from '../lib/packsAdmin'
 
-const KIND: Record<string, string> = { read: 'Read', review: 'Spot the bugs', fix: 'Fix', build: 'Build', test: 'Write tests' }
+const KIND: Record<string, string> = { read: 'Read', review: 'Spot the bugs', fix: 'Fix', build: 'Build', test: 'Write tests', component: 'React component' }
 const levelName = (l: string) => STAGE_LEVELS.find((x) => x.id === l)?.label ?? l
 const why = (e: unknown) => (e instanceof SimError ? e.message.match(/Code \d+: (.+)\)$/)?.[1] ?? e.message : 'Something went wrong. Please try again.')
 
@@ -33,6 +33,7 @@ function RoleList({ packs }: { packs: PackRow[] }) {
         <h1 className="text-4xl leading-[1.05]">Roles</h1>
         <p className="mt-2 text-lg text-muted">Each role has a pool of tests. Open a role to add a test, see what a candidate gets and preview it.</p>
       </div>
+      <NewRole areas={[...new Set(packs.map((p) => p.area))]} />
       <ul className="grid gap-3 sm:grid-cols-2">
         {packs.map((p) => (
           <li key={p.slug}>
@@ -48,8 +49,42 @@ function RoleList({ packs }: { packs: PackRow[] }) {
           </li>
         ))}
       </ul>
-      
     </div>
+  )
+}
+
+/** The "+" on the roles list. A new role is empty; open it and upload its first test. */
+function NewRole({ areas }: { areas: string[] }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [area, setArea] = useState('')
+  const [aliases, setAliases] = useState('')
+  const [error, setError] = useState('')
+  const go = useNavigate()
+  const qc = useQueryClient()
+  const make = useMutation({
+    mutationFn: () => createRole({ name: name.trim(), area: area.trim(), aliases: aliases.split(',').map((a) => a.trim()).filter(Boolean) }),
+    onSuccess: async (r) => { await qc.invalidateQueries({ queryKey: PACKS_KEY }); go(`/admin/roles/${r.slug}`) },
+    onError: (e) => setError(why(e)),
+  })
+  if (!open) return <Button type="button" onClick={() => setOpen(true)}>+ Add a role</Button>
+  const field = 'mt-1 w-full rounded-xl border border-line px-3 py-2 font-normal outline-none focus:border-ink'
+  return (
+    <form className="max-w-xl space-y-3 rounded-3xl border border-line bg-white p-5" onSubmit={(e) => { e.preventDefault(); setError(''); make.mutate() }}>
+      <h2 className="text-xl">New role</h2>
+      <label className="block text-sm font-semibold">Role name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Frontend developer" maxLength={60} required className={field} /></label>
+      <label className="block text-sm font-semibold">Area<input value={area} onChange={(e) => setArea(e.target.value)} list="role-areas" placeholder="Tech" maxLength={40} required className={field} /></label>
+      <datalist id="role-areas">{areas.map((a) => <option key={a} value={a} />)}</datalist>
+      <label className="block text-sm font-semibold">Other names for this role <span className="font-normal text-muted">(optional, separated by commas)</span>
+        <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="front-end engineer, react developer, ui developer" className={field} />
+      </label>
+      <p className="text-sm text-muted">Jobs with these titles are matched to this role. The role stays hidden from recruiters until you add its first test.</p>
+      {error && <p role="alert" className="font-semibold text-accent">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={make.isPending || name.trim().length < 2 || area.trim().length < 2}>{make.isPending ? 'Creating…' : 'Create role'}</Button>
+        <Button type="button" variant="ghost" onClick={() => { setOpen(false); setError('') }}>Cancel</Button>
+      </div>
+    </form>
   )
 }
 

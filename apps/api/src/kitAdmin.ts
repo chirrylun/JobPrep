@@ -178,6 +178,29 @@ export function registerKitAdminRoutes(app: FastifyInstance, db: SupabaseClient)
     return { packs: out, available }
   })
 
+  // A new, empty role. It stays out of recruiters' lists until a test is added, because a role with no tests is not "ready".
+  const newRole = z.object({
+    name: z.string().trim().min(2).max(60), area: z.string().trim().min(2).max(40),
+    aliases: z.array(z.string().trim().min(2).max(60)).max(20).default([]),
+  })
+  app.post('/admin/packs', async (req, reply) => {
+    if (!(await admin(req, reply))) return
+    const b = newRole.safeParse(req.body)
+    if (!b.success) return reply.code(400).send({ error: 'Give the role a name and an area.' })
+    const base = b.data.name.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
+    if (!/^[a-z][a-z0-9-]{1,49}$/.test(base)) return reply.code(400).send({ error: 'Start the name with a letter.' })
+    const { data: taken } = await db.from('role_packs').select('slug, name').ilike('name', b.data.name)
+    if (taken && taken.length > 0) return reply.code(409).send({ error: `There is already a role called ${taken[0].name}.` })
+    const { data: used } = await db.from('role_packs').select('slug').like('slug', `${base}%`)
+    const have = new Set((used ?? []).map((r) => r.slug))
+    let slug = base
+    for (let n = 2; have.has(slug); n++) slug = `${base}-${n}`
+    const aliases = [...new Set([b.data.name.toLowerCase(), ...b.data.aliases.map((a) => a.toLowerCase())])]
+    const { error } = await db.from('role_packs').insert({ slug, name: b.data.name, area: b.data.area, aliases, modules: [], status: 'published' })
+    if (error) return reply.code(500).send({ error: 'Could not save' })
+    return { slug }
+  })
+
   app.post('/admin/packs/:slug/projects', async (req, reply) => {
     if (!(await admin(req, reply))) return
     const p = packSlug.safeParse(req.params); const b = z.object({ kit: z.string().regex(slugOk) }).safeParse(req.body)
