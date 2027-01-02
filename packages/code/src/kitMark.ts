@@ -1,5 +1,6 @@
 import { same } from './compare'
-import { evaluate, runJs } from './exec'
+import { evaluate, runComponent, runJs } from './exec'
+import type { ComponentProblem } from './component'
 import { JsProblem } from './problem'
 import { evidenceOf, stageSkills } from './kit'
 import type { Kit, Stage } from './kit'
@@ -45,6 +46,8 @@ export function readAnswer(text: unknown, expected: unknown): { ok: boolean; val
 export const workProblem = (s: Extract<Stage, { kind: 'fix' | 'build' }>) =>
   JsProblem.parse({ id: `kit_${s.id}`, language: 'javascript', title: s.title, prompt: s.prompt, starter: s.starter, entry: s.entry, tests: s.tests, limits: s.limits, compare: s.compare })
 
+export const componentProblem = (s: Extract<Stage, { kind: 'component' }>): ComponentProblem => ({ entry: s.entry, tests: s.tests, limits: s.limits })
+
 export async function markStage(s: Stage, answer: unknown): Promise<Evidence[]> {
   const a = asObj(answer)
   const ev = evidenceOf(s)
@@ -70,6 +73,11 @@ export async function markStage(s: Stage, answer: unknown): Promise<Evidence[]> 
     case 'fix': case 'build': {
       if (typeof a.code !== 'string' || !a.code.trim()) return zero()
       const r = await runJs(a.code, workProblem(s))
+      return s.tests.map((t, i) => ({ skill: t.skill, weight: t.weight, got: r.checks.find((c) => c.index === i)?.status === 'pass' ? 1 : 0 }))
+    }
+    case 'component': {
+      if (typeof a.code !== 'string' || !a.code.trim()) return zero()
+      const r = await runComponent(a.code, componentProblem(s))
       return s.tests.map((t, i) => ({ skill: t.skill, weight: t.weight, got: r.checks.find((c) => c.index === i)?.status === 'pass' ? 1 : 0 }))
     }
     case 'test': {
@@ -124,6 +132,7 @@ export function kitView(kit: Kit, scope?: Scope) {
         case 'read': return { ...base, code: s.code, entry: s.entry, calls: s.items.map((i) => i.args) }
         case 'review': return { ...base, code: s.code, prompt: s.prompt }
         case 'fix': case 'build': return { ...base, prompt: s.prompt, entry: s.entry, starter: s.starter, examples: s.tests.filter((t) => !t.hidden).map((t) => ({ args: t.args, expected: t.expected })) }
+        case 'component': return { ...base, prompt: s.prompt, entry: s.entry, starter: s.starter, examples: [] as { args: unknown[]; expected: unknown }[], checks: s.tests.filter((t) => !t.hidden).map((t) => t.name ?? 'Check') }
         case 'test': return { ...base, prompt: s.prompt, code: s.code, entry: s.entry, maxCases: s.maxCases }
       }
     }),

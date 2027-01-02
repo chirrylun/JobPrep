@@ -1,7 +1,7 @@
 import { CodeError } from './attempt'
 import type { Clock } from './attempt'
-import { runJs } from './exec'
-import { includedStages, kitView, markKit, workProblem } from './kitMark'
+import { runComponent, runJs } from './exec'
+import { componentProblem, includedStages, kitView, markKit, workProblem } from './kitMark'
 import type { Scope } from './kitMark'
 import type { Answers, KitResult } from './kitMark'
 import type { Kit, Stage } from './kit'
@@ -31,7 +31,7 @@ export function cleanAnswer(s: Stage, raw: unknown): unknown {
   switch (s.kind) {
     case 'read': return { answers: (Array.isArray(a.answers) ? a.answers : []).slice(0, s.items.length).map((x) => (typeof x === 'string' ? x.slice(0, 500) : '')) }
     case 'review': return { lines: [...new Set((Array.isArray(a.lines) ? a.lines : []).filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 200))] }
-    case 'fix': case 'build': {
+    case 'fix': case 'build': case 'component': {
       if (typeof a.code === 'string' && a.code.length > 20_000) throw new CodeError(400, 'That is too much code.')
       return { code: typeof a.code === 'string' ? a.code : '' }
     }
@@ -54,8 +54,9 @@ export async function viewKitAttempt(kit: Kit, picked: Scope, store: KitStore, c
     stages: v.stages.map((s) => {
       const r = rows.find((x) => x.stageId === s.id)
       const saved = (r?.answer ?? null) as Record<string, unknown> | null
-      const withCode = (s.kind === 'fix' || s.kind === 'build') && typeof saved?.code === 'string' && saved.code ? { starter: saved.code } : {}
-      return { ...s, ...withCode, saved: s.kind === 'fix' || s.kind === 'build' ? null : saved, submitted: r?.submitted ?? false, runsLeft: Math.max(0, KIT_MAX_RUNS - (r?.runs ?? 0)) }
+      const isCode = s.kind === 'fix' || s.kind === 'build' || s.kind === 'component'
+      const withCode = isCode && typeof saved?.code === 'string' && saved.code ? { starter: saved.code } : {}
+      return { ...s, ...withCode, saved: isCode ? null : saved, submitted: r?.submitted ?? false, runsLeft: Math.max(0, KIT_MAX_RUNS - (r?.runs ?? 0)) }
     }),
   }
 }
@@ -74,7 +75,7 @@ export async function saveStage(kit: Kit, picked: Scope, store: KitStore, clock:
 /** "Run" in a fix or build stage: the visible checks only. */
 export async function runStage(kit: Kit, picked: Scope, store: KitStore, clock: Clock, id: string, code: string) {
   const s = stageOf(kit, picked, id)
-  if (s.kind !== 'fix' && s.kind !== 'build') throw new CodeError(400, 'This stage has nothing to run.')
+  if (s.kind !== 'fix' && s.kind !== 'build' && s.kind !== 'component') throw new CodeError(400, 'This stage has nothing to run.')
   const clean = cleanAnswer(s, { code }) as { code: string }
   const r = (await store.rows()).find((x) => x.stageId === id)
   if (r?.submitted) throw new CodeError(409, 'You already handed this one in.')
@@ -82,6 +83,10 @@ export async function runStage(kit: Kit, picked: Scope, store: KitStore, clock: 
   if ((r?.runs ?? 0) >= KIT_MAX_RUNS) throw new CodeError(429, 'You have used all your runs for this one.')
   if (r?.lastRunAt && clock.now - r.lastRunAt < KIT_MIN_GAP_MS) throw new CodeError(429, 'Wait a moment before running again.')
   await store.save(id, { answer: clean, runs: (r?.runs ?? 0) + 1, lastRunAt: clock.now })
+  if (s.kind === 'component') {
+    const c = await runComponent(clean.code, componentProblem(s), 'visible')
+    return { checks: c.checks.map((x) => ({ index: x.index, name: x.name, status: x.status, detail: x.detail })), output: c.output, message: c.message }
+  }
   const res = await runJs(clean.code, workProblem(s), 'visible')
   return { checks: res.checks.map((c) => ({ index: c.index, name: c.name, status: c.status, detail: c.detail })), output: res.output, message: res.message }
 }

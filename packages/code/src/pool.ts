@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import type { Attempt } from './js'
 import type { Exec } from './exec'
+import type { ComponentProblem } from './component'
 import type { JsProblem, Problem, RunResult } from './problem'
 
 export type Pool = { workerFile?: URL; maxParallel?: number; maxQueue?: number; hardMs?: number }
@@ -8,6 +9,7 @@ export type Limits = { timeMs: number; memoryMb: number }
 export type Task =
   | { op: 'problem'; problem: Problem; code: string; only?: 'visible' }
   | { op: 'runJs'; problem: JsProblem; code: string; only?: 'visible' }
+  | { op: 'component'; problem: ComponentProblem; code: string; only?: 'visible' }
   | { op: 'evaluate'; code: string; entry: string; argsList: unknown[][]; limits?: Limits }
 
 /** Raised when too many runs are already waiting. The caller decides how to tell the person. */
@@ -59,6 +61,7 @@ export function pooledExecutor(o: Pool = {}): Exec {
   const hard = o.hardMs ?? 15_000
   return {
     runJs: (code, problem, only) => runTask({ op: 'runJs', code, problem, only }, hard, o, only === 'visible' ? 'limit' : 'wait', SLOW),
+    runComponent: (code, problem, only) => runTask({ op: 'component', code, problem, only }, hard, o, only === 'visible' ? 'limit' : 'wait', SLOW),
     evaluate: (code, entry, argsList, limits) => runTask<Attempt[]>(
       { op: 'evaluate', code, entry, argsList, limits },
       Math.max(hard, argsList.length * (limits?.timeMs ?? 1000) + 3000), o, 'wait',

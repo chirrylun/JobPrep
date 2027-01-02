@@ -41,11 +41,11 @@ test('a candidate pressing Run can be refused when the line is long, marking is 
 test('the rest of the package follows whichever executor is installed', async () => {
   let calls = 0
   const ex = pooledExecutor({ hardMs: 5000 })
-  setExecutor({ runJs: (...a) => { calls++; return ex.runJs(...a) }, evaluate: (...a) => { calls++; return ex.evaluate(...a) } })
+  setExecutor({ runJs: (...a) => { calls++; return ex.runJs(...a) }, evaluate: (...a) => { calls++; return ex.evaluate(...a) }, runComponent: ex.runComponent })
   try {
     await evaluate('function f(n){ return n }', 'f', [[1]])
     assert.equal(calls, 1)
   } finally {
-    setExecutor({ runJs: (await import('../src/js')).runJs, evaluate: (await import('../src/js')).evaluate })
+    setExecutor({ runJs: (await import('../src/js')).runJs, evaluate: (await import('../src/js')).evaluate, runComponent: (await import('../src/component')).runComponent })
   }
 })

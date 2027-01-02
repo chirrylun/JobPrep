@@ -1,4 +1,5 @@
-import { evaluate, runJs } from './exec'
+import { evaluate, runComponent, runJs } from './exec'
+import { componentProblem } from './kitMark'
 import { same } from './compare'
 import { Kit, evidenceOf } from './kit'
 import type { Stage } from './kit'
@@ -81,6 +82,25 @@ async function checkStage(s: Stage, problems: Finding[], warnings: Finding[], ti
       else if (s.kind === 'build' && start.score > 40) warn(`The starter already passes ${start.score}% of the checks.`)
       if (s.kind === 'fix' && s.tests.filter((t) => !t.hidden).every((_, i) => start.checks[i]?.status === 'pass')) warn('The visible checks all pass on the broken starter, so the candidate cannot see the bug.')
       if (!s.tests.some((t) => t.hidden)) warn('There are no hidden checks, so hard-coding the visible answers would pass.')
+      return
+    }
+    case 'component': {
+      const p = componentProblem(s)
+      const t0 = Date.now()
+      const ref = await runComponent(s.reference, p)
+      timings[s.id] = Date.now() - t0
+      if (ref.score < 100 || ref.message) {
+        const fails = ref.checks.filter((c) => c.status !== 'pass').map((c) => `${c.index + 1} (${c.status})`)
+        bad(ref.message ? `The model solution does not run: ${ref.message}` : `The model solution fails check${fails.length > 1 ? 's' : ''} ${fails.join(', ')}.`)
+      }
+      const start = await runComponent(s.starter, p)
+      if (start.score >= 100) bad('The starter already passes every check, so there is nothing to do.')
+      for (const t of s.traps) {
+        const r = await runComponent(t.code, p)
+        if (r.score >= 100) bad(`The wrong version "${t.id}" passes every check, so the checks cannot tell it from a good one.`)
+      }
+      if (s.tests.some((t) => !t.hidden && !t.name)) warn('A visible check has no name, so the candidate cannot tell what it tests.')
+      if (!s.tests.some((t) => t.hidden)) warn('There are no hidden checks, so making the visible ones pass would be enough.')
       return
     }
     case 'test': {

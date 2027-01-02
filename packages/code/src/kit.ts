@@ -67,7 +67,41 @@ export const TestStage = z.object({
   limits: Limits,
 })
 
-export const Stage = z.discriminatedUnion('kind', [ReadStage, ReviewStage, FixStage, BuildStage, TestStage])
+/** The steps a component check may use, and the questions it may ask. The harness that runs them is `component/harness.js`. */
+export const STEP_KEYS = ['render', 'rerender', 'unmount', 'click', 'type', 'set', 'select', 'press', 'tab', 'focus', 'submit', 'wait', 'mark', 'nothing', 'q'] as const
+export const QUESTIONS = ['text', 'count', 'names', 'texts', 'prop', 'value', 'role', 'name', 'focused', 'calls', 'fetches', 'renders', 'timers', 'storage', 'title'] as const
+const Step = z.record(z.string(), Json).refine((st) => {
+  const acts = STEP_KEYS.filter((k) => k in st)
+  if (acts.length !== 1) return false
+  if (acts[0] !== 'q') return !('is' in st || 'atMost' in st || 'atLeast' in st)
+  return (QUESTIONS as readonly string[]).includes(String(st.q)) && ['is', 'atMost', 'atLeast'].some((k) => k in st)
+}, 'A step needs exactly one action, or one question with an expected answer (is, atMost or atLeast).')
+const ComponentCheck = z.object({
+  /** Shown to the candidate when the check is visible, so say what should happen in plain words. */
+  name: z.string().max(100).optional(),
+  skill: Skill, hidden: z.boolean().default(false), weight: z.number().positive().max(10).default(1),
+  /** What the component starts with. A string like "$spy:onSave" becomes a function that records its calls. */
+  props: z.record(z.string(), Json).optional(),
+  /** Answers the fake network gives, in order for the same address and method. */
+  net: z.array(z.object({ url: z.string().max(300), method: z.string().max(8).optional(), json: Json.optional(), status: z.number().int().min(100).max(599).optional(), delay: z.number().int().min(0).max(60_000).optional(), fail: z.boolean().optional() })).max(12).optional(),
+  storage: z.record(z.string(), z.string()).optional(),
+  steps: z.array(Step).min(1).max(60),
+}).refine((c) => c.steps.some((st) => 'q' in st), 'A check must ask at least one question.')
+
+/** A real React component, run without a browser. Checks are plain data: steps like click, type and wait, and questions about what is on the screen. */
+export const ComponentStage = z.object({
+  ...Common, kind: z.literal('component'),
+  prompt: z.string().min(10).max(3000),
+  /** The name of the component the candidate must export. */
+  entry: z.string().regex(/^[A-Za-z_$][\w$]*$/).default('App'),
+  starter: z.string().max(6000), reference: z.string().min(10).max(6000),
+  /** Plausible wrong versions. Each one must fail at least one check, which proves the checks can tell good from bad. */
+  traps: z.array(z.object({ id, code: z.string().min(10).max(6000) })).max(6).default([]),
+  tests: z.array(ComponentCheck).min(1).max(30),
+  limits: Limits,
+})
+
+export const Stage = z.discriminatedUnion('kind', [ReadStage, ReviewStage, FixStage, BuildStage, TestStage, ComponentStage])
 export const Kit = z.object({
   schemaVersion: z.literal(1),
   id, title: z.string().min(3).max(100),
@@ -84,7 +118,7 @@ export function evidenceOf(s: Stage): { skill: string; weight: number }[] {
   switch (s.kind) {
     case 'read': return s.items.map((i) => ({ skill: i.skill, weight: i.weight }))
     case 'review': return [{ skill: s.skill, weight: 1 }]
-    case 'fix': case 'build': return s.tests.map((t) => ({ skill: t.skill, weight: t.weight }))
+    case 'fix': case 'build': case 'component': return s.tests.map((t) => ({ skill: t.skill, weight: t.weight }))
     case 'test': return s.bugs.map(() => ({ skill: s.skill, weight: 1 }))
   }
 }
