@@ -6,19 +6,22 @@ import { markKit } from '../src/kitMark'
 import { runComponent } from '../src/component'
 import { Kit } from '../src/kit'
 
-const shop = JSON.parse(readFileSync(new URL('../kits/frontend-shop.json', import.meta.url), 'utf8'))
+const shop = JSON.parse(readFileSync(new URL('../kits/frontend-entry.json', import.meta.url), 'utf8'))
 const kit = Kit.parse(shop)
 const stage = (id: string) => kit.stages.find((s) => s.id === id) as Extract<(typeof kit.stages)[number], { kind: 'component' }>
 
-test('the shop project passes its own check and stays small', async () => {
+test('the entry frontend project passes its own check and stays small', async () => {
   const r = await checkKit(shop)
   assert.deepEqual(r.problems, [])
-  assert.ok(readFileSync(new URL('../kits/frontend-shop.json', import.meta.url)).length < 60_000)
+  assert.ok(readFileSync(new URL('../kits/frontend-entry.json', import.meta.url)).length < 60_000)
 })
 
 test('model solutions score 100 and starters score low', async () => {
-  const ref = Object.fromEntries(kit.stages.map((s) => [s.id, { code: (s as { reference: string }).reference }]))
-  const start = Object.fromEntries(kit.stages.map((s) => [s.id, { code: (s as { starter: string }).starter }]))
+  const ref: Record<string, unknown> = Object.fromEntries(kit.stages.filter((s) => s.kind === 'component' || s.kind === 'fix' || s.kind === 'build').map((s) => [s.id, { code: (s as { reference: string }).reference }]))
+  ref.read_todos = { answers: ['["Buy rice","[x] Pay NEPA"]', '["[x] Pay NEPA"]', '["Buy rice"]', '[]', '[]'] }
+  ref.review_notes = { lines: [5, 11, 12, 13] }
+  ref.test_plural = { cases: [{ args: [0, 'item'], expected: '0 items' }, { args: [1, 'item'], expected: '1 item' }, { args: [2, 'item'], expected: '2 items' }, { args: [-1, 'item'], expected: '-1 items' }, { args: [11, 'item'], expected: '11 items' }, { args: [1500, 'item'], expected: '1500 items' }] }
+  const start = Object.fromEntries(kit.stages.filter((s) => s.kind === 'component').map((s) => [s.id, { code: (s as { starter: string }).starter }]))
   const good = await markKit(kit, ref)
   assert.equal(good.overall, 100)
   const bad = await markKit(kit, start)

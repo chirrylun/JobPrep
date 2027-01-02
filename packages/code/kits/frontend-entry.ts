@@ -1,4 +1,5 @@
-// Entry frontend project: a quantity stepper, a product search and an email field. Run from packages/code: node --import tsx kits/frontend-shop.ts
+// Entry frontend project: reading a filter, a buggy note box, a quantity stepper, a product search, an email field and tests for a plural helper.
+// Run from packages/code: node --import tsx kits/frontend-entry.ts
 import { writeFileSync } from 'node:fs'
 import { checkKit } from '../src/kitCheck'
 
@@ -137,12 +138,50 @@ const items = { role: 'listitem' }
 const qty = (n: number) => ({ q: 'count', target: { text: `Quantity: ${n}` }, is: 1 })
 
 export const kit = {
-  schemaVersion: 1, id: 'frontend_shop', title: 'Entry frontend project: shop quantity, search and sign-up', track: 'frontend',
+  schemaVersion: 1, id: 'frontend_entry', title: 'Entry frontend project: to-do filter, shop quantity, search and sign-up', track: 'frontend',
   skills: [
-    { id: 'debugging', label: 'Finding and fixing bugs' }, { id: 'edge_cases', label: 'Edge cases and messy input' },
-    { id: 'building_features', label: 'Building features' }, { id: 'state_data_flow', label: 'State and data flow' }, { id: 'accessibility', label: 'Accessibility' },
+    { id: 'reading_code', label: 'Reading code' }, { id: 'debugging', label: 'Finding and fixing bugs' }, { id: 'edge_cases', label: 'Edge cases and messy input' },
+    { id: 'building_features', label: 'Building features' }, { id: 'state_data_flow', label: 'State and data flow' }, { id: 'accessibility', label: 'Accessibility' }, { id: 'writing_tests', label: 'Writing tests' },
   ],
   stages: [
+    {
+      id: 'read_todos', kind: 'read', level: 'entry', title: 'Read a to-do filter', minutes: 5, entry: 'visibleTodos',
+      intro: 'A to-do app uses this function to decide which tasks to show on the screen.',
+      code: `function visibleTodos(todos, filter) {
+  return todos
+    .filter((t) => filter === 'all' || (filter === 'done' ? t.done : !t.done))
+    .map((t) => (t.done ? '[x] ' : '') + t.title.trim())
+}`,
+      items: [
+        { args: [[{ title: ' Buy rice ', done: false }, { title: 'Pay NEPA', done: true }], 'all'], skill: 'reading_code' },
+        { args: [[{ title: ' Buy rice ', done: false }, { title: 'Pay NEPA', done: true }], 'done'], skill: 'reading_code' },
+        { args: [[{ title: ' Buy rice ', done: false }, { title: 'Pay NEPA', done: true }], 'active'], skill: 'reading_code' },
+        { args: [[], 'all'], skill: 'reading_code' },
+        { args: [[{ title: 'Call Tunde', done: true }], 'other'], skill: 'reading_code' },
+      ],
+      limits: { timeMs: 1000, memoryMb: 32 },
+    },
+    {
+      id: 'review_notes', kind: 'review', level: 'entry', title: 'Find the bugs in a note box', minutes: 5, skill: 'debugging',
+      intro: 'This component should let someone type a note, press "Add note", and see it in a list. It has several mistakes.',
+      code: `function NoteBox({ onSave }) {
+  const [text, setText] = useState('')
+  const [notes, setNotes] = useState([])
+  const add = () => {
+    notes.push(text)
+    setNotes(notes)
+    onSave(text)
+  }
+  return (
+    <div>
+      <input value={text} onChange={setText} />
+      <button onClick={add()}>Add note</button>
+      <ul>{notes.map((n) => <li>{n}</li>)}</ul>
+    </div>
+  )
+}`,
+      badLines: [5, 11, 12, 13],
+    },
     {
       id: 'fix_stepper', kind: 'component', level: 'entry', title: 'Fix the quantity buttons', minutes: 10, entry: 'Stepper',
       intro: 'A shop page has a box with Decrease and Increase buttons. It shows the wrong thing in some cases.',
@@ -196,11 +235,29 @@ export const kit = {
       ],
       limits: { timeMs: 1000, memoryMb: 48 },
     },
+    {
+      id: 'test_plural', kind: 'test', level: 'entry', title: 'Write tests for a plural helper', minutes: 8, skill: 'writing_tests', entry: 'pluralize',
+      intro: 'A shop screen uses this to show "1 item", "3 items" and so on.',
+      prompt: 'This function works correctly. Write test cases for it. Choose cases that would catch a mistake if someone changed the code later.',
+      code: `function pluralize(count, word) {
+  if (count === 1) return count + ' ' + word
+  return count + ' ' + word + 's'
+}`,
+      bugs: [
+        { id: 'zero_singular', code: `function pluralize(count, word) {\n  if (count <= 1) return count + ' ' + word\n  return count + ' ' + word + 's'\n}`, catchWith: [0, 'item'] },
+        { id: 'no_count', code: `function pluralize(count, word) {\n  if (count === 1) return count + ' ' + word\n  return word + 's'\n}`, catchWith: [2, 'item'] },
+        { id: 'never_singular', code: `function pluralize(count, word) {\n  return count + ' ' + word + 's'\n}`, catchWith: [1, 'item'] },
+        { id: 'minus_one', code: `function pluralize(count, word) {\n  if (Math.abs(count) === 1) return count + ' ' + word\n  return count + ' ' + word + 's'\n}`, catchWith: [-1, 'item'] },
+        { id: 'ends_in_one', code: `function pluralize(count, word) {\n  if (count % 10 === 1) return count + ' ' + word\n  return count + ' ' + word + 's'\n}`, catchWith: [11, 'item'] },
+        { id: 'big_numbers', code: `function pluralize(count, word) {\n  if (count === 1) return count + ' ' + word\n  if (count > 999) return '999+ ' + word + 's'\n  return count + ' ' + word + 's'\n}`, catchWith: [1500, 'item'] },
+      ],
+      maxCases: 10, limits: { timeMs: 1000, memoryMb: 32 },
+    },
   ],
 }
 
-if (process.argv[1]?.endsWith('frontend-shop.ts')) {
+if (process.argv[1]?.endsWith('frontend-entry.ts')) {
   const r = await checkKit(kit)
   console.log(JSON.stringify({ ok: r.ok, problems: r.problems, warnings: r.warnings, skillUnits: r.skillUnits, timings: r.timings }, null, 1))
-  if (r.ok) { writeFileSync(new URL('./frontend-shop.json', import.meta.url), JSON.stringify(kit)); console.log('written') }
+  if (r.ok) { writeFileSync(new URL('./frontend-entry.json', import.meta.url), JSON.stringify(kit)); console.log('written') }
 }

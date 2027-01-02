@@ -350,7 +350,6 @@ function WorkStage({ s, d, locked, run, busy, runsLeft, onChange, onRun, editorR
         <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
           <p className="font-bold">Your component will be checked on these things</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">{s.checks.map((c, k) => <li key={k}>{c}</li>)}</ul>
-          <p className="mt-2 text-muted">There are more checks you cannot see. They test the same idea with other inputs.</p>
         </div>
       )}
       {s.kind !== 'component' && s.examples.length > 0 && (
