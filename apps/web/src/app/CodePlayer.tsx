@@ -15,6 +15,7 @@ const TASK_SHORT: Record<KitStage['kind'], string> = {
   fix: 'Correct code that gives wrong results.',
   build: 'Write a function from a description.',
   test: 'Write test cases for code that works.',
+  component: 'Build or fix a screen piece in React.',
 }
 /** The instruction shown at the top of each stage, so nobody has to guess what is expected. */
 const TASK: Record<KitStage['kind'], string> = {
@@ -22,9 +23,10 @@ const TASK: Record<KitStage['kind'], string> = {
   review: 'Read the code below. Click each line that contains a mistake. Click a line again to remove the mark.',
   fix: 'The code below gives wrong results for some inputs. Find the mistake and correct it in the box. Press Run to test your fix on the examples shown.',
   build: 'Write the function described below, in the box provided. Press Run to test it on the examples shown.',
+  component: 'Write the React component described below, in the box provided. The preview on the right shows what it looks like as you type. Press Run to check it against the checks listed.',
   test: 'The code below works correctly. Write test cases for it. Each case has the inputs you give and the result you expect. Choose cases that would catch a mistake if someone changed the code later.',
 }
-const LABEL: Record<KitStage['kind'], string> = { read: 'Read the code', review: 'Find the bugs', fix: 'Fix the code', build: 'Build it', test: 'Write test cases' }
+const LABEL: Record<KitStage['kind'], string> = { read: 'Read the code', review: 'Find the bugs', fix: 'Fix the code', build: 'Build it', test: 'Write test cases', component: 'Build a component' }
 
 type TestRow = { args: string; expected: string }
 /** What each stage keeps while the person works on it. */
@@ -34,7 +36,7 @@ function startDraft(s: KitStage): Draft {
   switch (s.kind) {
     case 'read': return { answers: s.calls.map((_, i) => s.saved?.answers?.[i] ?? '') }
     case 'review': return { lines: s.saved?.lines ?? [] }
-    case 'fix': case 'build': return { code: s.starter }
+    case 'fix': case 'build': case 'component': return { code: s.starter }
     case 'test': {
       const rows = (s.saved?.cases ?? []).map((c) => ({ args: c.args.map(show).join(', '), expected: show(c.expected) }))
       while (rows.length < 3) rows.push({ args: '', expected: '' })
@@ -248,7 +250,7 @@ export function CodePlayer({ ta, module, title, kicker, onDone, api: custom, pre
 
             {stage.kind === 'read' && 'answers' in draft && <ReadStage s={stage} d={draft} locked={locked} onChange={change} />}
             {stage.kind === 'review' && 'lines' in draft && <ReviewStage s={stage} d={draft} locked={locked} onChange={change} />}
-            {(stage.kind === 'fix' || stage.kind === 'build') && 'code' in draft && (
+            {(stage.kind === 'fix' || stage.kind === 'build' || stage.kind === 'component') && 'code' in draft && (
               <WorkStage s={stage} d={draft} locked={locked} run={runs[sid] ?? null} busy={busy === 'run'} runsLeft={runsLeft[sid] ?? 0} onChange={change} onRun={() => void doRun()}
                 editorRef={editor} caretRef={caret} />
             )}
@@ -338,19 +340,28 @@ function ReviewStage({ s, d, locked, onChange }: { s: Extract<KitStage, { kind: 
 }
 
 function WorkStage({ s, d, locked, run, busy, runsLeft, onChange, onRun, editorRef, caretRef }: {
-  s: Extract<KitStage, { kind: 'fix' | 'build' }>; d: { code: string }; locked: boolean; run: KitRun | null; busy: boolean; runsLeft: number
+  s: Extract<KitStage, { kind: 'fix' | 'build' | 'component' }>; d: { code: string }; locked: boolean; run: KitRun | null; busy: boolean; runsLeft: number
   onChange: (d: Draft) => void; onRun: () => void; editorRef: React.RefObject<HTMLTextAreaElement | null>; caretRef: React.RefObject<number | null>
 }) {
   return (
     <div>
       <div className="mt-5 max-w-prose"><p className="text-sm font-bold">The problem</p><p className="mt-0.5 whitespace-pre-line leading-relaxed">{s.prompt}</p></div>
-      {s.examples.length > 0 && (
+      {s.kind === 'component' && s.checks.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
+          <p className="font-bold">Your component will be checked on these things</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">{s.checks.map((c, k) => <li key={k}>{c}</li>)}</ul>
+          <p className="mt-2 text-muted">There are more checks you cannot see. They test the same idea with other inputs.</p>
+        </div>
+      )}
+      {s.kind !== 'component' && s.examples.length > 0 && (
         <div className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
           <p className="font-bold">Examples</p>
           <ul className="mt-1 space-y-1.5 whitespace-pre-wrap break-words font-mono text-[13px]">{s.examples.map((x, k) => <li key={k}>{s.entry}({x.args.map(show).join(', ')}) → {show(x.expected)}</li>)}</ul>
         </div>
       )}
-      <label htmlFor="kit-editor" className="mt-5 block text-sm font-bold">Your code</label>
+      <div className={s.kind === 'component' ? 'mt-5 grid items-start gap-5 lg:grid-cols-2' : ''}>
+      <div className="min-w-0">
+      <label htmlFor="kit-editor" className="block text-sm font-bold">Your code</label>
       <textarea id="kit-editor" ref={editorRef} value={d.code} readOnly={locked} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off"
         onChange={(e) => onChange({ code: e.target.value })}
         onKeyDown={(e) => {
@@ -360,12 +371,43 @@ function WorkStage({ s, d, locked, run, busy, runsLeft, onChange, onRun, editorR
           caretRef.current = a + 2
           onChange({ code: `${t.value.slice(0, a)}  ${t.value.slice(b)}` })
         }}
-        className="mt-1.5 block h-80 w-full resize-y rounded-2xl border border-line bg-white p-4 font-mono text-base leading-relaxed outline-none focus:border-ink read-only:bg-chip" />
+        className={`mt-1.5 block w-full resize-y ${s.kind === 'component' ? 'h-[28rem]' : 'h-80'}`.concat(' rounded-2xl border border-line bg-white p-4 font-mono text-base leading-relaxed outline-none focus:border-ink read-only:bg-chip')} />
+      </div>
+      {s.kind === 'component' && <LivePreview code={d.code} entry={s.entry} preview={s.preview} />}
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button variant="ghost" disabled={locked || busy || runsLeft === 0} onClick={onRun}>{busy ? 'Running…' : 'Run'}</Button>
         {!locked && runsLeft < 10 && <span className="text-sm text-muted">{runsLeft} {runsLeft === 1 ? 'run' : 'runs'} left</span>}
       </div>
       {run && !locked && <RunResult run={run} />}
+    </div>
+  )
+}
+
+/**
+ * Shows the component as the candidate types. It runs real React inside a frame that has no access to this page or the network
+ * (see vercel.json), and it is only a help: the server marks the work. The frame loads only on these stages.
+ */
+function LivePreview({ code, entry, preview }: { code: string; entry: string; preview: Extract<KitStage, { kind: 'component' }>['preview'] }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const ready = useRef(false)
+  const latest = useRef({ code, entry, preview })
+  useLayoutEffect(() => { latest.current = { code, entry, preview } })
+  const send = useCallback(() => {
+    if (ready.current) frame.current?.contentWindow?.postMessage({ type: 'render', ...latest.current, props: latest.current.preview.props, net: latest.current.preview.net }, '*')
+  }, [])
+  useEffect(() => {
+    const on = (e: MessageEvent) => { if (e.source === frame.current?.contentWindow && (e.data as { type?: string } | null)?.type === 'ready') { ready.current = true; send() } }
+    window.addEventListener('message', on)
+    return () => window.removeEventListener('message', on)
+  }, [send])
+  useEffect(() => { const t = setTimeout(send, 500); return () => clearTimeout(t) }, [code, entry, send])
+  return (
+    <div className="min-w-0">
+      <p className="text-sm font-bold">Preview</p>
+      <iframe ref={frame} src="/preview/frame.html" title="Live preview of your component" sandbox="allow-scripts" loading="lazy"
+        className="mt-1.5 block h-[28rem] w-full rounded-2xl border border-line bg-white" />
+      <p className="mt-1.5 text-sm text-muted">Try it here as you type. This is only a help. Your work is marked when you press Run and when you hand it in.</p>
     </div>
   )
 }

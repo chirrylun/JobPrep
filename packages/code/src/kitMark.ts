@@ -132,7 +132,7 @@ export function kitView(kit: Kit, scope?: Scope) {
         case 'read': return { ...base, code: s.code, entry: s.entry, calls: s.items.map((i) => i.args) }
         case 'review': return { ...base, code: s.code, prompt: s.prompt }
         case 'fix': case 'build': return { ...base, prompt: s.prompt, entry: s.entry, starter: s.starter, examples: s.tests.filter((t) => !t.hidden).map((t) => ({ args: t.args, expected: t.expected })) }
-        case 'component': return { ...base, prompt: s.prompt, entry: s.entry, starter: s.starter, examples: [] as { args: unknown[]; expected: unknown }[], checks: s.tests.filter((t) => !t.hidden).map((t) => t.name ?? 'Check') }
+        case 'component': return { ...base, prompt: s.prompt, entry: s.entry, starter: s.starter, checks: s.tests.filter((t) => !t.hidden).map((t) => t.name ?? 'Check'), preview: { props: s.tests.find((t) => !t.hidden)?.props ?? {}, net: s.tests.find((t) => !t.hidden)?.net ?? [] } }
         case 'test': return { ...base, prompt: s.prompt, code: s.code, entry: s.entry, maxCases: s.maxCases }
       }
     }),

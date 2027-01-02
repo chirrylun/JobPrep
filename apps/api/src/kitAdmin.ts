@@ -21,7 +21,7 @@ const slugOk = /^[a-z][a-z0-9_]{1,39}$/
 
 /** A rough time for the whole project: each stage's own minutes, or an estimate by kind (the same estimate the database uses). */
 export function minutesFor(k: Kit): number {
-  const by = { read: 5, review: 4, fix: 10, build: 14, test: 10 } as const
+  const by = { read: 5, review: 4, fix: 10, build: 14, test: 10, component: 14 } as const
   const m = k.stages.reduce((n, s) => n + (s.minutes ?? by[s.kind]), 0)
   return Math.min(180, Math.max(10, Math.ceil(m / 5) * 5))
 }

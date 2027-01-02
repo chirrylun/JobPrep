@@ -6,6 +6,7 @@ export type Stage =
   | (Common & { kind: 'read'; code: string; entry: string; calls: unknown[][]; saved: { answers?: string[] } | null })
   | (Common & { kind: 'review'; code: string; prompt: string; saved: { lines?: number[] } | null })
   | (Common & { kind: 'fix' | 'build'; prompt: string; entry: string; starter: string; examples: { args: unknown[]; expected: unknown }[] })
+  | (Common & { kind: 'component'; prompt: string; entry: string; starter: string; checks: string[]; preview: { props: Record<string, unknown>; net: { url: string; method?: string; json?: unknown; status?: number; delay?: number; fail?: boolean }[] } })
   | (Common & { kind: 'test'; prompt: string; code: string; entry: string; maxCases: number; saved: { cases?: { args: unknown[]; expected: unknown }[] } | null })
 export type CodeView = { id: string; title: string; secondsLeft: number | null; stages: Stage[] }
 export type CodeCheck = { index: number; name: string; status: 'pass' | 'fail' | 'error' | 'timeout'; detail?: { input?: unknown; expected?: unknown; got?: unknown; message?: string } }
